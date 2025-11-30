@@ -1,0 +1,20 @@
+{
+  "name": "green-industry-sales",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-channel sales intelligence platform for WooCommerce, Shopify, Amazon, and Walmart",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:backend": "cd apps/backend && npm run dev",
+    "dev:web": "cd apps/web && npm run dev",
+    "build:backend": "cd apps/backend && npm run build",
+    "build:web": "cd apps/web && npm run build",
+    "typecheck": "cd apps/backend && npm run typecheck && cd ../web && npm run typecheck"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
+

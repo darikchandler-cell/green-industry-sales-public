@@ -1,0 +1,30 @@
+{
+  "name": "@green-industry-sales/backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/api/index.ts",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "sync:orders": "tsx src/sync/syncRunner.ts",
+    "import:cogs": "tsx src/sync/importCogsFromCsv.ts",
+    "send:summary": "tsx src/reports/sendSummary.ts",
+    "migrate": "tsx src/migrations/run.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.490.0",
+    "@aws-sdk/client-ses": "^3.490.0",
+    "@neondatabase/serverless": "^0.9.0",
+    "csv-parse": "^5.5.3",
+    "express": "^4.18.2",
+    "node-fetch": "^3.3.2"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/node": "^20.10.6",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3"
+  }
+}
+

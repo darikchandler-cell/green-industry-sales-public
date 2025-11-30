@@ -1,0 +1,432 @@
+/**
+ * Order Synchronization
+ * 
+ * Syncs orders from all configured stores into the database.
+ * Ensures all essential sales data is captured: order ID, date, customer, location, items with titles/quantities.
+ */
+
+import { initDatabase, upsertStore, getStoreByCode, upsertOrder, replaceOrderItems, 
+         getSyncCheckpoint, updateSyncCheckpoint, upsertSKUCatalog, upsertSKUAlias } from '../db.js';
+import { normalizeSku } from '../skuNormalization.js';
+import { fetchOrders as fetchWooOrders } from '../sources/woocommerce.js';
+import { fetchOrders as fetchShopifyOrders } from '../sources/shopify.js';
+import { fetchOrders as fetchAmazonOrders } from '../sources/amazon.js';
+import { fetchOrders as fetchWalmartOrders } from '../sources/walmart.js';
+import { logger } from '../utils/logger.js';
+import { SyncError, DatabaseError } from '../utils/errors.js';
+import type { Config, StoreWooConfig, StoreShopifyConfig, StoreAmazonConfig, StoreWalmartConfig } from '../config.js';
+import type { SyncSummary } from '../models.js';
+
+async function syncWooStore(
+  store: StoreWooConfig,
+  config: Config
+): Promise<SyncSummary> {
+  const log = logger.child({ store: store.code, platform: 'woocommerce' });
+  
+  try {
+    // Get or create store record
+    let storeRecord = await getStoreByCode('woocommerce', store.code);
+    if (!storeRecord) {
+      const storeId = await upsertStore('woocommerce', store.code, store.name);
+      storeRecord = await getStoreByCode('woocommerce', store.code);
+      if (!storeRecord) {
+        throw new DatabaseError('Failed to create store record');
+      }
+    }
+    
+    // Get last sync checkpoint
+    const lastSynced = await getSyncCheckpoint(storeRecord.id);
+    const since = lastSynced || undefined;
+    
+    log.info('Fetching orders', { since: since?.toISOString() });
+    
+    // Fetch orders
+    const ordersData = await fetchWooOrders(store, since);
+    
+    let ordersProcessed = 0;
+    let itemsProcessed = 0;
+    const errors: string[] = [];
+    let latestDate = since || new Date(0);
+    
+    for (const { order, items } of ordersData) {
+      try {
+        // Normalize SKUs
+        for (const item of items) {
+          const normalized = normalizeSku(item.rawSku);
+          item.normalizedSku = normalized;
+          
+          if (normalized) {
+            // Upsert SKU catalog
+            await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
+            // Upsert alias
+            await upsertSKUAlias(item.rawSku, normalized);
+          }
+        }
+        
+        // Upsert order
+        order.storeId = storeRecord.id;
+        const orderId = await upsertOrder(order);
+        
+        // Replace order items
+        await replaceOrderItems(orderId, items);
+        
+        ordersProcessed++;
+        itemsProcessed += items.length;
+        
+        if (order.placedAt > latestDate) {
+          latestDate = order.placedAt;
+        }
+      } catch (error) {
+        const errorMsg = `Failed to process order ${order.externalOrderId}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+        log.error(errorMsg, error as Error);
+        errors.push(errorMsg);
+      }
+    }
+    
+    // Update checkpoint
+    if (ordersProcessed > 0) {
+      await updateSyncCheckpoint(storeRecord.id, latestDate);
+    }
+    
+    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
+    
+    return {
+      storeCode: store.code,
+      storeName: store.name,
+      platform: 'woocommerce',
+      ordersProcessed,
+      itemsProcessed,
+      errors,
+      success: errors.length === 0,
+    };
+  } catch (error) {
+    log.error('Store sync failed', error as Error);
+    throw new SyncError(
+      `Failed to sync WooCommerce store ${store.code}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      store.code,
+      error as Error
+    );
+  }
+}
+
+async function syncShopifyStore(
+  store: StoreShopifyConfig,
+  config: Config
+): Promise<SyncSummary> {
+  const log = logger.child({ store: store.code, platform: 'shopify' });
+  
+  try {
+    let storeRecord = await getStoreByCode('shopify', store.code);
+    if (!storeRecord) {
+      await upsertStore('shopify', store.code, store.name);
+      storeRecord = await getStoreByCode('shopify', store.code);
+      if (!storeRecord) {
+        throw new DatabaseError('Failed to create store record');
+      }
+    }
+    
+    const lastSynced = await getSyncCheckpoint(storeRecord.id);
+    const since = lastSynced || undefined;
+    
+    const ordersData = await fetchShopifyOrders(store, since);
+    
+    let ordersProcessed = 0;
+    let itemsProcessed = 0;
+    const errors: string[] = [];
+    let latestDate = since || new Date(0);
+    
+    for (const { order, items } of ordersData) {
+      try {
+        for (const item of items) {
+          const normalized = normalizeSku(item.rawSku);
+          item.normalizedSku = normalized;
+          
+          if (normalized) {
+            await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
+            await upsertSKUAlias(item.rawSku, normalized);
+          }
+        }
+        
+        order.storeId = storeRecord.id;
+        const orderId = await upsertOrder(order);
+        await replaceOrderItems(orderId, items);
+        
+        ordersProcessed++;
+        itemsProcessed += items.length;
+        
+        if (order.placedAt > latestDate) {
+          latestDate = order.placedAt;
+        }
+      } catch (error) {
+        const errorMsg = `Failed to process order ${order.externalOrderId}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+        log.error(errorMsg, error as Error);
+        errors.push(errorMsg);
+      }
+    }
+    
+    if (ordersProcessed > 0) {
+      await updateSyncCheckpoint(storeRecord.id, latestDate);
+    }
+    
+    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
+    
+    return {
+      storeCode: store.code,
+      storeName: store.name,
+      platform: 'shopify',
+      ordersProcessed,
+      itemsProcessed,
+      errors,
+      success: errors.length === 0,
+    };
+  } catch (error) {
+    log.error('Store sync failed', error as Error);
+    throw new SyncError(
+      `Failed to sync Shopify store ${store.code}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      store.code,
+      error as Error
+    );
+  }
+}
+
+async function syncAmazonStore(
+  store: StoreAmazonConfig,
+  config: Config
+): Promise<SyncSummary> {
+  const log = logger.child({ store: store.code, platform: 'amazon' });
+  
+  try {
+    let storeRecord = await getStoreByCode('amazon', store.code);
+    if (!storeRecord) {
+      await upsertStore('amazon', store.code, store.name);
+      storeRecord = await getStoreByCode('amazon', store.code);
+      if (!storeRecord) {
+        throw new DatabaseError('Failed to create store record');
+      }
+    }
+    
+    const lastSynced = await getSyncCheckpoint(storeRecord.id);
+    const since = lastSynced || undefined;
+    
+    const ordersData = await fetchAmazonOrders(store, since);
+    
+    let ordersProcessed = 0;
+    let itemsProcessed = 0;
+    const errors: string[] = [];
+    let latestDate = since || new Date(0);
+    
+    for (const { order, items } of ordersData) {
+      try {
+        for (const item of items) {
+          const normalized = normalizeSku(item.rawSku);
+          item.normalizedSku = normalized;
+          
+          if (normalized) {
+            await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
+            await upsertSKUAlias(item.rawSku, normalized);
+          }
+        }
+        
+        order.storeId = storeRecord.id;
+        const orderId = await upsertOrder(order);
+        await replaceOrderItems(orderId, items);
+        
+        ordersProcessed++;
+        itemsProcessed += items.length;
+        
+        if (order.placedAt > latestDate) {
+          latestDate = order.placedAt;
+        }
+      } catch (error) {
+        const errorMsg = `Failed to process order ${order.externalOrderId}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+        log.error(errorMsg, error as Error);
+        errors.push(errorMsg);
+      }
+    }
+    
+    if (ordersProcessed > 0) {
+      await updateSyncCheckpoint(storeRecord.id, latestDate);
+    }
+    
+    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
+    
+    return {
+      storeCode: store.code,
+      storeName: store.name,
+      platform: 'amazon',
+      ordersProcessed,
+      itemsProcessed,
+      errors,
+      success: errors.length === 0,
+    };
+  } catch (error) {
+    log.error('Store sync failed', error as Error);
+    throw new SyncError(
+      `Failed to sync Amazon store ${store.code}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      store.code,
+      error as Error
+    );
+  }
+}
+
+async function syncWalmartStore(
+  store: StoreWalmartConfig,
+  config: Config
+): Promise<SyncSummary> {
+  const log = logger.child({ store: store.code, platform: 'walmart' });
+  
+  try {
+    let storeRecord = await getStoreByCode('walmart', store.code);
+    if (!storeRecord) {
+      await upsertStore('walmart', store.code, store.name);
+      storeRecord = await getStoreByCode('walmart', store.code);
+      if (!storeRecord) {
+        throw new DatabaseError('Failed to create store record');
+      }
+    }
+    
+    const lastSynced = await getSyncCheckpoint(storeRecord.id);
+    const since = lastSynced || undefined;
+    
+    const ordersData = await fetchWalmartOrders(store, since);
+    
+    let ordersProcessed = 0;
+    let itemsProcessed = 0;
+    const errors: string[] = [];
+    let latestDate = since || new Date(0);
+    
+    for (const { order, items } of ordersData) {
+      try {
+        for (const item of items) {
+          const normalized = normalizeSku(item.rawSku);
+          item.normalizedSku = normalized;
+          
+          if (normalized) {
+            await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
+            await upsertSKUAlias(item.rawSku, normalized);
+          }
+        }
+        
+        order.storeId = storeRecord.id;
+        const orderId = await upsertOrder(order);
+        await replaceOrderItems(orderId, items);
+        
+        ordersProcessed++;
+        itemsProcessed += items.length;
+        
+        if (order.placedAt > latestDate) {
+          latestDate = order.placedAt;
+        }
+      } catch (error) {
+        const errorMsg = `Failed to process order ${order.externalOrderId}: ${error instanceof Error ? error.message : 'Unknown error'}`;
+        log.error(errorMsg, error as Error);
+        errors.push(errorMsg);
+      }
+    }
+    
+    if (ordersProcessed > 0) {
+      await updateSyncCheckpoint(storeRecord.id, latestDate);
+    }
+    
+    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
+    
+    return {
+      storeCode: store.code,
+      storeName: store.name,
+      platform: 'walmart',
+      ordersProcessed,
+      itemsProcessed,
+      errors,
+      success: errors.length === 0,
+    };
+  } catch (error) {
+    log.error('Store sync failed', error as Error);
+    throw new SyncError(
+      `Failed to sync Walmart store ${store.code}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      store.code,
+      error as Error
+    );
+  }
+}
+
+export async function syncAllStores(config: Config): Promise<SyncSummary[]> {
+  // Initialize database
+  initDatabase(config.databaseUrl);
+  
+  const summaries: SyncSummary[] = [];
+  
+  // Sync WooCommerce stores
+  for (const store of config.wooStores) {
+    try {
+      const summary = await syncWooStore(store, config);
+      summaries.push(summary);
+    } catch (error) {
+      summaries.push({
+        storeCode: store.code,
+        storeName: store.name,
+        platform: 'woocommerce',
+        ordersProcessed: 0,
+        itemsProcessed: 0,
+        errors: [error instanceof Error ? error.message : 'Unknown error'],
+        success: false,
+      });
+    }
+  }
+  
+  // Sync Shopify stores
+  for (const store of config.shopifyStores) {
+    try {
+      const summary = await syncShopifyStore(store, config);
+      summaries.push(summary);
+    } catch (error) {
+      summaries.push({
+        storeCode: store.code,
+        storeName: store.name,
+        platform: 'shopify',
+        ordersProcessed: 0,
+        itemsProcessed: 0,
+        errors: [error instanceof Error ? error.message : 'Unknown error'],
+        success: false,
+      });
+    }
+  }
+  
+  // Sync Amazon stores
+  for (const store of config.amazonStores) {
+    try {
+      const summary = await syncAmazonStore(store, config);
+      summaries.push(summary);
+    } catch (error) {
+      summaries.push({
+        storeCode: store.code,
+        storeName: store.name,
+        platform: 'amazon',
+        ordersProcessed: 0,
+        itemsProcessed: 0,
+        errors: [error instanceof Error ? error.message : 'Unknown error'],
+        success: false,
+      });
+    }
+  }
+  
+  // Sync Walmart stores
+  for (const store of config.walmartStores) {
+    try {
+      const summary = await syncWalmartStore(store, config);
+      summaries.push(summary);
+    } catch (error) {
+      summaries.push({
+        storeCode: store.code,
+        storeName: store.name,
+        platform: 'walmart',
+        ordersProcessed: 0,
+        itemsProcessed: 0,
+        errors: [error instanceof Error ? error.message : 'Unknown error'],
+        success: false,
+      });
+    }
+  }
+  
+  return summaries;
+}
+

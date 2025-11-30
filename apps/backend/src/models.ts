@@ -1,0 +1,170 @@
+/**
+ * TypeScript Data Models
+ * 
+ * Interfaces for all data structures used throughout the application
+ */
+
+// Store Models
+export interface Store {
+  id: number;
+  platform: 'woocommerce' | 'shopify' | 'amazon' | 'walmart';
+  code: string;
+  name: string;
+  isActive: boolean;
+  createdAt: Date;
+}
+
+// Order Models
+export interface Order {
+  id: number;
+  storeId: number;
+  externalOrderId: string;
+  orderNumber: string | null;
+  status: string;
+  placedAt: Date;
+  updatedAt: Date;
+  currency: string | null;
+  totalGross: number | null;
+  totalTax: number | null;
+  totalShipping: number | null;
+  totalDiscount: number | null;
+  customerEmail: string | null;
+  customerName: string | null;
+  shippingCountry: string | null;
+  shippingState: string | null;
+  shippingCity: string | null;
+  shippingPostcode: string | null;
+  createdAt: Date;
+  updatedRowAt: Date;
+}
+
+export interface OrderItem {
+  id: number;
+  orderId: number;
+  rawSku: string;
+  normalizedSku: string;
+  title: string | null;
+  quantity: number;
+  pricePerUnit: number;
+  lineSubtotal: number | null;
+  lineTotal: number | null;
+  createdAt: Date;
+}
+
+export interface OrderWithItems extends Order {
+  items: OrderItem[];
+}
+
+// SKU Models
+export interface SKUCatalog {
+  normalizedSku: string;
+  rawExampleSku: string | null;
+  title: string | null;
+  category: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface SKUAlias {
+  id: number;
+  rawSku: string;
+  normalizedSku: string;
+  createdAt: Date;
+}
+
+export interface PriceHistory {
+  id: number;
+  normalizedSku: string;
+  effectiveFrom: Date;
+  effectiveTo: Date | null;
+  costOfGoods: number | null;
+  listPrice: number | null;
+  source: string | null;
+  createdAt: Date;
+}
+
+// Sync Models
+export interface SyncLog {
+  id: number;
+  runType: 'nightly_sync' | 'summary_email' | 'cogs_import';
+  startedAt: Date;
+  finishedAt: Date | null;
+  status: 'success' | 'partial' | 'failed';
+  details: Record<string, unknown> | null;
+}
+
+export interface SyncCheckpoint {
+  id: number;
+  storeId: number;
+  lastSyncedAt: Date;
+}
+
+export interface SyncSummary {
+  storeCode: string;
+  storeName: string;
+  platform: string;
+  ordersProcessed: number;
+  itemsProcessed: number;
+  errors: string[];
+  success: boolean;
+}
+
+// Reporting Models
+export interface PeriodSummary {
+  label: string;
+  start: string;
+  end: string;
+  revenue: number;
+  grossProfit: number;
+  unitsSold: number;
+  topSkus: {
+    normalizedSku: string;
+    revenue: number;
+    unitsSold: number;
+    grossProfit: number;
+    title?: string;
+  }[];
+  topStores: {
+    storeCode: string;
+    storeName: string;
+    revenue: number;
+    unitsSold: number;
+  }[];
+}
+
+export interface SalesSummary {
+  generatedAt: string;
+  periods: PeriodSummary[];
+}
+
+export interface SalesPerformanceQuery {
+  from: Date;
+  to: Date;
+  storeId?: number;
+  normalizedSku?: string;
+  customerEmail?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface SalesPerformanceResult {
+  orders: OrderWithItems[];
+  totalOrders: number;
+  totalRevenue: number;
+  totalUnits: number;
+}
+
+// API Response Models
+export interface APIResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+

@@ -1,0 +1,186 @@
+-- Multi-Channel Sales Intelligence Platform Database Schema
+-- Neon Postgres Database
+
+-- Stores table: tracks all sales channels
+CREATE TABLE IF NOT EXISTS stores (
+  id SERIAL PRIMARY KEY,
+  platform TEXT NOT NULL,         -- 'woocommerce' | 'shopify' | 'amazon' | 'walmart'
+  code TEXT NOT NULL,             -- 'bigirrigation', 'lightingdisty', 'amazon-us', 'walmart-us'
+  name TEXT NOT NULL,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (platform, code)
+);
+
+CREATE INDEX idx_stores_platform ON stores(platform);
+CREATE INDEX idx_stores_active ON stores(is_active);
+
+-- Orders table: captures all essential sales data
+CREATE TABLE IF NOT EXISTS orders (
+  id BIGSERIAL PRIMARY KEY,
+  store_id INTEGER NOT NULL REFERENCES stores(id),
+  external_order_id TEXT NOT NULL,
+  order_number TEXT,
+  status TEXT NOT NULL, -- normalized status
+  placed_at TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL,
+  currency TEXT,
+  total_gross NUMERIC(12,2),
+  total_tax NUMERIC(12,2),
+  total_shipping NUMERIC(12,2),
+  total_discount NUMERIC(12,2),
+  customer_email TEXT,
+  customer_name TEXT,
+  shipping_country TEXT,
+  shipping_state TEXT,
+  shipping_city TEXT,
+  shipping_postcode TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_row_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (store_id, external_order_id)
+);
+
+CREATE INDEX idx_orders_store_id ON orders(store_id);
+CREATE INDEX idx_orders_placed_at ON orders(placed_at);
+CREATE INDEX idx_orders_status ON orders(status);
+CREATE INDEX idx_orders_customer_email ON orders(customer_email);
+
+-- SKU Catalog: canonical normalized SKUs
+CREATE TABLE IF NOT EXISTS sku_catalog (
+  normalized_sku TEXT PRIMARY KEY,
+  raw_example_sku TEXT,        -- example original SKU
+  title TEXT,
+  category TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_sku_catalog_title ON sku_catalog(title);
+
+-- SKU Aliases: maps raw SKUs to normalized SKUs
+CREATE TABLE IF NOT EXISTS sku_aliases (
+  id BIGSERIAL PRIMARY KEY,
+  raw_sku TEXT NOT NULL,
+  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (raw_sku, normalized_sku)
+);
+
+CREATE INDEX idx_sku_aliases_raw ON sku_aliases(raw_sku);
+CREATE INDEX idx_sku_aliases_normalized ON sku_aliases(normalized_sku);
+
+-- Order Items: captures item title, quantity, and all order line details
+CREATE TABLE IF NOT EXISTS order_items (
+  id BIGSERIAL PRIMARY KEY,
+  order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  raw_sku TEXT NOT NULL,
+  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku),
+  title TEXT,
+  quantity INTEGER NOT NULL,
+  price_per_unit NUMERIC(12,2) NOT NULL,
+  line_subtotal NUMERIC(12,2),
+  line_total NUMERIC(12,2),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_order_items_order_id ON order_items(order_id);
+CREATE INDEX idx_order_items_normalized_sku ON order_items(normalized_sku);
+CREATE INDEX idx_order_items_raw_sku ON order_items(raw_sku);
+
+-- Versioned COGS & Price History
+CREATE TABLE IF NOT EXISTS sku_price_history (
+  id BIGSERIAL PRIMARY KEY,
+  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku),
+  effective_from TIMESTAMPTZ NOT NULL,
+  effective_to TIMESTAMPTZ,
+  cost_of_goods NUMERIC(12,2),   -- COGS
+  list_price NUMERIC(12,2),      -- MSRP or standard price
+  source TEXT,                   -- 'csv', 'manual', 'api'
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (normalized_sku, effective_from)
+);
+
+CREATE INDEX idx_sku_price_history_sku ON sku_price_history(normalized_sku);
+CREATE INDEX idx_sku_price_history_dates ON sku_price_history(effective_from, effective_to);
+
+-- Current Price View
+CREATE OR REPLACE VIEW sku_current_price AS
+SELECT DISTINCT ON (normalized_sku)
+  normalized_sku,
+  cost_of_goods,
+  list_price,
+  effective_from,
+  effective_to
+FROM sku_price_history
+WHERE effective_from <= NOW()
+  AND (effective_to IS NULL OR effective_to > NOW())
+ORDER BY normalized_sku, effective_from DESC;
+
+-- Sync Logging
+CREATE TABLE IF NOT EXISTS sync_log (
+  id BIGSERIAL PRIMARY KEY,
+  run_type TEXT NOT NULL,    -- 'nightly_sync', 'summary_email', 'cogs_import'
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finished_at TIMESTAMPTZ,
+  status TEXT NOT NULL,      -- 'success' | 'partial' | 'failed'
+  details JSONB
+);
+
+CREATE INDEX idx_sync_log_run_type ON sync_log(run_type);
+CREATE INDEX idx_sync_log_started_at ON sync_log(started_at);
+
+-- Sync Checkpoints: track last sync time per store
+CREATE TABLE IF NOT EXISTS sync_checkpoint (
+  id SERIAL PRIMARY KEY,
+  store_id INTEGER NOT NULL REFERENCES stores(id),
+  last_synced_at TIMESTAMPTZ NOT NULL,
+  UNIQUE (store_id)
+);
+
+-- Materialized View: Daily SKU Sales with Profit Calculations
+CREATE MATERIALIZED VIEW IF NOT EXISTS sku_sales_daily AS
+SELECT
+  date_trunc('day', o.placed_at)::date AS day,
+  oi.normalized_sku,
+  SUM(oi.quantity) AS units_sold,
+  SUM(oi.line_total) AS revenue,
+  SUM(
+    COALESCE(
+      (
+        SELECT sph.cost_of_goods
+        FROM sku_price_history sph
+        WHERE sph.normalized_sku = oi.normalized_sku
+          AND sph.effective_from <= o.placed_at
+          AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
+        ORDER BY sph.effective_from DESC
+        LIMIT 1
+      ),
+      0
+    ) * oi.quantity
+  ) AS cogs,
+  SUM(oi.line_total) -
+  SUM(
+    COALESCE(
+      (
+        SELECT sph.cost_of_goods
+        FROM sku_price_history sph
+        WHERE sph.normalized_sku = oi.normalized_sku
+          AND sph.effective_from <= o.placed_at
+          AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
+        ORDER BY sph.effective_from DESC
+        LIMIT 1
+      ),
+      0
+    ) * oi.quantity
+  ) AS gross_profit
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.id
+GROUP BY day, oi.normalized_sku;
+
+CREATE UNIQUE INDEX idx_sku_sales_daily_unique ON sku_sales_daily(day, normalized_sku);
+CREATE INDEX idx_sku_sales_daily_day ON sku_sales_daily(day);
+CREATE INDEX idx_sku_sales_daily_sku ON sku_sales_daily(normalized_sku);
+
+-- Function to refresh materialized view (call this periodically)
+-- REFRESH MATERIALIZED VIEW CONCURRENTLY sku_sales_daily;
+

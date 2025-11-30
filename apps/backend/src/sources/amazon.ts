@@ -1,0 +1,289 @@
+/**
+ * Amazon SP-API Integration
+ * 
+ * Fetches orders from Amazon via Selling Partner API (SP-API).
+ * Extracts all essential sales data: order ID, date, customer, location, items with titles/quantities.
+ * 
+ * Note: SP-API requires LWA (Login with Amazon) authentication and proper IAM roles.
+ * Credentials should be provided via environment variables with the prefix specified in config.
+ */
+
+import fetch from 'node-fetch';
+import { logger } from '../utils/logger.js';
+import type { StoreAmazonConfig } from '../config.js';
+import type { Order, OrderItem } from '../models.js';
+
+export interface AmazonOrder {
+  AmazonOrderId: string;
+  PurchaseDate: string;
+  LastUpdateDate: string;
+  OrderStatus: string;
+  OrderTotal?: {
+    Amount: string;
+    CurrencyCode: string;
+  };
+  NumberOfItemsShipped?: number;
+  NumberOfItemsUnshipped?: number;
+  ShippingAddress?: {
+    CountryCode: string;
+    StateOrRegion: string;
+    City: string;
+    PostalCode: string;
+  };
+  BuyerInfo?: {
+    BuyerEmail: string;
+    BuyerName: string;
+  };
+  OrderItems?: Array<{
+    OrderItemId: string;
+    ASIN: string;
+    SellerSKU: string;
+    Title: string;
+    QuantityOrdered: number;
+    ItemPrice?: {
+      Amount: string;
+      CurrencyCode: string;
+    };
+    ShippingPrice?: {
+      Amount: string;
+    };
+    ItemTax?: {
+      Amount: string;
+    };
+  }>;
+}
+
+interface LWATokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+}
+
+/**
+ * Get LWA access token for SP-API authentication
+ */
+async function getLWAToken(
+  clientId: string,
+  clientSecret: string,
+  refreshToken: string
+): Promise<string> {
+  const response = await fetch('https://api.amazon.com/auth/o2/token', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/x-www-form-urlencoded',
+    },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: clientId,
+      client_secret: clientSecret,
+    }),
+  });
+  
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`LWA token error (${response.status}): ${errorText}`);
+  }
+  
+  const data = await response.json() as LWATokenResponse;
+  return data.access_token;
+}
+
+/**
+ * Fetch orders from Amazon SP-API
+ */
+async function fetchAmazonOrdersPage(
+  store: StoreAmazonConfig,
+  accessToken: string,
+  createdAfter?: Date,
+  nextToken?: string
+): Promise<{ orders: AmazonOrder[]; nextToken?: string }> {
+  const url = new URL(`https://sellingpartnerapi-${store.region}.amazon.com/orders/v0/orders`);
+  
+  if (nextToken) {
+    url.searchParams.set('NextToken', nextToken);
+  } else {
+    url.searchParams.set('MarketplaceIds', store.marketplaceIds.join(','));
+    if (createdAfter) {
+      url.searchParams.set('CreatedAfter', createdAfter.toISOString());
+    }
+    url.searchParams.set('MaxResultsPerPage', '100');
+  }
+  
+  const response = await fetch(url.toString(), {
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'x-amz-access-token': accessToken, // SP-API requires this header
+      'Content-Type': 'application/json',
+    },
+  });
+  
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Amazon SP-API error (${response.status}): ${errorText}`);
+  }
+  
+  const data = await response.json() as {
+    payload: {
+      Orders: AmazonOrder[];
+      NextToken?: string;
+    };
+  };
+  
+  return {
+    orders: data.payload.Orders || [],
+    nextToken: data.payload.NextToken,
+  };
+}
+
+/**
+ * Fetch order items for a specific order
+ */
+async function fetchAmazonOrderItems(
+  store: StoreAmazonConfig,
+  accessToken: string,
+  orderId: string
+): Promise<AmazonOrder['OrderItems']> {
+  const url = new URL(
+    `https://sellingpartnerapi-${store.region}.amazon.com/orders/v0/orders/${orderId}/orderItems`
+  );
+  
+  const response = await fetch(url.toString(), {
+    headers: {
+      'Authorization': `Bearer ${accessToken}`,
+      'x-amz-access-token': accessToken,
+      'Content-Type': 'application/json',
+    },
+  });
+  
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Amazon SP-API order items error (${response.status}): ${errorText}`);
+  }
+  
+  const data = await response.json() as {
+    payload: {
+      OrderItems: AmazonOrder['OrderItems'];
+    };
+  };
+  
+  return data.payload.OrderItems || [];
+}
+
+function normalizeStatus(status: string): string {
+  const normalized = status.toLowerCase();
+  const statusMap: Record<string, string> = {
+    'pending': 'pending',
+    'unshipped': 'processing',
+    'partiallyshipped': 'processing',
+    'shipped': 'completed',
+    'canceled': 'cancelled',
+    'unfulfillable': 'cancelled',
+  };
+  
+  return statusMap[normalized] || normalized;
+}
+
+export async function fetchOrders(
+  store: StoreAmazonConfig,
+  since?: Date
+): Promise<Array<{ order: Order; items: OrderItem[] }>> {
+  const log = logger.child({ store: store.code, platform: 'amazon' });
+  log.info('Fetching Amazon orders', { since: since?.toISOString() });
+  
+  // Get credentials from environment using prefix
+  const clientId = process.env[`${store.credentialsEnvPrefix}_CLIENT_ID`];
+  const clientSecret = process.env[`${store.credentialsEnvPrefix}_CLIENT_SECRET`];
+  const refreshToken = process.env[`${store.credentialsEnvPrefix}_REFRESH_TOKEN`];
+  
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new Error(
+      `Missing Amazon credentials. Need ${store.credentialsEnvPrefix}_CLIENT_ID, ` +
+      `${store.credentialsEnvPrefix}_CLIENT_SECRET, and ${store.credentialsEnvPrefix}_REFRESH_TOKEN`
+    );
+  }
+  
+  // Get access token
+  const accessToken = await getLWAToken(clientId, clientSecret, refreshToken);
+  
+  const allOrders: AmazonOrder[] = [];
+  let nextToken: string | undefined = undefined;
+  let hasMore = true;
+  
+  while (hasMore) {
+    try {
+      const result = await fetchAmazonOrdersPage(store, accessToken, since, nextToken);
+      
+      if (result.orders.length === 0) {
+        hasMore = false;
+      } else {
+        // Fetch order items for each order
+        for (const order of result.orders) {
+          try {
+            const items = await fetchAmazonOrderItems(store, accessToken, order.AmazonOrderId);
+            order.OrderItems = items;
+          } catch (error) {
+            log.warn('Failed to fetch order items', { orderId: order.AmazonOrderId, error });
+            // Continue without items
+          }
+        }
+        
+        allOrders.push(...result.orders);
+        nextToken = result.nextToken;
+        hasMore = !!nextToken;
+      }
+    } catch (error) {
+      log.error('Failed to fetch Amazon orders page', error as Error, { nextToken });
+      throw error;
+    }
+  }
+  
+  log.info(`Fetched ${allOrders.length} Amazon orders`);
+  
+  // Transform to our data model
+  return allOrders.map(amazonOrder => {
+    const placedAt = new Date(amazonOrder.PurchaseDate);
+    const updatedAt = new Date(amazonOrder.LastUpdateDate);
+    
+    const order: Order = {
+      id: 0,
+      storeId: 0,
+      externalOrderId: amazonOrder.AmazonOrderId,
+      orderNumber: amazonOrder.AmazonOrderId,
+      status: normalizeStatus(amazonOrder.OrderStatus),
+      placedAt,
+      updatedAt,
+      currency: amazonOrder.OrderTotal?.CurrencyCode || null,
+      totalGross: parseFloat(amazonOrder.OrderTotal?.Amount || '0') || null,
+      totalTax: null, // Amazon doesn't provide this at order level
+      totalShipping: null, // Amazon doesn't provide this at order level
+      totalDiscount: null,
+      customerEmail: amazonOrder.BuyerInfo?.BuyerEmail || null,
+      customerName: amazonOrder.BuyerInfo?.BuyerName || null,
+      shippingCountry: amazonOrder.ShippingAddress?.CountryCode || null,
+      shippingState: amazonOrder.ShippingAddress?.StateOrRegion || null,
+      shippingCity: amazonOrder.ShippingAddress?.City || null,
+      shippingPostcode: amazonOrder.ShippingAddress?.PostalCode || null,
+      createdAt: new Date(),
+      updatedRowAt: new Date(),
+    };
+    
+    const items: OrderItem[] = (amazonOrder.OrderItems || []).map(amazonItem => ({
+      id: 0,
+      orderId: 0,
+      rawSku: amazonItem.SellerSKU || '',
+      normalizedSku: '',
+      title: amazonItem.Title || null,
+      quantity: amazonItem.QuantityOrdered || 0,
+      pricePerUnit: parseFloat(amazonItem.ItemPrice?.Amount || '0') || 0,
+      lineSubtotal: parseFloat(amazonItem.ItemPrice?.Amount || '0') * (amazonItem.QuantityOrdered || 0) || null,
+      lineTotal: (parseFloat(amazonItem.ItemPrice?.Amount || '0') + 
+                  parseFloat(amazonItem.ShippingPrice?.Amount || '0') +
+                  parseFloat(amazonItem.ItemTax?.Amount || '0')) * (amazonItem.QuantityOrdered || 0) || null,
+      createdAt: new Date(),
+    }));
+    
+    return { order, items };
+  });
+}
+

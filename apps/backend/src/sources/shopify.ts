@@ -1,0 +1,195 @@
+/**
+ * Shopify Integration
+ * 
+ * Fetches orders from Shopify stores via Admin API (REST).
+ * Extracts all essential sales data: order ID, date, customer, location, items with titles/quantities.
+ */
+
+import fetch from 'node-fetch';
+import { logger } from '../utils/logger.js';
+import type { StoreShopifyConfig } from '../config.js';
+import type { Order, OrderItem } from '../models.js';
+
+export interface ShopifyOrder {
+  id: number;
+  name: string;
+  email: string;
+  created_at: string;
+  updated_at: string;
+  financial_status: string;
+  fulfillment_status: string | null;
+  currency: string;
+  total_price: string;
+  total_tax: string;
+  total_shipping_price_set: {
+    shop_money: {
+      amount: string;
+    };
+  };
+  total_discounts: string;
+  customer: {
+    first_name: string;
+    last_name: string;
+    email: string;
+  } | null;
+  shipping_address: {
+    country: string;
+    province: string;
+    city: string;
+    zip: string;
+  } | null;
+  line_items: Array<{
+    id: number;
+    title: string;
+    sku: string;
+    quantity: number;
+    price: string;
+    subtotal_price: string;
+    total_discount: string;
+  }>;
+}
+
+function normalizeStatus(financialStatus: string, fulfillmentStatus: string | null): string {
+  // Combine financial and fulfillment status
+  const financial = financialStatus.toLowerCase();
+  const fulfillment = fulfillmentStatus?.toLowerCase() || '';
+  
+  // Map to normalized status
+  if (financial === 'paid' && fulfillment === 'fulfilled') {
+    return 'completed';
+  }
+  if (financial === 'paid') {
+    return 'processing';
+  }
+  if (financial === 'pending') {
+    return 'pending';
+  }
+  if (financial === 'refunded') {
+    return 'refunded';
+  }
+  if (financial === 'voided') {
+    return 'cancelled';
+  }
+  
+  return financial || 'pending';
+}
+
+async function fetchShopifyPage(
+  store: StoreShopifyConfig,
+  endpoint: string,
+  pageInfo?: string,
+  since?: Date
+): Promise<{ orders: ShopifyOrder[]; nextPageInfo?: string }> {
+  const url = new URL(`https://${store.shop}.myshopify.com/admin/api/2024-01/${endpoint}.json`);
+  
+  if (pageInfo) {
+    url.searchParams.set('page_info', pageInfo);
+  } else {
+    url.searchParams.set('limit', '250');
+    if (since) {
+      url.searchParams.set('created_at_min', since.toISOString());
+    }
+  }
+  
+  const response = await fetch(url.toString(), {
+    headers: {
+      'X-Shopify-Access-Token': store.accessToken,
+      'Content-Type': 'application/json',
+    },
+  });
+  
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(
+      `Shopify API error (${response.status}): ${errorText}`
+    );
+  }
+  
+  const data = await response.json() as { orders: ShopifyOrder[] };
+  const nextPageInfo = response.headers.get('link')?.match(/<[^>]*page_info=([^>]+)>; rel="next"/)?.[1];
+  
+  return {
+    orders: data.orders,
+    nextPageInfo: nextPageInfo || undefined,
+  };
+}
+
+export async function fetchOrders(
+  store: StoreShopifyConfig,
+  since?: Date
+): Promise<Array<{ order: Order; items: OrderItem[] }>> {
+  const log = logger.child({ store: store.code, platform: 'shopify' });
+  log.info('Fetching Shopify orders', { since: since?.toISOString() });
+  
+  const allOrders: ShopifyOrder[] = [];
+  let pageInfo: string | undefined = undefined;
+  let hasMore = true;
+  
+  while (hasMore) {
+    try {
+      const result = await fetchShopifyPage(store, 'orders', pageInfo, since);
+      
+      if (result.orders.length === 0) {
+        hasMore = false;
+      } else {
+        allOrders.push(...result.orders);
+        pageInfo = result.nextPageInfo;
+        hasMore = !!pageInfo;
+      }
+    } catch (error) {
+      log.error('Failed to fetch Shopify orders page', error as Error, { pageInfo });
+      throw error;
+    }
+  }
+  
+  log.info(`Fetched ${allOrders.length} Shopify orders`);
+  
+  // Transform to our data model
+  return allOrders.map(shopifyOrder => {
+    const placedAt = new Date(shopifyOrder.created_at);
+    const updatedAt = new Date(shopifyOrder.updated_at);
+    
+    const customerName = shopifyOrder.customer
+      ? `${shopifyOrder.customer.first_name || ''} ${shopifyOrder.customer.last_name || ''}`.trim() || null
+      : null;
+    
+    const order: Order = {
+      id: 0,
+      storeId: 0,
+      externalOrderId: shopifyOrder.id.toString(),
+      orderNumber: shopifyOrder.name,
+      status: normalizeStatus(shopifyOrder.financial_status, shopifyOrder.fulfillment_status),
+      placedAt,
+      updatedAt,
+      currency: shopifyOrder.currency || null,
+      totalGross: parseFloat(shopifyOrder.total_price) || null,
+      totalTax: parseFloat(shopifyOrder.total_tax) || null,
+      totalShipping: parseFloat(shopifyOrder.total_shipping_price_set?.shop_money?.amount || '0') || null,
+      totalDiscount: parseFloat(shopifyOrder.total_discounts) || null,
+      customerEmail: shopifyOrder.customer?.email || shopifyOrder.email || null,
+      customerName,
+      shippingCountry: shopifyOrder.shipping_address?.country || null,
+      shippingState: shopifyOrder.shipping_address?.province || null,
+      shippingCity: shopifyOrder.shipping_address?.city || null,
+      shippingPostcode: shopifyOrder.shipping_address?.zip || null,
+      createdAt: new Date(),
+      updatedRowAt: new Date(),
+    };
+    
+    const items: OrderItem[] = shopifyOrder.line_items.map(shopifyItem => ({
+      id: 0,
+      orderId: 0,
+      rawSku: shopifyItem.sku || '',
+      normalizedSku: '',
+      title: shopifyItem.title || null,
+      quantity: shopifyItem.quantity || 0,
+      pricePerUnit: parseFloat(shopifyItem.price) || 0,
+      lineSubtotal: parseFloat(shopifyItem.subtotal_price) || null,
+      lineTotal: parseFloat(shopifyItem.subtotal_price) - parseFloat(shopifyItem.total_discount || '0') || null,
+      createdAt: new Date(),
+    }));
+    
+    return { order, items };
+  });
+}
+
