@@ -41,7 +41,7 @@ async function syncWooStore(
     log.info('Fetching orders', { since: since?.toISOString() });
     
     // Fetch orders
-    const ordersData = await fetchWooOrders(store, since);
+    const ordersData = await fetchWooOrders(store, since, undefined);
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;
@@ -128,7 +128,7 @@ async function syncShopifyStore(
     const lastSynced = await getSyncCheckpoint(storeRecord.id);
     const since = lastSynced || undefined;
     
-    const ordersData = await fetchShopifyOrders(store, since);
+    const ordersData = await fetchShopifyOrders(store, since, undefined);
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;
@@ -208,7 +208,7 @@ async function syncAmazonStore(
     const lastSynced = await getSyncCheckpoint(storeRecord.id);
     const since = lastSynced || undefined;
     
-    const ordersData = await fetchAmazonOrders(store, since);
+    const ordersData = await fetchAmazonOrders(store, since, undefined);
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;
@@ -288,7 +288,7 @@ async function syncWalmartStore(
     const lastSynced = await getSyncCheckpoint(storeRecord.id);
     const since = lastSynced || undefined;
     
-    const ordersData = await fetchWalmartOrders(store, since);
+    const ordersData = await fetchWalmartOrders(store, since, undefined);
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;

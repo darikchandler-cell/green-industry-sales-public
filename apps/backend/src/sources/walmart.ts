@@ -92,6 +92,7 @@ async function fetchWalmartOrdersPage(
   store: StoreWalmartConfig,
   accessToken: string,
   createdStartDate?: Date,
+  createdEndDate?: Date,
   nextCursor?: string
 ): Promise<{ orders: WalmartOrder[]; nextCursor?: string }> {
   const baseUrl = store.environment === 'production'
@@ -105,6 +106,9 @@ async function fetchWalmartOrdersPage(
   } else {
     if (createdStartDate) {
       url.searchParams.set('createdStartDate', createdStartDate.toISOString());
+    }
+    if (createdEndDate) {
+      url.searchParams.set('createdEndDate', createdEndDate.toISOString());
     }
     url.searchParams.set('limit', '200');
   }
@@ -158,10 +162,14 @@ function normalizeStatus(status: string): string {
 
 export async function fetchOrders(
   store: StoreWalmartConfig,
-  since?: Date
+  since?: Date,
+  until?: Date
 ): Promise<Array<{ order: Order; items: OrderItem[] }>> {
   const log = logger.child({ store: store.code, platform: 'walmart' });
-  log.info('Fetching Walmart orders', { since: since?.toISOString() });
+  log.info('Fetching Walmart orders', { 
+    since: since?.toISOString(),
+    until: until?.toISOString(),
+  });
   
   // Get access token
   const accessToken = await getWalmartToken(store);
@@ -172,7 +180,7 @@ export async function fetchOrders(
   
   while (hasMore) {
     try {
-      const result = await fetchWalmartOrdersPage(store, accessToken, since, nextCursor);
+      const result = await fetchWalmartOrdersPage(store, accessToken, since, until, nextCursor);
       
       if (result.orders.length === 0) {
         hasMore = false;

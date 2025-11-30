@@ -8,6 +8,7 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "sync:orders": "tsx src/sync/syncRunner.ts",
+    "sync:historical": "tsx src/sync/historicalSyncRunner.ts",
     "import:cogs": "tsx src/sync/importCogsFromCsv.ts",
     "send:summary": "tsx src/reports/sendSummary.ts",
     "migrate": "tsx src/migrations/run.ts"

@@ -64,7 +64,8 @@ async function fetchWooCommercePage(
   endpoint: string,
   page: number = 1,
   perPage: number = 100,
-  since?: Date
+  since?: Date,
+  until?: Date
 ): Promise<WooCommerceOrder[]> {
   const url = new URL(`${store.baseUrl}/wp-json/wc/v3/${endpoint}`);
   url.searchParams.set('page', page.toString());
@@ -72,6 +73,10 @@ async function fetchWooCommercePage(
   
   if (since) {
     url.searchParams.set('after', since.toISOString());
+  }
+  
+  if (until) {
+    url.searchParams.set('before', until.toISOString());
   }
   
   const auth = Buffer.from(`${store.consumerKey}:${store.consumerSecret}`).toString('base64');
@@ -82,6 +87,13 @@ async function fetchWooCommercePage(
       'Content-Type': 'application/json',
     },
   });
+  
+  // Check for rate limiting
+  if (response.status === 429) {
+    const retryAfter = response.headers.get('Retry-After');
+    const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 60000; // Default 60 seconds
+    throw new Error(`Rate limit exceeded. Retry after ${waitTime}ms`);
+  }
   
   if (!response.ok) {
     const errorText = await response.text();
@@ -95,10 +107,14 @@ async function fetchWooCommercePage(
 
 export async function fetchOrders(
   store: StoreWooConfig,
-  since?: Date
+  since?: Date,
+  until?: Date
 ): Promise<Array<{ order: Order; items: OrderItem[] }>> {
   const log = logger.child({ store: store.code, platform: 'woocommerce' });
-  log.info('Fetching WooCommerce orders', { since: since?.toISOString() });
+  log.info('Fetching WooCommerce orders', { 
+    since: since?.toISOString(),
+    until: until?.toISOString(),
+  });
   
   const allOrders: WooCommerceOrder[] = [];
   let page = 1;
@@ -106,7 +122,7 @@ export async function fetchOrders(
   
   while (hasMore) {
     try {
-      const orders = await fetchWooCommercePage(store, 'orders', page, 100, since);
+      const orders = await fetchWooCommercePage(store, 'orders', page, 100, since, until);
       
       if (orders.length === 0) {
         hasMore = false;

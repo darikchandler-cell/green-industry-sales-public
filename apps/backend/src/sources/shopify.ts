@@ -78,7 +78,8 @@ async function fetchShopifyPage(
   store: StoreShopifyConfig,
   endpoint: string,
   pageInfo?: string,
-  since?: Date
+  since?: Date,
+  until?: Date
 ): Promise<{ orders: ShopifyOrder[]; nextPageInfo?: string }> {
   const url = new URL(`https://${store.shop}.myshopify.com/admin/api/2024-01/${endpoint}.json`);
   
@@ -89,6 +90,9 @@ async function fetchShopifyPage(
     if (since) {
       url.searchParams.set('created_at_min', since.toISOString());
     }
+    if (until) {
+      url.searchParams.set('created_at_max', until.toISOString());
+    }
   }
   
   const response = await fetch(url.toString(), {
@@ -97,6 +101,23 @@ async function fetchShopifyPage(
       'Content-Type': 'application/json',
     },
   });
+  
+  // Check for rate limiting
+  if (response.status === 429) {
+    const retryAfter = response.headers.get('Retry-After');
+    const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 2000; // Default 2 seconds
+    throw new Error(`Rate limit exceeded. Retry after ${waitTime}ms`);
+  }
+  
+  // Check rate limit headers
+  const callLimit = response.headers.get('X-Shopify-Shop-Api-Call-Limit');
+  if (callLimit) {
+    const [used, limit] = callLimit.split('/').map(Number);
+    if (used && limit && used / limit > 0.9) {
+      // Approaching limit, slow down
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+  }
   
   if (!response.ok) {
     const errorText = await response.text();
@@ -116,10 +137,14 @@ async function fetchShopifyPage(
 
 export async function fetchOrders(
   store: StoreShopifyConfig,
-  since?: Date
+  since?: Date,
+  until?: Date
 ): Promise<Array<{ order: Order; items: OrderItem[] }>> {
   const log = logger.child({ store: store.code, platform: 'shopify' });
-  log.info('Fetching Shopify orders', { since: since?.toISOString() });
+  log.info('Fetching Shopify orders', { 
+    since: since?.toISOString(),
+    until: until?.toISOString(),
+  });
   
   const allOrders: ShopifyOrder[] = [];
   let pageInfo: string | undefined = undefined;
@@ -127,7 +152,7 @@ export async function fetchOrders(
   
   while (hasMore) {
     try {
-      const result = await fetchShopifyPage(store, 'orders', pageInfo, since);
+      const result = await fetchShopifyPage(store, 'orders', pageInfo, since, until);
       
       if (result.orders.length === 0) {
         hasMore = false;

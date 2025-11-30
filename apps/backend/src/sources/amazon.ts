@@ -96,6 +96,7 @@ async function fetchAmazonOrdersPage(
   store: StoreAmazonConfig,
   accessToken: string,
   createdAfter?: Date,
+  createdBefore?: Date,
   nextToken?: string
 ): Promise<{ orders: AmazonOrder[]; nextToken?: string }> {
   const url = new URL(`https://sellingpartnerapi-${store.region}.amazon.com/orders/v0/orders`);
@@ -106,6 +107,9 @@ async function fetchAmazonOrdersPage(
     url.searchParams.set('MarketplaceIds', store.marketplaceIds.join(','));
     if (createdAfter) {
       url.searchParams.set('CreatedAfter', createdAfter.toISOString());
+    }
+    if (createdBefore) {
+      url.searchParams.set('CreatedBefore', createdBefore.toISOString());
     }
     url.searchParams.set('MaxResultsPerPage', '100');
   }
@@ -186,10 +190,14 @@ function normalizeStatus(status: string): string {
 
 export async function fetchOrders(
   store: StoreAmazonConfig,
-  since?: Date
+  since?: Date,
+  until?: Date
 ): Promise<Array<{ order: Order; items: OrderItem[] }>> {
   const log = logger.child({ store: store.code, platform: 'amazon' });
-  log.info('Fetching Amazon orders', { since: since?.toISOString() });
+  log.info('Fetching Amazon orders', { 
+    since: since?.toISOString(),
+    until: until?.toISOString(),
+  });
   
   // Get credentials from environment using prefix
   const clientId = process.env[`${store.credentialsEnvPrefix}_CLIENT_ID`];
@@ -212,7 +220,7 @@ export async function fetchOrders(
   
   while (hasMore) {
     try {
-      const result = await fetchAmazonOrdersPage(store, accessToken, since, nextToken);
+      const result = await fetchAmazonOrdersPage(store, accessToken, since, until, nextToken);
       
       if (result.orders.length === 0) {
         hasMore = false;
