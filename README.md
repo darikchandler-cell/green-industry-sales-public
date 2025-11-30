@@ -13,6 +13,7 @@ A comprehensive sales intelligence platform that aggregates order data from mult
   - Shipping location (country, state, city, postcode)
   - Item titles, quantities, prices
   - Order totals and status
+- **Unique IDs & Foreign Keys**: All tables have unique UUIDs and proper foreign key relationships for data integrity
 - **Secure API**: RESTful API with Bearer token authentication
 - **Daily Summary Emails**: Automated dark-themed email reports
 - **Web Dashboard**: Next.js frontend for querying metrics and searching SKUs
@@ -31,23 +32,38 @@ A comprehensive sales intelligence platform that aggregates order data from mult
 - Neon Postgres database (or any Postgres 14+)
 - AWS Account with SES configured
 - Store API credentials (WooCommerce, Shopify, Amazon, Walmart)
+- Neon CLI: `npm install -g neonctl` or `brew install neonctl`
+- AWS CLI: `aws configure`
 
-## Setup
+## Quick Setup
 
-### 1. Database Setup
-
-1. Create a Neon Postgres database (or use existing Postgres)
-2. Get your connection string (e.g., `postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:pass@host/dbname`)
-3. Run the schema:
+### 1. Database Setup (Neon)
 
 ```bash
-cd apps/backend
-psql $NEON_DATABASE_URL -f src/schema.sql
+# Run the setup script
+./scripts/setup-neon.sh
+
+# Or manually:
+neonctl projects create --name green-industry-sales --region us-west-2
+# Get connection string
+neonctl connection-string --project-id <project-id>
+# Run schema
+psql "$NEON_DATABASE_URL" -f apps/backend/src/schema.sql
 ```
 
-Or use the Neon console SQL editor to run `apps/backend/src/schema.sql`.
+### 2. AWS Resources Setup
 
-### 2. Install Dependencies
+```bash
+# Run the setup script
+./scripts/setup-aws.sh
+
+# This creates:
+# - S3 bucket for Lambda deployments
+# - IAM role with SES, S3 permissions
+# - EventBridge rules for scheduled tasks
+```
+
+### 3. Install Dependencies
 
 ```bash
 # Install root dependencies
@@ -62,7 +78,7 @@ cd ../web
 npm install
 ```
 
-### 3. Environment Variables
+### 4. Environment Variables
 
 Create `.env` files in `apps/backend/` and `apps/web/`:
 
@@ -111,7 +127,7 @@ CORS_ORIGIN=http://localhost:3000
 NEXT_PUBLIC_API_BASE_URL=http://localhost:3001
 ```
 
-### 4. Local Development
+### 5. Local Development
 
 #### Backend API
 
@@ -131,7 +147,7 @@ npm run dev
 
 Frontend will be available at `http://localhost:3000`
 
-### 5. Test Order Sync
+### 6. Test Order Sync
 
 ```bash
 cd apps/backend
@@ -144,6 +160,15 @@ This will:
 3. Normalize SKUs
 4. Store orders and items in database
 5. Update sync checkpoints
+
+## Database Schema
+
+The schema includes:
+- **Unique IDs**: All tables have both `id` (serial) and `uuid` (UUID v4) for tracking
+- **Foreign Keys**: Proper relationships with `ON DELETE CASCADE` or `ON DELETE RESTRICT` as appropriate
+- **SKU Catalog**: Uses `id` as primary key, `normalized_sku` as unique identifier
+- **Order Items**: References both `orders.id` and `sku_catalog.normalized_sku` via foreign keys
+- **Indexes**: Optimized for common query patterns
 
 ## API Endpoints
 
@@ -257,6 +282,8 @@ Set up a cron job or scheduled Lambda to run this daily.
 - ✅ API token authentication
 - ✅ CORS configuration
 - ✅ Error logging without exposing secrets
+- ✅ Unique IDs (UUIDs) for all records
+- ✅ Foreign key constraints for data integrity
 
 ## Project Structure
 
@@ -271,7 +298,7 @@ green-industry-sales/
 │   │   │   ├── email/          # Email service
 │   │   │   ├── models.ts       # TypeScript interfaces
 │   │   │   ├── reports/        # Reporting queries
-│   │   │   ├── schema.sql      # Database schema
+│   │   │   ├── schema.sql       # Database schema
 │   │   │   ├── sources/        # Store integrations
 │   │   │   ├── sync/           # Order sync
 │   │   │   └── utils/          # Utilities
@@ -280,6 +307,10 @@ green-industry-sales/
 │       ├── app/                # Next.js App Router
 │       ├── components/         # React components
 │       └── lib/                # API client
+├── scripts/
+│   ├── setup-neon.sh          # Neon database setup
+│   ├── setup-aws.sh           # AWS resources setup
+│   └── README.md              # Setup instructions
 └── README.md
 ```
 
@@ -290,4 +321,3 @@ Private - All Rights Reserved
 ## Support
 
 For issues or questions, contact the development team.
-

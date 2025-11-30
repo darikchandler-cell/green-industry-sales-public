@@ -223,8 +223,8 @@ export async function upsertSKUCatalog(
   rawExampleSku: string,
   title: string | null = null,
   category: string | null = null
-): Promise<void> {
-  await query(
+): Promise<number> {
+  const result = await query<{ id: number }>(
     `INSERT INTO sku_catalog (normalized_sku, raw_example_sku, title, category)
      VALUES ($1, $2, $3, $4)
      ON CONFLICT (normalized_sku)
@@ -232,9 +232,16 @@ export async function upsertSKUCatalog(
        raw_example_sku = COALESCE(EXCLUDED.raw_example_sku, sku_catalog.raw_example_sku),
        title = COALESCE(EXCLUDED.title, sku_catalog.title),
        category = COALESCE(EXCLUDED.category, sku_catalog.category),
-       updated_at = NOW()`,
+       updated_at = NOW()
+     RETURNING id`,
     [normalizedSku, rawExampleSku, title, category]
   );
+  
+  if (!result[0]) {
+    throw new DatabaseError('Failed to upsert SKU catalog');
+  }
+  
+  return result[0].id;
 }
 
 export async function upsertSKUAlias(

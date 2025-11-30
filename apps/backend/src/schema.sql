@@ -1,15 +1,20 @@
 -- Multi-Channel Sales Intelligence Platform Database Schema
 -- Neon Postgres Database
 
+-- Enable UUID extension
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
 -- Stores table: tracks all sales channels
 CREATE TABLE IF NOT EXISTS stores (
   id SERIAL PRIMARY KEY,
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
   platform TEXT NOT NULL,         -- 'woocommerce' | 'shopify' | 'amazon' | 'walmart'
   code TEXT NOT NULL,             -- 'bigirrigation', 'lightingdisty', 'amazon-us', 'walmart-us'
   name TEXT NOT NULL,
   is_active BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (platform, code)
+  UNIQUE (platform, code),
+  UNIQUE (uuid)
 );
 
 CREATE INDEX idx_stores_platform ON stores(platform);
@@ -18,7 +23,8 @@ CREATE INDEX idx_stores_active ON stores(is_active);
 -- Orders table: captures all essential sales data
 CREATE TABLE IF NOT EXISTS orders (
   id BIGSERIAL PRIMARY KEY,
-  store_id INTEGER NOT NULL REFERENCES stores(id),
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
+  store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE RESTRICT,
   external_order_id TEXT NOT NULL,
   order_number TEXT,
   status TEXT NOT NULL, -- normalized status
@@ -37,7 +43,8 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_postcode TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_row_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (store_id, external_order_id)
+  UNIQUE (store_id, external_order_id),
+  UNIQUE (uuid)
 );
 
 CREATE INDEX idx_orders_store_id ON orders(store_id);
@@ -47,12 +54,15 @@ CREATE INDEX idx_orders_customer_email ON orders(customer_email);
 
 -- SKU Catalog: canonical normalized SKUs
 CREATE TABLE IF NOT EXISTS sku_catalog (
-  normalized_sku TEXT PRIMARY KEY,
+  id BIGSERIAL PRIMARY KEY,
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
+  normalized_sku TEXT NOT NULL UNIQUE,
   raw_example_sku TEXT,        -- example original SKU
   title TEXT,
   category TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (uuid)
 );
 
 CREATE INDEX idx_sku_catalog_title ON sku_catalog(title);
@@ -60,10 +70,12 @@ CREATE INDEX idx_sku_catalog_title ON sku_catalog(title);
 -- SKU Aliases: maps raw SKUs to normalized SKUs
 CREATE TABLE IF NOT EXISTS sku_aliases (
   id BIGSERIAL PRIMARY KEY,
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
   raw_sku TEXT NOT NULL,
-  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku),
+  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku) ON DELETE CASCADE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (raw_sku, normalized_sku)
+  UNIQUE (raw_sku, normalized_sku),
+  UNIQUE (uuid)
 );
 
 CREATE INDEX idx_sku_aliases_raw ON sku_aliases(raw_sku);
@@ -72,15 +84,19 @@ CREATE INDEX idx_sku_aliases_normalized ON sku_aliases(normalized_sku);
 -- Order Items: captures item title, quantity, and all order line details
 CREATE TABLE IF NOT EXISTS order_items (
   id BIGSERIAL PRIMARY KEY,
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
   order_id BIGINT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   raw_sku TEXT NOT NULL,
-  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku),
+  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku) ON DELETE RESTRICT,
   title TEXT,
   quantity INTEGER NOT NULL,
   price_per_unit NUMERIC(12,2) NOT NULL,
   line_subtotal NUMERIC(12,2),
   line_total NUMERIC(12,2),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (uuid),
+  -- Prevent duplicate items in same order (same raw_sku)
+  UNIQUE (order_id, raw_sku)
 );
 
 CREATE INDEX idx_order_items_order_id ON order_items(order_id);
@@ -90,14 +106,16 @@ CREATE INDEX idx_order_items_raw_sku ON order_items(raw_sku);
 -- Versioned COGS & Price History
 CREATE TABLE IF NOT EXISTS sku_price_history (
   id BIGSERIAL PRIMARY KEY,
-  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku),
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
+  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku) ON DELETE CASCADE,
   effective_from TIMESTAMPTZ NOT NULL,
   effective_to TIMESTAMPTZ,
   cost_of_goods NUMERIC(12,2),   -- COGS
   list_price NUMERIC(12,2),      -- MSRP or standard price
   source TEXT,                   -- 'csv', 'manual', 'api'
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (normalized_sku, effective_from)
+  UNIQUE (normalized_sku, effective_from),
+  UNIQUE (uuid)
 );
 
 CREATE INDEX idx_sku_price_history_sku ON sku_price_history(normalized_sku);
@@ -132,9 +150,11 @@ CREATE INDEX idx_sync_log_started_at ON sync_log(started_at);
 -- Sync Checkpoints: track last sync time per store
 CREATE TABLE IF NOT EXISTS sync_checkpoint (
   id SERIAL PRIMARY KEY,
-  store_id INTEGER NOT NULL REFERENCES stores(id),
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
+  store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
   last_synced_at TIMESTAMPTZ NOT NULL,
-  UNIQUE (store_id)
+  UNIQUE (store_id),
+  UNIQUE (uuid)
 );
 
 -- Materialized View: Daily SKU Sales with Profit Calculations
