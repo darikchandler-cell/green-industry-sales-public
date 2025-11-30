@@ -59,8 +59,13 @@ if os.path.exists(env_path):
         value = re.sub(r"^['\"]|['\"]$", '', value)
         env_vars[current_key] = value
 
-# Wrap in Variables structure for AWS CLI
-output = {"Variables": env_vars}
+# Remove reserved AWS keys (Lambda sets these automatically)
+reserved_keys = ['AWS_REGION', 'AWS_EXECUTION_ENV', 'AWS_LAMBDA_FUNCTION_NAME']
+for key in reserved_keys:
+    env_vars.pop(key, None)
+
+# Wrap in Environment structure for AWS CLI
+output = {"Environment": {"Variables": env_vars}}
 print(json.dumps(output))
 PYTHON_SCRIPT
 
