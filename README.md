@@ -109,9 +109,9 @@ AMAZON_STORES_JSON='[]'
 WALMART_STORES_JSON='[]'
 
 # Email Configuration
-ALERT_EMAIL_FROM=noreply@yourdomain.com
-ALERT_EMAIL_TO=admin@yourdomain.com,ops@yourdomain.com
-SUMMARY_EMAIL_TO=coo@yourdomain.com,sales@yourdomain.com
+ALERT_EMAIL_FROM=reports@hollowventures.com
+ALERT_EMAIL_TO=darikchandler@gmail.com
+SUMMARY_EMAIL_TO=darikchandler@gmail.com
 
 # API Security
 API_AUTH_TOKEN=your-secure-random-token-here
