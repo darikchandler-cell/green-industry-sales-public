@@ -9,10 +9,10 @@ PROJECT_NAME="green-industry-sales"
 echo "Updating Lambda function environment variables..."
 
 # Create temporary file for environment variables JSON
-ENV_FILE=$(mktemp)
+ENV_JSON_FILE=$(mktemp)
 
 # Use Python to properly parse .env file and create JSON
-python3 << 'PYTHON_SCRIPT' > "$ENV_FILE"
+python3 << 'PYTHON_SCRIPT' > "$ENV_JSON_FILE"
 import json
 import re
 import os
@@ -59,16 +59,15 @@ if os.path.exists(env_path):
         value = re.sub(r"^['\"]|['\"]$", '', value)
         env_vars[current_key] = value
 
-print(json.dumps(env_vars))
+# Wrap in Variables structure for AWS CLI
+output = {"Variables": env_vars}
+print(json.dumps(output))
 PYTHON_SCRIPT
-
-ENV_JSON=$(cat "$ENV_FILE")
-rm "$ENV_FILE"
 
 echo "Updating sync function..."
 aws lambda update-function-configuration \
   --function-name "${PROJECT_NAME}-sync" \
-  --environment "Variables=$ENV_JSON" \
+  --cli-input-json "file://$ENV_JSON_FILE" \
   --region "$REGION" \
   --query '{Name:FunctionName,HasEnv:to_string(Environment != null)}' \
   --output json
@@ -77,11 +76,12 @@ echo ""
 echo "Updating summary function..."
 aws lambda update-function-configuration \
   --function-name "${PROJECT_NAME}-summary" \
-  --environment "Variables=$ENV_JSON" \
+  --cli-input-json "file://$ENV_JSON_FILE" \
   --region "$REGION" \
   --query '{Name:FunctionName,HasEnv:to_string(Environment != null)}' \
   --output json
 
+rm "$ENV_JSON_FILE"
+
 echo ""
 echo "✅ Environment variables updated"
-
