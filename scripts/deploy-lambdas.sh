@@ -31,11 +31,12 @@ cp ../apps/backend/package.json sync-runner/
 cd sync-runner
 # Install only production dependencies
 npm install --production --no-save --legacy-peer-deps 2>&1 | grep -v "npm warn" || true
-# Create package.json with type: module
+# Create valid package.json with type: module
+ORIG_DEPS=$(cat package.json | jq -c '.dependencies')
 cat > package.json <<PKGJSON
 {
   "type": "module",
-  "dependencies": $(cat package.json | jq '.dependencies')
+  "dependencies": $ORIG_DEPS
 }
 PKGJSON
 zip -r ../sync-runner.zip . > /dev/null
