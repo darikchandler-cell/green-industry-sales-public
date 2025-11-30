@@ -142,7 +142,7 @@ async function sendYearlyReport(): Promise<void> {
   log.info('Yearly report sent');
 }
 
-export async function handler(): Promise<{ statusCode: number; body: string }> {
+async function handler(): Promise<{ statusCode: number; body: string }> {
   const log = logger.child({ runType: 'summary_email' });
   let syncLogId: number | null = null;
   

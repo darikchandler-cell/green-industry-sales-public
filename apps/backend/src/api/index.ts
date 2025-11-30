@@ -106,13 +106,13 @@ export async function handler(event: any, context: any) {
     const req = {
       method: event.httpMethod || 'GET',
       url: event.path || '/',
-      headers: event.headers || {},
+      headers: (event.headers || {}) as Record<string, string>,
       body: event.body ? JSON.parse(event.body) : {},
     };
     
     const res = {
       statusCode: 200,
-      headers: {},
+      headers: {} as Record<string, string>,
       body: '',
       setHeader: (name: string, value: string) => {
         res.headers[name] = value;

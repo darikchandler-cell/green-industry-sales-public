@@ -10,7 +10,7 @@ import { syncAllStores } from './syncOrders.js';
 import { sendEmail } from '../email/sendEmail.js';
 import { logger } from '../utils/logger.js';
 
-export async function handler(): Promise<{ statusCode: number; body: string }> {
+async function handler(): Promise<{ statusCode: number; body: string }> {
   const log = logger.child({ runType: 'nightly_sync' });
   let syncLogId: number | null = null;
   
