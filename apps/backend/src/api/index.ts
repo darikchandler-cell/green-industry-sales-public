@@ -5,6 +5,16 @@
  * Lambda-compatible handler wrapper.
  */
 
+// Load .env file for local development
+if (process.env.NODE_ENV !== 'production') {
+  try {
+    const { config } = await import('dotenv');
+    config({ path: '.env' });
+  } catch {
+    // dotenv not available, skip
+  }
+}
+
 import express, { Request, Response, NextFunction } from 'express';
 import { loadConfig } from '../config.js';
 import { initDatabase } from '../db.js';

@@ -12,6 +12,16 @@
  * All reports include WoW, MoM, YoY, QoQ comparisons when applicable.
  */
 
+// Load .env file for local development
+if (process.env.NODE_ENV !== 'production') {
+  try {
+    const { config } = await import('dotenv');
+    config({ path: '.env' });
+  } catch {
+    // dotenv not available, skip
+  }
+}
+
 import { loadConfig } from '../config.js';
 import { initDatabase, createSyncLog, updateSyncLog } from '../db.js';
 import { sendEmail } from '../email/sendEmail.js';

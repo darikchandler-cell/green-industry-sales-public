@@ -4,6 +4,16 @@
  * Entry point for AWS Lambda function that runs nightly order sync.
  */
 
+// Load .env file for local development
+if (process.env.NODE_ENV !== 'production') {
+  try {
+    const { config } = await import('dotenv');
+    config({ path: '.env' });
+  } catch {
+    // dotenv not available, skip
+  }
+}
+
 import { loadConfig } from '../config.js';
 import { initDatabase, createSyncLog, updateSyncLog } from '../db.js';
 import { syncAllStores } from './syncOrders.js';

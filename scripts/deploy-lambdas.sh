@@ -49,11 +49,12 @@ cp ../apps/backend/package.json send-summary/
 cd send-summary
 # Install only production dependencies
 npm install --production --no-save --legacy-peer-deps 2>&1 | grep -v "npm warn" || true
-# Create package.json with type: module
+# Create valid package.json with type: module
+ORIG_DEPS=$(cat package.json | jq -c '.dependencies')
 cat > package.json <<PKGJSON
 {
   "type": "module",
-  "dependencies": $(cat package.json | jq '.dependencies')
+  "dependencies": $ORIG_DEPS
 }
 PKGJSON
 zip -r ../send-summary.zip . > /dev/null
@@ -67,11 +68,12 @@ cp ../apps/backend/package.json api-handler/
 cd api-handler
 # Install only production dependencies
 npm install --production --no-save --legacy-peer-deps 2>&1 | grep -v "npm warn" || true
-# Create package.json with type: module
+# Create valid package.json with type: module
+ORIG_DEPS=$(cat package.json | jq -c '.dependencies')
 cat > package.json <<PKGJSON
 {
   "type": "module",
-  "dependencies": $(cat package.json | jq '.dependencies')
+  "dependencies": $ORIG_DEPS
 }
 PKGJSON
 zip -r ../api-handler.zip . > /dev/null
