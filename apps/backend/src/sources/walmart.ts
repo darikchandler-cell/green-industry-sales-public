@@ -217,6 +217,8 @@ export async function fetchOrders(
       totalTax: null,
       totalShipping: null,
       totalDiscount: null,
+      shippingCostActual: null, // Will be set by Shippo sync
+      shippingProfit: null, // Will be set by Shippo sync
       customerEmail: null, // Walmart doesn't provide customer email
       customerName: shipping?.name || null,
       shippingCountry: shipping?.country || null,

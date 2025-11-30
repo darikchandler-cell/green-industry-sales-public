@@ -111,6 +111,8 @@ export async function upsertOrder(order: {
   totalTax: number | null;
   totalShipping: number | null;
   totalDiscount: number | null;
+  shippingCostActual?: number | null;
+  shippingProfit?: number | null;
   customerEmail: string | null;
   customerName: string | null;
   shippingCountry: string | null;
@@ -122,10 +124,11 @@ export async function upsertOrder(order: {
     `INSERT INTO orders (
       store_id, external_order_id, order_number, status, placed_at, updated_at,
       currency, total_gross, total_tax, total_shipping, total_discount,
+      shipping_cost_actual, shipping_profit,
       customer_email, customer_name,
       shipping_country, shipping_state, shipping_city, shipping_postcode
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
     ON CONFLICT (store_id, external_order_id)
     DO UPDATE SET
       order_number = EXCLUDED.order_number,
@@ -137,6 +140,8 @@ export async function upsertOrder(order: {
       total_tax = EXCLUDED.total_tax,
       total_shipping = EXCLUDED.total_shipping,
       total_discount = EXCLUDED.total_discount,
+      shipping_cost_actual = COALESCE(EXCLUDED.shipping_cost_actual, orders.shipping_cost_actual),
+      shipping_profit = COALESCE(EXCLUDED.shipping_profit, orders.shipping_profit),
       customer_email = EXCLUDED.customer_email,
       customer_name = EXCLUDED.customer_name,
       shipping_country = EXCLUDED.shipping_country,
@@ -157,6 +162,8 @@ export async function upsertOrder(order: {
       order.totalTax,
       order.totalShipping,
       order.totalDiscount,
+      order.shippingCostActual ?? null,
+      order.shippingProfit ?? null,
       order.customerEmail,
       order.customerName,
       order.shippingCountry,
@@ -275,6 +282,24 @@ export async function updateSyncCheckpoint(storeId: number, lastSyncedAt: Date):
      ON CONFLICT (store_id)
      DO UPDATE SET last_synced_at = EXCLUDED.last_synced_at`,
     [storeId, lastSyncedAt]
+  );
+}
+
+/**
+ * Update shipping cost from Shippo for an order
+ */
+export async function updateOrderShippingCost(
+  orderId: number,
+  shippingCostActual: number,
+  shippingProfit: number
+): Promise<void> {
+  await query(
+    `UPDATE orders
+     SET shipping_cost_actual = $1,
+         shipping_profit = $2,
+         updated_row_at = NOW()
+     WHERE id = $3`,
+    [shippingCostActual, shippingProfit, orderId]
   );
 }
 

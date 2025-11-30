@@ -54,7 +54,8 @@ async function sendWeeklyReport(): Promise<void> {
   const report = await getPeriodReport(
     'Weekly',
     dateRange,
-    comparisonRange
+    comparisonRange,
+    true // Include tax report
   );
   
   const { html, text } = buildSummaryEmail(report);
@@ -81,7 +82,8 @@ async function sendMonthlyReport(): Promise<void> {
   const report = await getPeriodReport(
     'Monthly',
     dateRange,
-    comparisonRange
+    comparisonRange,
+    true // Include tax report
   );
   
   const { html, text } = buildSummaryEmail(report);
@@ -108,7 +110,8 @@ async function sendQuarterlyReport(): Promise<void> {
   const report = await getPeriodReport(
     'Quarterly',
     dateRange,
-    comparisonRange
+    comparisonRange,
+    true // Include tax report
   );
   
   const { html, text } = buildSummaryEmail(report);
@@ -135,7 +138,8 @@ async function sendYearlyReport(): Promise<void> {
   const report = await getPeriodReport(
     'Yearly',
     dateRange,
-    comparisonRange
+    comparisonRange,
+    true // Include tax report
   );
   
   const { html, text } = buildSummaryEmail(report);

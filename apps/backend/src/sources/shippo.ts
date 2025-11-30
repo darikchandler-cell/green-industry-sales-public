@@ -1,0 +1,206 @@
+/**
+ * Shippo API Integration
+ * 
+ * Fetches actual shipping costs from Shippo by order ID.
+ * Maps shipping costs to orders for accurate margin calculations.
+ */
+
+import fetch from 'node-fetch';
+import { logger } from '../utils/logger.js';
+import { RateLimiter, RATE_LIMITS, withRetry, sleep } from '../utils/rateLimiter.js';
+
+export interface ShippoConfig {
+  apiKey: string;
+}
+
+export interface ShippoTransaction {
+  object_id: string;
+  rate: {
+    amount: string;
+    currency: string;
+  };
+  status: string;
+  tracking_number?: string;
+  metadata?: {
+    order_id?: string;
+    order_number?: string;
+  };
+}
+
+export interface ShippoOrder {
+  order_id: string;
+  order_number?: string;
+  transactions: ShippoTransaction[];
+}
+
+// Shippo rate limit: 2 requests per second
+const SHIPPO_RATE_LIMIT = 2;
+
+/**
+ * Search Shippo transactions by order ID or order number
+ */
+export async function findShippoTransactionsByOrderId(
+  config: ShippoConfig,
+  orderId: string,
+  orderNumber?: string
+): Promise<ShippoTransaction[]> {
+  const log = logger.child({ platform: 'shippo', operation: 'findTransactions' });
+  const rateLimiter = new RateLimiter(SHIPPO_RATE_LIMIT);
+  
+  await rateLimiter.wait();
+  
+  // Shippo API: Search transactions by metadata
+  // We'll search by order_id in metadata
+  const url = new URL('https://api.goshippo.com/transactions/');
+  url.searchParams.set('metadata', JSON.stringify({ order_id: orderId }));
+  if (orderNumber) {
+    url.searchParams.set('metadata', JSON.stringify({ 
+      order_id: orderId,
+      order_number: orderNumber 
+    }));
+  }
+  
+  const response = await withRetry(
+    async () => {
+      const res = await fetch(url.toString(), {
+        headers: {
+          'Authorization': `ShippoToken ${config.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      
+      if (res.status === 429) {
+        const retryAfter = res.headers.get('Retry-After');
+        const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 2000;
+        throw new Error(`Rate limit exceeded. Retry after ${waitTime}ms`);
+      }
+      
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(`Shippo API error (${res.status}): ${errorText}`);
+      }
+      
+      return res;
+    },
+    3,
+    1000,
+    { platform: 'shippo' }
+  );
+  
+  const data = await response.json() as {
+    results: ShippoTransaction[];
+    next?: string;
+  };
+  
+  log.info('Found Shippo transactions', { 
+    orderId, 
+    count: data.results?.length || 0 
+  });
+  
+  return data.results || [];
+}
+
+/**
+ * Get actual shipping cost for an order
+ * Returns the sum of all successful transaction rates
+ */
+export async function getShippingCostForOrder(
+  config: ShippoConfig,
+  orderId: string,
+  orderNumber?: string
+): Promise<{ cost: number; transactions: ShippoTransaction[] } | null> {
+  const log = logger.child({ platform: 'shippo', orderId });
+  
+  try {
+    const transactions = await findShippoTransactionsByOrderId(
+      config,
+      orderId,
+      orderNumber
+    );
+    
+    if (transactions.length === 0) {
+      log.debug('No Shippo transactions found for order', { orderId });
+      return null;
+    }
+    
+    // Sum up all successful transaction costs
+    const successfulTransactions = transactions.filter(
+      t => t.status === 'SUCCESS' || t.status === 'QUEUED' || t.status === 'WAITING'
+    );
+    
+    if (successfulTransactions.length === 0) {
+      log.debug('No successful Shippo transactions for order', { orderId });
+      return null;
+    }
+    
+    const totalCost = successfulTransactions.reduce((sum, t) => {
+      const amount = parseFloat(t.rate?.amount || '0');
+      return sum + amount;
+    }, 0);
+    
+    log.info('Calculated shipping cost', { 
+      orderId, 
+      cost: totalCost,
+      transactionCount: successfulTransactions.length 
+    });
+    
+    return {
+      cost: totalCost,
+      transactions: successfulTransactions,
+    };
+  } catch (error) {
+    log.error('Failed to get shipping cost from Shippo', error as Error, { orderId });
+    return null;
+  }
+}
+
+/**
+ * Batch fetch shipping costs for multiple orders
+ * Uses rate limiting to avoid API bans
+ */
+export async function batchGetShippingCosts(
+  config: ShippoConfig,
+  orders: Array<{ orderId: string; orderNumber?: string }>
+): Promise<Map<string, number>> {
+  const log = logger.child({ platform: 'shippo', operation: 'batchGet' });
+  const rateLimiter = new RateLimiter(SHIPPO_RATE_LIMIT);
+  const results = new Map<string, number>();
+  
+  log.info('Batch fetching shipping costs', { orderCount: orders.length });
+  
+  for (let i = 0; i < orders.length; i++) {
+    const order = orders[i];
+    
+    try {
+      await rateLimiter.wait();
+      
+      const shippingData = await getShippingCostForOrder(
+        config,
+        order.orderId,
+        order.orderNumber
+      );
+      
+      if (shippingData) {
+        results.set(order.orderId, shippingData.cost);
+      }
+      
+      // Small delay between orders
+      if (i < orders.length - 1) {
+        await sleep(100); // 100ms between orders
+      }
+    } catch (error) {
+      log.error('Failed to get shipping cost', error as Error, { 
+        orderId: order.orderId 
+      });
+      // Continue to next order
+    }
+  }
+  
+  log.info('Batch fetch completed', { 
+    total: orders.length,
+    found: results.size 
+  });
+  
+  return results;
+}
+

@@ -191,6 +191,8 @@ export async function fetchOrders(
       totalTax: parseFloat(shopifyOrder.total_tax) || null,
       totalShipping: parseFloat(shopifyOrder.total_shipping_price_set?.shop_money?.amount || '0') || null,
       totalDiscount: parseFloat(shopifyOrder.total_discounts) || null,
+      shippingCostActual: null, // Will be set by Shippo sync
+      shippingProfit: null, // Will be set by Shippo sync
       customerEmail: shopifyOrder.customer?.email || shopifyOrder.email || null,
       customerName,
       shippingCountry: shopifyOrder.shipping_address?.country || null,

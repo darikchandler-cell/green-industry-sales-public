@@ -266,6 +266,8 @@ export async function fetchOrders(
       totalTax: null, // Amazon doesn't provide this at order level
       totalShipping: null, // Amazon doesn't provide this at order level
       totalDiscount: null,
+      shippingCostActual: null, // Will be set by Shippo sync
+      shippingProfit: null, // Will be set by Shippo sync
       customerEmail: amazonOrder.BuyerInfo?.BuyerEmail || null,
       customerName: amazonOrder.BuyerInfo?.BuyerName || null,
       shippingCountry: amazonOrder.ShippingAddress?.CountryCode || null,

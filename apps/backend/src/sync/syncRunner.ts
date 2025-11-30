@@ -47,12 +47,34 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     
     const status = allSuccess ? 'success' : (totalErrors > 0 ? 'partial' : 'success');
     
+    // Sync Shippo costs for new orders (if configured)
+    let shippoSyncResult = null;
+    if (config.shippoApiKey && totalOrders > 0) {
+      try {
+        log.info('Syncing Shippo costs for new orders');
+        const { syncShippoCostsForOrders } = await import('./syncShippoCosts.js');
+        // Sync costs for orders from last 7 days (recent orders)
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        shippoSyncResult = await syncShippoCostsForOrders(undefined, {
+          from: sevenDaysAgo,
+          to: new Date(),
+        });
+        log.info('Shippo cost sync completed', shippoSyncResult);
+      } catch (error) {
+        log.warn('Shippo cost sync failed (non-critical)', { 
+          error: error instanceof Error ? error.message : String(error) 
+        });
+      }
+    }
+    
     // Update sync log
     await updateSyncLog(syncLogId, status, {
       summaries,
       totalOrders,
       totalItems,
       totalErrors,
+      shippoSync: shippoSyncResult,
     });
     
     log.info('Sync completed', { totalOrders, totalItems, totalErrors, status });

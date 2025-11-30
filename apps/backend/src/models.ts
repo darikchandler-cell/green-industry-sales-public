@@ -26,8 +26,10 @@ export interface Order {
   currency: string | null;
   totalGross: number | null;
   totalTax: number | null;
-  totalShipping: number | null;
+  totalShipping: number | null; // Customer paid shipping
   totalDiscount: number | null;
+  shippingCostActual: number | null; // Actual cost from Shippo
+  shippingProfit: number | null; // Overpaid shipping (profit)
   customerEmail: string | null;
   customerName: string | null;
   shippingCountry: string | null;

@@ -33,8 +33,10 @@ CREATE TABLE IF NOT EXISTS orders (
   currency TEXT,
   total_gross NUMERIC(12,2),
   total_tax NUMERIC(12,2),
-  total_shipping NUMERIC(12,2),
+  total_shipping NUMERIC(12,2), -- Customer paid shipping
   total_discount NUMERIC(12,2),
+  shipping_cost_actual NUMERIC(12,2), -- Actual cost from Shippo
+  shipping_profit NUMERIC(12,2), -- Overpaid shipping (profit) = total_shipping - shipping_cost_actual
   customer_email TEXT,
   customer_name TEXT,
   shipping_country TEXT,
@@ -51,6 +53,8 @@ CREATE INDEX idx_orders_store_id ON orders(store_id);
 CREATE INDEX idx_orders_placed_at ON orders(placed_at);
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_customer_email ON orders(customer_email);
+CREATE INDEX idx_orders_shipping_country ON orders(shipping_country);
+CREATE INDEX idx_orders_shipping_state ON orders(shipping_state);
 
 -- SKU Catalog: canonical normalized SKUs
 CREATE TABLE IF NOT EXISTS sku_catalog (

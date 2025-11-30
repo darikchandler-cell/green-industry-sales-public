@@ -10,6 +10,12 @@ import type { DateRange } from '../utils/dates.js';
 export interface SalesMetrics {
   revenue: number;
   grossProfit: number;
+  grossProfitPercent: number;
+  marginDollars: number; // Gross profit including shipping profit
+  marginPercent: number; // Margin % including shipping profit
+  shippingCost: number; // Total actual shipping costs
+  shippingRevenue: number; // Total customer-paid shipping
+  shippingProfit: number; // Overpaid shipping (profit)
   unitsSold: number;
   orderCount: number;
 }
@@ -35,6 +41,8 @@ export interface TopSKU {
   revenue: number;
   unitsSold: number;
   grossProfit: number;
+  marginDollars: number;
+  marginPercent: number;
 }
 
 export interface TopStore {
@@ -44,6 +52,8 @@ export interface TopStore {
   unitsSold: number;
 }
 
+import type { TaxReportSummary } from './taxReports.js';
+
 export interface PeriodReport {
   period: string;
   from: string;
@@ -51,11 +61,13 @@ export interface PeriodReport {
   metrics: SalesMetrics;
   topSkus: TopSKU[];
   topStores: TopStore[];
+  taxReport?: TaxReportSummary;
   comparison?: ComparisonMetrics;
 }
 
 /**
  * Get sales metrics for a date range
+ * Includes margin calculations with shipping costs
  */
 export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetrics> {
   const from = dateRange.from.toISOString().split('T')[0];
@@ -64,6 +76,9 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   const result = await query<{
     revenue: string;
     gross_profit: string;
+    shipping_cost: string;
+    shipping_revenue: string;
+    shipping_profit: string;
     units_sold: string;
     order_count: string;
   }>(
@@ -83,6 +98,9 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
           0
         ) * oi.quantity
       ), 0) as gross_profit,
+      COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,
+      COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,
+      COALESCE(SUM(COALESCE(o.shipping_profit, 0)), 0) as shipping_profit,
       COALESCE(SUM(oi.quantity), 0) as units_sold,
       COUNT(DISTINCT o.id) as order_count
     FROM orders o
@@ -93,9 +111,27 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   );
   
   const row = result[0];
+  const revenue = parseFloat(row?.revenue || '0');
+  const grossProfit = parseFloat(row?.gross_profit || '0');
+  const shippingCost = parseFloat(row?.shipping_cost || '0');
+  const shippingRevenue = parseFloat(row?.shipping_revenue || '0');
+  const shippingProfit = parseFloat(row?.shipping_profit || '0');
+  
+  // Margin = Gross Profit + Shipping Profit
+  // (Product profit + overpaid shipping)
+  const marginDollars = grossProfit + shippingProfit;
+  const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
+  const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+  
   return {
-    revenue: parseFloat(row?.revenue || '0'),
-    grossProfit: parseFloat(row?.gross_profit || '0'),
+    revenue,
+    grossProfit,
+    grossProfitPercent,
+    marginDollars,
+    marginPercent,
+    shippingCost,
+    shippingRevenue,
+    shippingProfit,
     unitsSold: parseInt(row?.units_sold || '0'),
     orderCount: parseInt(row?.order_count || '0'),
   };
@@ -114,6 +150,7 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
     revenue: string;
     units_sold: string;
     gross_profit: string;
+    shipping_profit: string;
   }>(
     `SELECT
       oi.normalized_sku,
@@ -133,7 +170,8 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
           ),
           0
         ) * oi.quantity
-      ) as gross_profit
+      ) as gross_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) / COUNT(DISTINCT o.id) as shipping_profit
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
@@ -145,13 +183,23 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
     [from, to, limit]
   );
   
-  return result.map(row => ({
-    normalizedSku: row.normalized_sku,
-    title: row.title,
-    revenue: parseFloat(row.revenue || '0'),
-    unitsSold: parseInt(row.units_sold || '0'),
-    grossProfit: parseFloat(row.gross_profit || '0'),
-  }));
+  return result.map(row => {
+    const revenue = parseFloat(row.revenue || '0');
+    const grossProfit = parseFloat(row.gross_profit || '0');
+    const shippingProfit = parseFloat(row.shipping_profit || '0');
+    const marginDollars = grossProfit + shippingProfit;
+    const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
+    
+    return {
+      normalizedSku: row.normalized_sku,
+      title: row.title,
+      revenue,
+      unitsSold: parseInt(row.units_sold || '0'),
+      grossProfit,
+      marginDollars,
+      marginPercent,
+    };
+  });
 }
 
 /**
@@ -231,12 +279,13 @@ export function calculateComparison(
 }
 
 /**
- * Get period report with comparison
+ * Get period report with comparison and tax report
  */
 export async function getPeriodReport(
   period: string,
   dateRange: DateRange,
-  comparisonRange?: DateRange
+  comparisonRange?: DateRange,
+  includeTaxReport: boolean = true
 ): Promise<PeriodReport> {
   const metrics = await getSalesMetrics(dateRange);
   const topSkus = await getTopSKUs(dateRange, 10);
@@ -253,6 +302,12 @@ export async function getPeriodReport(
     };
   }
   
+  let taxReport: TaxReportSummary | undefined;
+  if (includeTaxReport) {
+    const { getTaxReport } = await import('./taxReports.js');
+    taxReport = await getTaxReport(dateRange);
+  }
+  
   return {
     period,
     from: dateRange.from.toISOString().split('T')[0],
@@ -260,6 +315,7 @@ export async function getPeriodReport(
     metrics,
     topSkus,
     topStores,
+    taxReport,
     comparison,
   };
 }

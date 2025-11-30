@@ -29,7 +29,7 @@ function getChangeColor(value: number): string {
 }
 
 export function buildSummaryEmail(report: PeriodReport): { html: string; text: string } {
-  const { period, from, to, metrics, topSkus, topStores, comparison } = report;
+  const { period, from, to, metrics, topSkus, topStores, taxReport, comparison } = report;
   
   const html = `
 <!DOCTYPE html>
@@ -55,14 +55,25 @@ export function buildSummaryEmail(report: PeriodReport): { html: string; text: s
         <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatCurrency(metrics.revenue)}</div>
       </div>
       <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981;">
-        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Gross Profit</div>
-        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatCurrency(metrics.grossProfit)}</div>
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Margin (with Shipping)</div>
+        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatCurrency(metrics.marginDollars)}</div>
+        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">${metrics.marginPercent.toFixed(1)}%</div>
       </div>
       <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #8b5cf6;">
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Gross Profit</div>
+        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatCurrency(metrics.grossProfit)}</div>
+        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">${metrics.grossProfitPercent.toFixed(1)}%</div>
+      </div>
+      <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #f59e0b;">
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Shipping Profit</div>
+        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatCurrency(metrics.shippingProfit)}</div>
+        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">Cost: ${formatCurrency(metrics.shippingCost)}</div>
+      </div>
+      <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #ec4899;">
         <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Units Sold</div>
         <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatNumber(metrics.unitsSold)}</div>
       </div>
-      <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #f59e0b;">
+      <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #06b6d4;">
         <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Orders</div>
         <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatNumber(metrics.orderCount)}</div>
       </div>
@@ -111,7 +122,8 @@ export function buildSummaryEmail(report: PeriodReport): { html: string; text: s
             <th style="text-align: left; padding: 10px; color: #94a3b8; font-weight: 600;">Title</th>
             <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Revenue</th>
             <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Units</th>
-            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Profit</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Margin</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Margin %</th>
           </tr>
         </thead>
         <tbody>
@@ -121,7 +133,8 @@ export function buildSummaryEmail(report: PeriodReport): { html: string; text: s
             <td style="padding: 10px; color: #cbd5e1;">${sku.title || 'N/A'}</td>
             <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatCurrency(sku.revenue)}</td>
             <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatNumber(sku.unitsSold)}</td>
-            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatCurrency(sku.grossProfit)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatCurrency(sku.marginDollars)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${sku.marginPercent.toFixed(1)}%</td>
           </tr>
           `).join('')}
         </tbody>
@@ -129,7 +142,7 @@ export function buildSummaryEmail(report: PeriodReport): { html: string; text: s
     </div>
     
     <!-- Top Stores -->
-    <div style="background-color: #1e293b; padding: 20px; border-radius: 8px;">
+    <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; margin-bottom: 40px;">
       <h2 style="color: #f1f5f9; margin-bottom: 20px; font-size: 20px;">Top Stores</h2>
       <table style="width: 100%; border-collapse: collapse;">
         <thead>
@@ -151,6 +164,68 @@ export function buildSummaryEmail(report: PeriodReport): { html: string; text: s
       </table>
     </div>
     
+    ${taxReport ? `
+    <!-- Sales Tax Report -->
+    <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; margin-bottom: 40px;">
+      <h2 style="color: #f1f5f9; margin-bottom: 20px; font-size: 20px;">Sales Tax Summary</h2>
+      <div style="margin-bottom: 20px;">
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Total Tax Collected</div>
+        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatCurrency(taxReport.totalTax)}</div>
+        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">Average Rate: ${taxReport.averageTaxRate.toFixed(2)}%</div>
+      </div>
+      
+      <h3 style="color: #f1f5f9; margin-top: 30px; margin-bottom: 15px; font-size: 16px;">Tax by Country</h3>
+      <table style="width: 100%; border-collapse: collapse; margin-bottom: 30px;">
+        <thead>
+          <tr style="border-bottom: 1px solid #334155;">
+            <th style="text-align: left; padding: 10px; color: #94a3b8; font-weight: 600;">Country</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Orders</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Revenue</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Tax</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${taxReport.byCountry.slice(0, 10).map(loc => `
+          <tr style="border-bottom: 1px solid #334155;">
+            <td style="padding: 10px; color: #f1f5f9;">${loc.country || 'Unknown'}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatNumber(loc.orderCount)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatCurrency(loc.revenue)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatCurrency(loc.taxCollected)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${loc.taxPercent.toFixed(2)}%</td>
+          </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      
+      <h3 style="color: #f1f5f9; margin-top: 30px; margin-bottom: 15px; font-size: 16px;">Tax by State (Top 10)</h3>
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="border-bottom: 1px solid #334155;">
+            <th style="text-align: left; padding: 10px; color: #94a3b8; font-weight: 600;">Country</th>
+            <th style="text-align: left; padding: 10px; color: #94a3b8; font-weight: 600;">State</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Orders</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Revenue</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Tax</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Rate</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${taxReport.byState.slice(0, 10).map(loc => `
+          <tr style="border-bottom: 1px solid #334155;">
+            <td style="padding: 10px; color: #f1f5f9;">${loc.country || 'Unknown'}</td>
+            <td style="padding: 10px; color: #f1f5f9;">${loc.state || 'Unknown'}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatNumber(loc.orderCount)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatCurrency(loc.revenue)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatCurrency(loc.taxCollected)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${loc.taxPercent.toFixed(2)}%</td>
+          </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+    ` : ''}
+    
     <p style="color: #64748b; font-size: 12px; margin-top: 40px; text-align: center;">
       Generated by Green Industry Sales Platform
     </p>
@@ -166,7 +241,9 @@ ${from} to ${to}
 
 Key Metrics:
 - Revenue: ${formatCurrency(metrics.revenue)}
-- Gross Profit: ${formatCurrency(metrics.grossProfit)}
+- Margin (with Shipping): ${formatCurrency(metrics.marginDollars)} (${metrics.marginPercent.toFixed(1)}%)
+- Gross Profit: ${formatCurrency(metrics.grossProfit)} (${metrics.grossProfitPercent.toFixed(1)}%)
+- Shipping Profit: ${formatCurrency(metrics.shippingProfit)} (Cost: ${formatCurrency(metrics.shippingCost)})
 - Units Sold: ${formatNumber(metrics.unitsSold)}
 - Orders: ${formatNumber(metrics.orderCount)}
 
@@ -179,7 +256,19 @@ Period Comparison:
 ` : ''}
 
 Top SKUs:
-${topSkus.map((sku, i) => `${i + 1}. ${sku.normalizedSku} - ${sku.title || 'N/A'}: ${formatCurrency(sku.revenue)} (${formatNumber(sku.unitsSold)} units)`).join('\n')}
+${topSkus.map((sku, i) => `${i + 1}. ${sku.normalizedSku} - ${sku.title || 'N/A'}: ${formatCurrency(sku.revenue)} (${formatNumber(sku.unitsSold)} units) - Margin: ${formatCurrency(sku.marginDollars)} (${sku.marginPercent.toFixed(1)}%)`).join('\n')}
+
+${taxReport ? `
+Sales Tax Report:
+- Total Tax Collected: ${formatCurrency(taxReport.totalTax)}
+- Average Tax Rate: ${taxReport.averageTaxRate.toFixed(2)}%
+
+Top Countries by Tax:
+${taxReport.byCountry.slice(0, 5).map(loc => `  ${loc.country || 'Unknown'}: ${formatCurrency(loc.taxCollected)} (${loc.taxPercent.toFixed(2)}%) - ${formatNumber(loc.orderCount)} orders`).join('\n')}
+
+Top States by Tax:
+${taxReport.byState.slice(0, 5).map(loc => `  ${loc.country || 'Unknown'}, ${loc.state || 'Unknown'}: ${formatCurrency(loc.taxCollected)} (${loc.taxPercent.toFixed(2)}%) - ${formatNumber(loc.orderCount)} orders`).join('\n')}
+` : ''}
 
 Top Stores:
 ${topStores.map(store => `- ${store.storeName}: ${formatCurrency(store.revenue)} (${formatNumber(store.unitsSold)} units)`).join('\n')}

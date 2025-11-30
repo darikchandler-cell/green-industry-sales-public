@@ -161,6 +161,8 @@ export async function fetchOrders(
       totalTax: parseFloat(wooOrder.total_tax) || null,
       totalShipping: parseFloat(wooOrder.shipping_total) || null,
       totalDiscount: parseFloat(wooOrder.discount_total) || null,
+      shippingCostActual: null, // Will be set by Shippo sync
+      shippingProfit: null, // Will be set by Shippo sync
       customerEmail: wooOrder.billing?.email || null,
       customerName: wooOrder.billing
         ? `${wooOrder.billing.first_name || ''} ${wooOrder.billing.last_name || ''}`.trim() || null

@@ -50,6 +50,7 @@ export interface Config {
   apiAuthToken: string;
   corsOrigin?: string;
   awsRegion?: string;
+  shippoApiKey?: string;
 }
 
 function parseJSONEnv(envVar: string, name: string): unknown {
@@ -210,6 +211,8 @@ export function loadConfig(): Config {
     throw new ConfigError('API_AUTH_TOKEN environment variable is required');
   }
   
+  const shippoApiKey = process.env.SHIPPO_API_KEY; // Optional
+  
   // Parse store configs
   const wooStoresRaw = parseJSONEnv('WOOCOMMERCE_STORES_JSON', 'WooCommerce Stores');
   const wooStores = Array.isArray(wooStoresRaw)
@@ -243,6 +246,21 @@ export function loadConfig(): Config {
     apiAuthToken,
     corsOrigin: process.env.CORS_ORIGIN,
     awsRegion: process.env.AWS_REGION || 'us-west-2',
+    shippoApiKey,
+  };
+}
+
+export interface ShippoConfig {
+  apiKey: string;
+}
+
+export function getShippoConfig(config: Config): ShippoConfig | null {
+  if (!config.shippoApiKey) {
+    return null;
+  }
+  
+  return {
+    apiKey: config.shippoApiKey,
   };
 }
 

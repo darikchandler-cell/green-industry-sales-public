@@ -65,6 +65,9 @@ async function syncWooStore(
         
         // Upsert order
         order.storeId = storeRecord.id;
+        // Initialize shipping fields (will be updated by Shippo sync)
+        order.shippingCostActual = null;
+        order.shippingProfit = null;
         const orderId = await upsertOrder(order);
         
         // Replace order items
@@ -148,6 +151,8 @@ async function syncShopifyStore(
         }
         
         order.storeId = storeRecord.id;
+        order.shippingCostActual = null;
+        order.shippingProfit = null;
         const orderId = await upsertOrder(order);
         await replaceOrderItems(orderId, items);
         
@@ -228,6 +233,8 @@ async function syncAmazonStore(
         }
         
         order.storeId = storeRecord.id;
+        order.shippingCostActual = null;
+        order.shippingProfit = null;
         const orderId = await upsertOrder(order);
         await replaceOrderItems(orderId, items);
         
@@ -308,6 +315,8 @@ async function syncWalmartStore(
         }
         
         order.storeId = storeRecord.id;
+        order.shippingCostActual = null;
+        order.shippingProfit = null;
         const orderId = await upsertOrder(order);
         await replaceOrderItems(orderId, items);
         
