@@ -20,11 +20,76 @@ CREATE TABLE IF NOT EXISTS stores (
 CREATE INDEX idx_stores_platform ON stores(platform);
 CREATE INDEX idx_stores_active ON stores(is_active);
 
+-- Customers table: tracks all customers across platforms
+CREATE TABLE IF NOT EXISTS customers (
+  id BIGSERIAL PRIMARY KEY,
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
+  email TEXT,
+  phone TEXT,
+  first_name TEXT,
+  last_name TEXT,
+  company TEXT,
+  billing_country TEXT,
+  billing_state TEXT,
+  billing_city TEXT,
+  billing_postcode TEXT,
+  shipping_country TEXT,
+  shipping_state TEXT,
+  shipping_city TEXT,
+  shipping_postcode TEXT,
+  total_orders INTEGER NOT NULL DEFAULT 0,
+  total_revenue NUMERIC(12,2) NOT NULL DEFAULT 0,
+  first_order_date TIMESTAMPTZ,
+  last_order_date TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (uuid)
+);
+
+CREATE INDEX idx_customers_email ON customers(email);
+CREATE INDEX idx_customers_phone ON customers(phone);
+CREATE INDEX idx_customers_name ON customers(first_name, last_name);
+CREATE INDEX idx_customers_revenue ON customers(total_revenue DESC);
+
+-- Customers table: tracks customer information across all platforms
+CREATE TABLE IF NOT EXISTS customers (
+  id BIGSERIAL PRIMARY KEY,
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
+  email TEXT,
+  phone TEXT,
+  first_name TEXT,
+  last_name TEXT,
+  company TEXT,
+  billing_country TEXT,
+  billing_state TEXT,
+  billing_city TEXT,
+  billing_postcode TEXT,
+  shipping_country TEXT,
+  shipping_state TEXT,
+  shipping_city TEXT,
+  shipping_postcode TEXT,
+  total_orders INTEGER NOT NULL DEFAULT 0,
+  total_revenue NUMERIC(12,2) NOT NULL DEFAULT 0,
+  first_order_date TIMESTAMPTZ,
+  last_order_date TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (uuid)
+);
+
+CREATE INDEX idx_customers_email ON customers(email);
+CREATE INDEX idx_customers_phone ON customers(phone);
+CREATE INDEX idx_customers_total_revenue ON customers(total_revenue DESC);
+CREATE INDEX idx_customers_total_orders ON customers(total_orders DESC);
+CREATE INDEX idx_customers_shipping_country ON customers(shipping_country);
+CREATE INDEX idx_customers_shipping_state ON customers(shipping_state);
+
 -- Orders table: captures all essential sales data
 CREATE TABLE IF NOT EXISTS orders (
   id BIGSERIAL PRIMARY KEY,
   uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
   store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE RESTRICT,
+  customer_id BIGINT REFERENCES customers(id) ON DELETE SET NULL,
   external_order_id TEXT NOT NULL,
   order_number TEXT,
   status TEXT NOT NULL, -- normalized status
@@ -50,6 +115,7 @@ CREATE TABLE IF NOT EXISTS orders (
 );
 
 CREATE INDEX idx_orders_store_id ON orders(store_id);
+CREATE INDEX idx_orders_customer_id ON orders(customer_id);
 CREATE INDEX idx_orders_placed_at ON orders(placed_at);
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_customer_email ON orders(customer_email);
@@ -207,4 +273,45 @@ CREATE INDEX idx_sku_sales_daily_sku ON sku_sales_daily(normalized_sku);
 
 -- Function to refresh materialized view (call this periodically)
 -- REFRESH MATERIALIZED VIEW CONCURRENTLY sku_sales_daily;
+
+-- Custom Orders table: Stripe paylinks and invoices (no SKU-level detail)
+CREATE TABLE IF NOT EXISTS custom_orders (
+  id BIGSERIAL PRIMARY KEY,
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
+  customer_id BIGINT REFERENCES customers(id) ON DELETE SET NULL,
+  stripe_payment_intent_id TEXT,
+  stripe_invoice_id TEXT,
+  stripe_payment_link_id TEXT,
+  order_type TEXT NOT NULL, -- 'paylink' | 'invoice'
+  status TEXT NOT NULL, -- 'paid' | 'pending' | 'failed' | 'refunded'
+  placed_at TIMESTAMPTZ NOT NULL,
+  paid_at TIMESTAMPTZ,
+  currency TEXT NOT NULL DEFAULT 'USD',
+  total_customer_paid NUMERIC(12,2) NOT NULL, -- What customer paid
+  total_custom_paid NUMERIC(12,2) NOT NULL, -- Custom amount (may differ from customer paid)
+  description TEXT,
+  customer_email TEXT, -- Denormalized
+  customer_name TEXT, -- Denormalized
+  customer_phone TEXT, -- Denormalized
+  shipping_country TEXT,
+  shipping_state TEXT,
+  shipping_city TEXT,
+  shipping_postcode TEXT,
+  metadata JSONB, -- Additional Stripe metadata
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (uuid)
+);
+
+CREATE INDEX idx_custom_orders_customer_id ON custom_orders(customer_id);
+CREATE INDEX idx_custom_orders_stripe_payment_intent ON custom_orders(stripe_payment_intent_id);
+CREATE INDEX idx_custom_orders_stripe_invoice ON custom_orders(stripe_invoice_id);
+CREATE INDEX idx_custom_orders_stripe_payment_link ON custom_orders(stripe_payment_link_id);
+CREATE INDEX idx_custom_orders_placed_at ON custom_orders(placed_at);
+CREATE INDEX idx_custom_orders_status ON custom_orders(status);
+CREATE INDEX idx_custom_orders_type ON custom_orders(order_type);
+CREATE INDEX idx_custom_orders_customer_email ON custom_orders(customer_email);
+CREATE INDEX idx_custom_orders_customer_phone ON custom_orders(customer_phone);
+CREATE INDEX idx_custom_orders_shipping_country ON custom_orders(shipping_country);
+CREATE INDEX idx_custom_orders_shipping_state ON custom_orders(shipping_state);
 

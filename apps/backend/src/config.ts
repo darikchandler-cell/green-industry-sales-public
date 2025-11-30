@@ -51,6 +51,7 @@ export interface Config {
   corsOrigin?: string;
   awsRegion?: string;
   shippoApiKey?: string;
+  stripeApiKey?: string;
 }
 
 function parseJSONEnv(envVar: string, name: string): unknown {
@@ -212,6 +213,7 @@ export function loadConfig(): Config {
   }
   
   const shippoApiKey = process.env.SHIPPO_API_KEY; // Optional
+  const stripeApiKey = process.env.STRIPE_API_KEY; // Optional
   
   // Parse store configs
   const wooStoresRaw = parseJSONEnv('WOOCOMMERCE_STORES_JSON', 'WooCommerce Stores');
@@ -247,6 +249,7 @@ export function loadConfig(): Config {
     corsOrigin: process.env.CORS_ORIGIN,
     awsRegion: process.env.AWS_REGION || 'us-west-2',
     shippoApiKey,
+    stripeApiKey,
   };
 }
 
@@ -261,6 +264,20 @@ export function getShippoConfig(config: Config): ShippoConfig | null {
   
   return {
     apiKey: config.shippoApiKey,
+  };
+}
+
+export interface StripeConfig {
+  apiKey: string;
+}
+
+export function getStripeConfig(config: Config): StripeConfig | null {
+  if (!config.stripeApiKey) {
+    return null;
+  }
+  
+  return {
+    apiKey: config.stripeApiKey,
   };
 }
 

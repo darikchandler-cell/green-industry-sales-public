@@ -7,6 +7,7 @@
 
 import { initDatabase, upsertStore, getStoreByCode, upsertOrder, replaceOrderItems, 
          getSyncCheckpoint, updateSyncCheckpoint, upsertSKUCatalog, upsertSKUAlias } from '../db.js';
+import { findOrCreateCustomer, updateCustomerStats } from '../db/customers.js';
 import { normalizeSku } from '../skuNormalization.js';
 import { fetchOrders as fetchWooOrders } from '../sources/woocommerce.js';
 import { fetchOrders as fetchShopifyOrders } from '../sources/shopify.js';
@@ -63,8 +64,27 @@ async function syncWooStore(
           }
         }
         
+        // Find or create customer
+        let customerId: number | null = null;
+        if (order.customerEmail || order.customerName) {
+          const nameParts = order.customerName?.split(' ') || [];
+          const firstName = nameParts[0] || null;
+          const lastName = nameParts.slice(1).join(' ') || null;
+          
+          customerId = await findOrCreateCustomer({
+            email: order.customerEmail,
+            firstName,
+            lastName,
+            shippingCountry: order.shippingCountry,
+            shippingState: order.shippingState,
+            shippingCity: order.shippingCity,
+            shippingPostcode: order.shippingPostcode,
+          });
+        }
+        
         // Upsert order
         order.storeId = storeRecord.id;
+        order.customerId = customerId;
         // Initialize shipping fields (will be updated by Shippo sync)
         order.shippingCostActual = null;
         order.shippingProfit = null;
@@ -72,6 +92,11 @@ async function syncWooStore(
         
         // Replace order items
         await replaceOrderItems(orderId, items);
+        
+        // Update customer stats if customer exists and order has revenue
+        if (customerId && order.totalGross) {
+          await updateCustomerStats(customerId, order.placedAt, order.totalGross);
+        }
         
         ordersProcessed++;
         itemsProcessed += items.length;

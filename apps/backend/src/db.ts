@@ -8,7 +8,7 @@
 import { neon } from '@neondatabase/serverless';
 import { DatabaseError } from './utils/errors.js';
 import { logger } from './utils/logger.js';
-import type { Store, Order, OrderItem, SKUCatalog, PriceHistory, SyncLog, SyncCheckpoint } from './models.js';
+import type { Store, Order, OrderItem, SKUCatalog, PriceHistory, SyncLog, SyncCheckpoint, CustomOrder } from './models.js';
 
 let sql: ReturnType<typeof neon> | null = null;
 
@@ -101,6 +101,7 @@ export async function getStoreByCode(platform: string, code: string): Promise<St
 // Order Helpers
 export async function upsertOrder(order: {
   storeId: number;
+  customerId?: number | null;
   externalOrderId: string;
   orderNumber: string | null;
   status: string;
@@ -122,15 +123,16 @@ export async function upsertOrder(order: {
 }): Promise<number> {
   const result = await query<{ id: number }>(
     `INSERT INTO orders (
-      store_id, external_order_id, order_number, status, placed_at, updated_at,
+      store_id, customer_id, external_order_id, order_number, status, placed_at, updated_at,
       currency, total_gross, total_tax, total_shipping, total_discount,
       shipping_cost_actual, shipping_profit,
       customer_email, customer_name,
       shipping_country, shipping_state, shipping_city, shipping_postcode
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
     ON CONFLICT (store_id, external_order_id)
     DO UPDATE SET
+      customer_id = COALESCE(EXCLUDED.customer_id, orders.customer_id),
       order_number = EXCLUDED.order_number,
       status = EXCLUDED.status,
       placed_at = EXCLUDED.placed_at,
@@ -152,6 +154,7 @@ export async function upsertOrder(order: {
     RETURNING id`,
     [
       order.storeId,
+      order.customerId ?? null,
       order.externalOrderId,
       order.orderNumber,
       order.status,
@@ -301,6 +304,202 @@ export async function updateOrderShippingCost(
      WHERE id = $3`,
     [shippingCostActual, shippingProfit, orderId]
   );
+}
+
+// Customer Helpers
+export async function findOrCreateCustomer(data: {
+  email?: string | null;
+  phone?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  company?: string | null;
+  billingCountry?: string | null;
+  billingState?: string | null;
+  billingCity?: string | null;
+  billingPostcode?: string | null;
+  shippingCountry?: string | null;
+  shippingState?: string | null;
+  shippingCity?: string | null;
+  shippingPostcode?: string | null;
+}): Promise<number> {
+  // Try to find by email first, then phone
+  let customer = null;
+  
+  if (data.email) {
+    const result = await queryOne<{ id: number }>(
+      `SELECT id FROM customers WHERE email = $1 LIMIT 1`,
+      [data.email]
+    );
+    customer = result;
+  }
+  
+  if (!customer && data.phone) {
+    const result = await queryOne<{ id: number }>(
+      `SELECT id FROM customers WHERE phone = $1 LIMIT 1`,
+      [data.phone]
+    );
+    customer = result;
+  }
+  
+  if (customer) {
+    // Update existing customer
+    await query(
+      `UPDATE customers
+       SET email = COALESCE($1, email),
+           phone = COALESCE($2, phone),
+           first_name = COALESCE($3, first_name),
+           last_name = COALESCE($4, last_name),
+           company = COALESCE($5, company),
+           billing_country = COALESCE($6, billing_country),
+           billing_state = COALESCE($7, billing_state),
+           billing_city = COALESCE($8, billing_city),
+           billing_postcode = COALESCE($9, billing_postcode),
+           shipping_country = COALESCE($10, shipping_country),
+           shipping_state = COALESCE($11, shipping_state),
+           shipping_city = COALESCE($12, shipping_city),
+           shipping_postcode = COALESCE($13, shipping_postcode),
+           updated_at = NOW()
+       WHERE id = $14`,
+      [
+        data.email,
+        data.phone,
+        data.firstName,
+        data.lastName,
+        data.company,
+        data.billingCountry,
+        data.billingState,
+        data.billingCity,
+        data.billingPostcode,
+        data.shippingCountry,
+        data.shippingState,
+        data.shippingCity,
+        data.shippingPostcode,
+        customer.id,
+      ]
+    );
+    return customer.id;
+  }
+  
+  // Create new customer
+  const result = await query<{ id: number }>(
+    `INSERT INTO customers (
+      email, phone, first_name, last_name, company,
+      billing_country, billing_state, billing_city, billing_postcode,
+      shipping_country, shipping_state, shipping_city, shipping_postcode
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+    RETURNING id`,
+    [
+      data.email,
+      data.phone,
+      data.firstName,
+      data.lastName,
+      data.company,
+      data.billingCountry,
+      data.billingState,
+      data.billingCity,
+      data.billingPostcode,
+      data.shippingCountry,
+      data.shippingState,
+      data.shippingCity,
+      data.shippingPostcode,
+    ]
+  );
+  
+  if (!result[0]) {
+    throw new DatabaseError('Failed to create customer');
+  }
+  
+  return result[0].id;
+}
+
+export async function updateCustomerStats(customerId: number): Promise<void> {
+  await query(
+    `UPDATE customers
+     SET total_orders = (
+       SELECT COUNT(*) FROM orders WHERE customer_id = $1
+     ) + (
+       SELECT COUNT(*) FROM custom_orders WHERE customer_id = $1
+     ),
+     total_revenue = (
+       SELECT COALESCE(SUM(total_gross), 0) FROM orders WHERE customer_id = $1
+     ) + (
+       SELECT COALESCE(SUM(total_customer_paid), 0) FROM custom_orders WHERE customer_id = $1
+     ),
+     first_order_date = (
+       SELECT MIN(placed_at) FROM (
+         SELECT placed_at FROM orders WHERE customer_id = $1
+         UNION ALL
+         SELECT placed_at FROM custom_orders WHERE customer_id = $1
+       ) AS all_orders
+     ),
+     last_order_date = (
+       SELECT MAX(placed_at) FROM (
+         SELECT placed_at FROM orders WHERE customer_id = $1
+         UNION ALL
+         SELECT placed_at FROM custom_orders WHERE customer_id = $1
+       ) AS all_orders
+     ),
+     updated_at = NOW()
+     WHERE id = $1`,
+    [customerId]
+  );
+}
+
+// Custom Order Helpers
+export async function upsertCustomOrder(order: CustomOrder): Promise<number> {
+  const result = await query<{ id: number }>(
+    `INSERT INTO custom_orders (
+      customer_id, stripe_payment_intent_id, stripe_invoice_id, stripe_paylink_id,
+      order_type, status, placed_at, paid_at, currency,
+      total_customer_paid, total_custom_paid, description,
+      customer_email, customer_name, customer_phone,
+      shipping_country, shipping_state, shipping_city, shipping_postcode,
+      metadata
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+    ON CONFLICT (stripe_payment_intent_id) WHERE stripe_payment_intent_id IS NOT NULL
+    DO UPDATE SET
+      status = EXCLUDED.status,
+      paid_at = EXCLUDED.paid_at,
+      total_customer_paid = EXCLUDED.total_customer_paid,
+      total_custom_paid = EXCLUDED.total_custom_paid,
+      updated_at = NOW()
+    ON CONFLICT (stripe_invoice_id) WHERE stripe_invoice_id IS NOT NULL
+    DO UPDATE SET
+      status = EXCLUDED.status,
+      paid_at = EXCLUDED.paid_at,
+      total_customer_paid = EXCLUDED.total_customer_paid,
+      total_custom_paid = EXCLUDED.total_custom_paid,
+      updated_at = NOW()
+    RETURNING id`,
+    [
+      order.customerId,
+      order.stripePaymentIntentId,
+      order.stripeInvoiceId,
+      order.stripePaylinkId,
+      order.orderType,
+      order.status,
+      order.placedAt,
+      order.paidAt,
+      order.currency,
+      order.totalCustomerPaid,
+      order.totalCustomPaid,
+      order.description,
+      order.customerEmail,
+      order.customerName,
+      order.customerPhone,
+      order.shippingCountry,
+      order.shippingState,
+      order.shippingCity,
+      order.shippingPostcode,
+      order.metadata ? JSON.stringify(order.metadata) : null,
+    ]
+  );
+  
+  if (!result[0]) {
+    throw new DatabaseError('Failed to upsert custom order');
+  }
+  
+  return result[0].id;
 }
 
 // Sync Log Helpers

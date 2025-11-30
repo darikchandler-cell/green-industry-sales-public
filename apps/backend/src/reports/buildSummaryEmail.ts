@@ -28,8 +28,16 @@ function getChangeColor(value: number): string {
   return '#6b7280'; // gray
 }
 
-export function buildSummaryEmail(report: PeriodReport): { html: string; text: string } {
+import { getCustomOrdersSummary } from '../db/customOrders.js';
+
+export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: string; text: string }> {
   const { period, from, to, metrics, topSkus, topStores, taxReport, comparison } = report;
+  
+  // Get custom orders summary
+  const customOrdersSummary = await getCustomOrdersSummary(
+    new Date(from),
+    new Date(to)
+  );
   
   const html = `
 <!DOCTYPE html>
@@ -51,8 +59,9 @@ export function buildSummaryEmail(report: PeriodReport): { html: string; text: s
     <!-- Key Metrics -->
     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 40px;">
       <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #3b82f6;">
-        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Revenue</div>
-        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatCurrency(metrics.revenue)}</div>
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Total Revenue</div>
+        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatCurrency(metrics.totalRevenue)}</div>
+        ${metrics.customOrdersRevenue > 0 ? `<div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">Orders: ${formatCurrency(metrics.revenue)} | Custom: ${formatCurrency(metrics.customOrdersRevenue)}</div>` : ''}
       </div>
       <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981;">
         <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Margin (with Shipping)</div>
@@ -75,7 +84,8 @@ export function buildSummaryEmail(report: PeriodReport): { html: string; text: s
       </div>
       <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #06b6d4;">
         <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Orders</div>
-        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatNumber(metrics.orderCount)}</div>
+        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatNumber(metrics.orderCount + metrics.customOrderCount)}</div>
+        ${metrics.customOrderCount > 0 ? `<div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">Regular: ${formatNumber(metrics.orderCount)} | Custom: ${formatNumber(metrics.customOrderCount)}</div>` : ''}
       </div>
     </div>
     
@@ -164,6 +174,38 @@ export function buildSummaryEmail(report: PeriodReport): { html: string; text: s
       </table>
     </div>
     
+    ${customOrdersSummary.totalOrders > 0 ? `
+    <!-- Custom Orders Summary -->
+    <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; margin-bottom: 40px;">
+      <h2 style="color: #f1f5f9; margin-bottom: 20px; font-size: 20px;">Custom Orders (Stripe)</h2>
+      <div style="margin-bottom: 20px;">
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Total Custom Orders</div>
+        <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatNumber(customOrdersSummary.totalOrders)}</div>
+        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">Revenue: ${formatCurrency(customOrdersSummary.totalCustomerPaid)}</div>
+      </div>
+      ${customOrdersSummary.byType.length > 0 ? `
+      <table style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr style="border-bottom: 1px solid #334155;">
+            <th style="text-align: left; padding: 10px; color: #94a3b8; font-weight: 600;">Type</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Orders</th>
+            <th style="text-align: right; padding: 10px; color: #94a3b8; font-weight: 600;">Revenue</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${customOrdersSummary.byType.map(type => `
+          <tr style="border-bottom: 1px solid #334155;">
+            <td style="padding: 10px; color: #f1f5f9;">${type.type === 'paylink' ? 'Payment Link' : 'Invoice'}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatNumber(type.count)}</td>
+            <td style="padding: 10px; text-align: right; color: #f1f5f9;">${formatCurrency(type.revenue)}</td>
+          </tr>
+          `).join('')}
+        </tbody>
+      </table>
+      ` : ''}
+    </div>
+    ` : ''}
+    
     ${taxReport ? `
     <!-- Sales Tax Report -->
     <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; margin-bottom: 40px;">
@@ -246,6 +288,8 @@ Key Metrics:
 - Shipping Profit: ${formatCurrency(metrics.shippingProfit)} (Cost: ${formatCurrency(metrics.shippingCost)})
 - Units Sold: ${formatNumber(metrics.unitsSold)}
 - Orders: ${formatNumber(metrics.orderCount)}
+${customOrdersSummary.totalOrders > 0 ? `
+- Custom Orders (Stripe): ${formatNumber(customOrdersSummary.totalOrders)} (${formatCurrency(customOrdersSummary.totalCustomerPaid)})` : ''}
 
 ${comparison ? `
 Period Comparison:

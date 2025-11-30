@@ -58,7 +58,7 @@ async function sendWeeklyReport(): Promise<void> {
     true // Include tax report
   );
   
-  const { html, text } = buildSummaryEmail(report);
+  const { html, text } = await buildSummaryEmail(report);
   
   const config = loadConfig();
   await sendEmail(
@@ -86,7 +86,7 @@ async function sendMonthlyReport(): Promise<void> {
     true // Include tax report
   );
   
-  const { html, text } = buildSummaryEmail(report);
+  const { html, text } = await buildSummaryEmail(report);
   
   const config = loadConfig();
   await sendEmail(
@@ -114,7 +114,7 @@ async function sendQuarterlyReport(): Promise<void> {
     true // Include tax report
   );
   
-  const { html, text } = buildSummaryEmail(report);
+  const { html, text } = await buildSummaryEmail(report);
   
   const config = loadConfig();
   await sendEmail(
@@ -142,7 +142,7 @@ async function sendYearlyReport(): Promise<void> {
     true // Include tax report
   );
   
-  const { html, text } = buildSummaryEmail(report);
+  const { html, text } = await buildSummaryEmail(report);
   
   const config = loadConfig();
   await sendEmail(

@@ -10,6 +10,7 @@
     "sync:orders": "tsx src/sync/syncRunner.ts",
     "sync:historical": "tsx src/sync/historicalSyncRunner.ts",
     "sync:shippo": "tsx src/sync/syncShippoRunner.ts",
+    "sync:stripe": "tsx src/sync/syncStripeRunner.ts",
     "import:cogs": "tsx src/sync/importCogsFromCsv.ts",
     "send:summary": "tsx src/reports/sendSummary.ts",
     "migrate": "tsx src/migrations/run.ts"

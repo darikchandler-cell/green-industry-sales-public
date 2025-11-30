@@ -23,6 +23,7 @@ import { APIError } from '../utils/errors.js';
 import metricsRoutes from './routes/metrics.js';
 import skuRoutes from './routes/sku.js';
 import ordersRoutes from './routes/orders.js';
+import customersRoutes from './routes/customers.js';
 
 const app = express();
 
@@ -78,6 +79,7 @@ app.use(authenticate);
 app.use('/metrics', metricsRoutes);
 app.use('/sku', skuRoutes);
 app.use('/orders', ordersRoutes);
+app.use('/customers', customersRoutes);
 
 // Health check (no auth required)
 app.get('/health', (req: Request, res: Response) => {

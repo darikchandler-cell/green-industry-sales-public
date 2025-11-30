@@ -181,6 +181,7 @@ export async function fetchOrders(
     const order: Order = {
       id: 0,
       storeId: 0,
+      customerId: null, // Will be set during sync
       externalOrderId: shopifyOrder.id.toString(),
       orderNumber: shopifyOrder.name,
       status: normalizeStatus(shopifyOrder.financial_status, shopifyOrder.fulfillment_status),

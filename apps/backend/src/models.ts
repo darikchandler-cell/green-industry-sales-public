@@ -14,10 +14,59 @@ export interface Store {
   createdAt: Date;
 }
 
+// Customer Models
+export interface Customer {
+  id: number;
+  email: string | null;
+  phone: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  company: string | null;
+  billingCountry: string | null;
+  billingState: string | null;
+  billingCity: string | null;
+  billingPostcode: string | null;
+  shippingCountry: string | null;
+  shippingState: string | null;
+  shippingCity: string | null;
+  shippingPostcode: string | null;
+  totalOrders: number;
+  totalRevenue: number;
+  firstOrderDate: Date | null;
+  lastOrderDate: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// Customer Models
+export interface Customer {
+  id: number;
+  email: string | null;
+  phone: string | null;
+  firstName: string | null;
+  lastName: string | null;
+  company: string | null;
+  billingCountry: string | null;
+  billingState: string | null;
+  billingCity: string | null;
+  billingPostcode: string | null;
+  shippingCountry: string | null;
+  shippingState: string | null;
+  shippingCity: string | null;
+  shippingPostcode: string | null;
+  totalOrders: number;
+  totalRevenue: number;
+  firstOrderDate: Date | null;
+  lastOrderDate: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 // Order Models
 export interface Order {
   id: number;
   storeId: number;
+  customerId: number | null;
   externalOrderId: string;
   orderNumber: string | null;
   status: string;
@@ -168,5 +217,32 @@ export interface PaginatedResponse<T> {
   total: number;
   limit: number;
   offset: number;
+}
+
+// Custom Order Models (Stripe)
+export interface CustomOrder {
+  id: number;
+  customerId: number | null;
+  stripePaymentIntentId: string | null;
+  stripeInvoiceId: string | null;
+  stripePaylinkId: string | null;
+  orderType: 'paylink' | 'invoice';
+  status: 'paid' | 'pending' | 'failed' | 'refunded';
+  placedAt: Date;
+  paidAt: Date | null;
+  currency: string;
+  totalCustomerPaid: number;
+  totalCustomPaid: number;
+  description: string | null;
+  customerEmail: string | null;
+  customerName: string | null;
+  customerPhone: string | null;
+  shippingCountry: string | null;
+  shippingState: string | null;
+  shippingCity: string | null;
+  shippingPostcode: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: Date;
+  updatedAt: Date;
 }
 

@@ -256,6 +256,7 @@ export async function fetchOrders(
     const order: Order = {
       id: 0,
       storeId: 0,
+      customerId: null, // Will be set during sync
       externalOrderId: amazonOrder.AmazonOrderId,
       orderNumber: amazonOrder.AmazonOrderId,
       status: normalizeStatus(amazonOrder.OrderStatus),

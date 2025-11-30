@@ -9,6 +9,8 @@ import type { DateRange } from '../utils/dates.js';
 
 export interface SalesMetrics {
   revenue: number;
+  customOrdersRevenue: number; // Stripe custom orders revenue
+  totalRevenue: number; // revenue + customOrdersRevenue
   grossProfit: number;
   grossProfitPercent: number;
   marginDollars: number; // Gross profit including shipping profit
@@ -18,6 +20,7 @@ export interface SalesMetrics {
   shippingProfit: number; // Overpaid shipping (profit)
   unitsSold: number;
   orderCount: number;
+  customOrderCount: number; // Stripe custom orders count
 }
 
 export interface ComparisonMetrics {
@@ -75,15 +78,23 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   
   const result = await query<{
     revenue: string;
+    custom_orders_revenue: string;
     gross_profit: string;
     shipping_cost: string;
     shipping_revenue: string;
     shipping_profit: string;
     units_sold: string;
     order_count: string;
+    custom_order_count: string;
   }>(
     `SELECT
       COALESCE(SUM(oi.line_total), 0) as revenue,
+      COALESCE((
+        SELECT SUM(total_customer_paid)
+        FROM custom_orders
+        WHERE placed_at >= $1::date AND placed_at <= $2::date
+          AND status = 'paid'
+      ), 0) as custom_orders_revenue,
       COALESCE(SUM(oi.line_total) - SUM(
         COALESCE(
           (
@@ -102,7 +113,13 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
       COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,
       COALESCE(SUM(COALESCE(o.shipping_profit, 0)), 0) as shipping_profit,
       COALESCE(SUM(oi.quantity), 0) as units_sold,
-      COUNT(DISTINCT o.id) as order_count
+      COUNT(DISTINCT o.id) as order_count,
+      COALESCE((
+        SELECT COUNT(*)
+        FROM custom_orders
+        WHERE placed_at >= $1::date AND placed_at <= $2::date
+          AND status = 'paid'
+      ), 0) as custom_order_count
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     WHERE o.placed_at >= $1::date
@@ -112,6 +129,8 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   
   const row = result[0];
   const revenue = parseFloat(row?.revenue || '0');
+  const customOrdersRevenue = parseFloat(row?.custom_orders_revenue || '0');
+  const totalRevenue = revenue + customOrdersRevenue;
   const grossProfit = parseFloat(row?.gross_profit || '0');
   const shippingCost = parseFloat(row?.shipping_cost || '0');
   const shippingRevenue = parseFloat(row?.shipping_revenue || '0');
@@ -119,12 +138,15 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   
   // Margin = Gross Profit + Shipping Profit
   // (Product profit + overpaid shipping)
-  const marginDollars = grossProfit + shippingProfit;
-  const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
+  // Note: Custom orders don't have COGS, so they're pure revenue
+  const marginDollars = grossProfit + shippingProfit + customOrdersRevenue;
+  const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
   const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
   
   return {
     revenue,
+    customOrdersRevenue,
+    totalRevenue,
     grossProfit,
     grossProfitPercent,
     marginDollars,
@@ -134,6 +156,7 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     shippingProfit,
     unitsSold: parseInt(row?.units_sold || '0'),
     orderCount: parseInt(row?.order_count || '0'),
+    customOrderCount: parseInt(row?.custom_order_count || '0'),
   };
 }
 

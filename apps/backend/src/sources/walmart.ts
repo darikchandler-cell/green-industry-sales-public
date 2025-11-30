@@ -207,6 +207,7 @@ export async function fetchOrders(
     const order: Order = {
       id: 0,
       storeId: 0,
+      customerId: null, // Will be set during sync
       externalOrderId: walmartOrder.purchaseOrderId,
       orderNumber: walmartOrder.customerOrderId || walmartOrder.purchaseOrderId,
       status: 'processing', // Walmart doesn't provide status at order level, default to processing

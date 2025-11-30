@@ -151,6 +151,7 @@ export async function fetchOrders(
     const order: Order = {
       id: 0, // Will be set by database
       storeId: 0, // Will be set by sync
+      customerId: null, // Will be set during sync
       externalOrderId: wooOrder.id.toString(),
       orderNumber: wooOrder.number,
       status: normalizeStatus(wooOrder.status),

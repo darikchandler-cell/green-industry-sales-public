@@ -68,13 +68,43 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
       }
     }
     
+    // Sync Stripe custom orders (if configured)
+    let stripeSyncResult = null;
+    if (config.stripeApiKey) {
+      try {
+        log.info('Syncing Stripe custom orders');
+        const { syncStripeOrders } = await import('./syncStripeOrders.js');
+        // Sync orders from last 7 days
+        const sevenDaysAgo = new Date();
+        sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+        stripeSyncResult = await syncStripeOrders(sevenDaysAgo, new Date());
+        log.info('Stripe sync completed', {
+          paymentIntentsProcessed: stripeSyncResult.paymentIntentsProcessed,
+          invoicesProcessed: stripeSyncResult.invoicesProcessed,
+          errors: stripeSyncResult.errors.length,
+        });
+      } catch (error) {
+        log.warn('Stripe sync failed (non-critical)', { 
+          error: error instanceof Error ? error.message : String(error) 
+        });
+      }
+    }
+    
     // Update sync log
     await updateSyncLog(syncLogId, status, {
       summaries,
       totalOrders,
       totalItems,
       totalErrors,
-      shippoSync: shippoSyncResult,
+      shippoSync: shippoSyncResult ? {
+        updated: shippoSyncResult.updated || 0,
+        errors: shippoSyncResult.errors || 0,
+      } : null,
+      stripeSync: stripeSyncResult ? {
+        paymentIntentsProcessed: stripeSyncResult.paymentIntentsProcessed,
+        invoicesProcessed: stripeSyncResult.invoicesProcessed,
+        errors: stripeSyncResult.errors.length,
+      } as Record<string, unknown> : null,
     });
     
     log.info('Sync completed', { totalOrders, totalItems, totalErrors, status });
