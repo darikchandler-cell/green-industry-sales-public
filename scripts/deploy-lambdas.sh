@@ -30,7 +30,7 @@ cp -r ../apps/backend/dist sync-runner/
 cp ../apps/backend/package.json sync-runner/
 cd sync-runner
 # Install only production dependencies
-npm install --production --no-save --legacy-peer-deps
+npm install --production --no-save --legacy-peer-deps 2>&1 | grep -v "npm warn" || true
 # Create package.json with type: module
 cat > package.json <<PKGJSON
 {
@@ -48,7 +48,7 @@ cp -r ../apps/backend/dist send-summary/
 cp ../apps/backend/package.json send-summary/
 cd send-summary
 # Install only production dependencies
-npm install --production --no-save --legacy-peer-deps
+npm install --production --no-save --legacy-peer-deps 2>&1 | grep -v "npm warn" || true
 # Create package.json with type: module
 cat > package.json <<PKGJSON
 {
@@ -59,10 +59,29 @@ PKGJSON
 zip -r ../send-summary.zip . > /dev/null
 cd ..
 
+# Package 3: API Handler Lambda
+echo "Packaging API handler Lambda..."
+mkdir -p api-handler
+cp -r ../apps/backend/dist api-handler/
+cp ../apps/backend/package.json api-handler/
+cd api-handler
+# Install only production dependencies
+npm install --production --no-save --legacy-peer-deps 2>&1 | grep -v "npm warn" || true
+# Create package.json with type: module
+cat > package.json <<PKGJSON
+{
+  "type": "module",
+  "dependencies": $(cat package.json | jq '.dependencies')
+}
+PKGJSON
+zip -r ../api-handler.zip . > /dev/null
+cd ..
+
 # Upload to S3
 echo "Uploading packages to S3..."
 aws s3 cp sync-runner.zip "s3://$BUCKET_NAME/sync-runner.zip" --region "$REGION"
 aws s3 cp send-summary.zip "s3://$BUCKET_NAME/send-summary.zip" --region "$REGION"
+aws s3 cp api-handler.zip "s3://$BUCKET_NAME/api-handler.zip" --region "$REGION"
 
 # Get environment variables from .env file
 echo "Loading environment variables..."
@@ -143,6 +162,53 @@ aws lambda update-function-configuration \
 
 echo "✅ $FUNCTION_NAME created/updated"
 
+# 3. API Lambda
+FUNCTION_NAME="${PROJECT_NAME}-api"
+echo "Creating $FUNCTION_NAME..."
+aws lambda create-function \
+  --function-name "$FUNCTION_NAME" \
+  --runtime nodejs20.x \
+  --role "$ROLE_ARN" \
+  --handler "api/index.handler" \
+  --code "S3Bucket=$BUCKET_NAME,S3Key=api-handler.zip" \
+  --timeout 30 \
+  --memory-size 512 \
+  --environment "Variables={$ENV_VARS}" \
+  --region "$REGION" \
+  2>/dev/null || \
+aws lambda update-function-code \
+  --function-name "$FUNCTION_NAME" \
+  --s3-bucket "$BUCKET_NAME" \
+  --s3-key "api-handler.zip" \
+  --region "$REGION" > /dev/null && \
+aws lambda update-function-configuration \
+  --function-name "$FUNCTION_NAME" \
+  --timeout 30 \
+  --memory-size 512 \
+  --environment "Variables={$ENV_VARS}" \
+  --region "$REGION" > /dev/null
+
+echo "✅ $FUNCTION_NAME created/updated"
+
+# Package API handler
+echo "Packaging API handler Lambda..."
+mkdir -p api-handler
+cp -r ../apps/backend/dist api-handler/
+cp ../apps/backend/package.json api-handler/
+cd api-handler
+npm install --production --no-save --legacy-peer-deps
+cat > package.json <<PKGJSON
+{
+  "type": "module",
+  "dependencies": $(cat package.json | jq '.dependencies')
+}
+PKGJSON
+zip -r ../api-handler.zip . > /dev/null
+cd ..
+
+# Upload API handler
+aws s3 cp api-handler.zip "s3://$BUCKET_NAME/api-handler.zip" --region "$REGION"
+
 # Add EventBridge permissions
 echo ""
 echo "Adding EventBridge permissions..."
@@ -195,10 +261,13 @@ echo ""
 echo "Functions created:"
 echo "  - ${PROJECT_NAME}-sync (Order sync, runs nightly at 2 AM UTC)"
 echo "  - ${PROJECT_NAME}-summary (Email reports, runs daily at 6 AM UTC)"
+echo "  - ${PROJECT_NAME}-api (REST API, needs API Gateway setup)"
 echo ""
 echo "EventBridge rules connected:"
 echo "  - ${PROJECT_NAME}-nightly-sync → ${PROJECT_NAME}-sync"
 echo "  - ${PROJECT_NAME}-daily-summary → ${PROJECT_NAME}-summary"
+echo ""
+echo "⚠️  Next: Set up API Gateway for ${PROJECT_NAME}-api"
 echo ""
 echo "View functions:"
 echo "  https://console.aws.amazon.com/lambda/home?region=$REGION#/functions"

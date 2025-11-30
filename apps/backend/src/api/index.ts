@@ -91,47 +91,23 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
   });
 });
 
-// Lambda handler
+// Lambda handler using serverless-express
+let serverlessExpress: any = null;
+
+async function getServerlessExpress() {
+  if (!serverlessExpress) {
+    const { default: serverless } = await import('@vendia/serverless-express');
+    serverlessExpress = serverless({ app });
+  }
+  return serverlessExpress;
+}
+
 export async function handler(event: any, context: any) {
   const config = loadConfig();
   initDatabase(config.databaseUrl);
   
-  // Convert API Gateway event to Express request
-  const { createServer } = await import('http');
-  const server = createServer(app);
-  
-  // For Lambda, we need to use a different approach
-  // This is a simplified version - in production, use @vendia/serverless-express
-  return new Promise((resolve) => {
-    const req = {
-      method: event.httpMethod || 'GET',
-      url: event.path || '/',
-      headers: (event.headers || {}) as Record<string, string>,
-      body: event.body ? JSON.parse(event.body) : {},
-    };
-    
-    const res = {
-      statusCode: 200,
-      headers: {} as Record<string, string>,
-      body: '',
-      setHeader: (name: string, value: string) => {
-        res.headers[name] = value;
-      },
-      json: (data: any) => {
-        res.body = JSON.stringify(data);
-        resolve({
-          statusCode: res.statusCode,
-          headers: res.headers,
-          body: res.body,
-        });
-      },
-    };
-    
-    app(req as any, res as any, () => {
-      res.statusCode = 404;
-      res.json({ error: 'Not found' });
-    });
-  });
+  const serverless = await getServerlessExpress();
+  return serverless(event, context);
 }
 
 // For local development
