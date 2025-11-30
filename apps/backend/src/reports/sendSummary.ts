@@ -1,0 +1,246 @@
+/**
+ * Summary Email Lambda Handler
+ * 
+ * Determines which report to send based on the current date and sends it.
+ * 
+ * Schedule:
+ * - Weekly: Sundays at 6 AM for prior week
+ * - Monthly: 1st of month at 6 AM for prior month
+ * - Quarterly: 1st day of quarter at 6 AM for prior quarter
+ * - Yearly: January 1st at 6 AM for prior year
+ * 
+ * All reports include WoW, MoM, YoY, QoQ comparisons when applicable.
+ */
+
+import { loadConfig } from '../config.js';
+import { initDatabase, createSyncLog, updateSyncLog } from '../db.js';
+import { sendEmail } from '../email/sendEmail.js';
+import { logger } from '../utils/logger.js';
+import {
+  priorWeek,
+  priorMonth,
+  priorQuarter,
+  priorYear,
+  priorWeekComparison,
+  priorMonthComparison,
+  priorQuarterComparison,
+  priorYearComparison,
+  isSunday,
+  isFirstOfMonth,
+  isJanuaryFirst,
+  isFirstDayOfQuarter,
+  formatDateISO,
+} from '../utils/dates.js';
+import { getPeriodReport } from './summaryQueries.js';
+import { buildSummaryEmail } from './buildSummaryEmail.js';
+
+async function sendWeeklyReport(): Promise<void> {
+  const log = logger.child({ reportType: 'weekly' });
+  log.info('Generating weekly report');
+  
+  const dateRange = priorWeek();
+  const comparisonRange = priorWeekComparison();
+  
+  const report = await getPeriodReport(
+    'Weekly',
+    dateRange,
+    comparisonRange
+  );
+  
+  const { html, text } = buildSummaryEmail(report);
+  
+  const config = loadConfig();
+  await sendEmail(
+    config.summaryEmailTo,
+    `Weekly Sales Report - ${formatDateISO(dateRange.from)} to ${formatDateISO(dateRange.to)}`,
+    html,
+    text,
+    config.alertEmailFrom
+  );
+  
+  log.info('Weekly report sent');
+}
+
+async function sendMonthlyReport(): Promise<void> {
+  const log = logger.child({ reportType: 'monthly' });
+  log.info('Generating monthly report');
+  
+  const dateRange = priorMonth();
+  const comparisonRange = priorMonthComparison();
+  
+  const report = await getPeriodReport(
+    'Monthly',
+    dateRange,
+    comparisonRange
+  );
+  
+  const { html, text } = buildSummaryEmail(report);
+  
+  const config = loadConfig();
+  await sendEmail(
+    config.summaryEmailTo,
+    `Monthly Sales Report - ${formatDateISO(dateRange.from)} to ${formatDateISO(dateRange.to)}`,
+    html,
+    text,
+    config.alertEmailFrom
+  );
+  
+  log.info('Monthly report sent');
+}
+
+async function sendQuarterlyReport(): Promise<void> {
+  const log = logger.child({ reportType: 'quarterly' });
+  log.info('Generating quarterly report');
+  
+  const dateRange = priorQuarter();
+  const comparisonRange = priorQuarterComparison();
+  
+  const report = await getPeriodReport(
+    'Quarterly',
+    dateRange,
+    comparisonRange
+  );
+  
+  const { html, text } = buildSummaryEmail(report);
+  
+  const config = loadConfig();
+  await sendEmail(
+    config.summaryEmailTo,
+    `Quarterly Sales Report - ${formatDateISO(dateRange.from)} to ${formatDateISO(dateRange.to)}`,
+    html,
+    text,
+    config.alertEmailFrom
+  );
+  
+  log.info('Quarterly report sent');
+}
+
+async function sendYearlyReport(): Promise<void> {
+  const log = logger.child({ reportType: 'yearly' });
+  log.info('Generating yearly report');
+  
+  const dateRange = priorYear();
+  const comparisonRange = priorYearComparison();
+  
+  const report = await getPeriodReport(
+    'Yearly',
+    dateRange,
+    comparisonRange
+  );
+  
+  const { html, text } = buildSummaryEmail(report);
+  
+  const config = loadConfig();
+  await sendEmail(
+    config.summaryEmailTo,
+    `Yearly Sales Report - ${formatDateISO(dateRange.from)} to ${formatDateISO(dateRange.to)}`,
+    html,
+    text,
+    config.alertEmailFrom
+  );
+  
+  log.info('Yearly report sent');
+}
+
+export async function handler(): Promise<{ statusCode: number; body: string }> {
+  const log = logger.child({ runType: 'summary_email' });
+  let syncLogId: number | null = null;
+  
+  try {
+    log.info('Starting summary email generation');
+    
+    const config = loadConfig();
+    initDatabase(config.databaseUrl);
+    
+    syncLogId = await createSyncLog('summary_email');
+    
+    const now = new Date();
+    const reports: string[] = [];
+    
+    // Determine which reports to send based on current date
+    // All reports are sent at 6 AM, so we check the day
+    
+    if (isSunday(now)) {
+      await sendWeeklyReport();
+      reports.push('weekly');
+    }
+    
+    if (isFirstOfMonth(now)) {
+      await sendMonthlyReport();
+      reports.push('monthly');
+      
+      // Check if it's also the start of a quarter
+      if (isFirstDayOfQuarter(now)) {
+        await sendQuarterlyReport();
+        reports.push('quarterly');
+      }
+      
+      // Check if it's January 1st
+      if (isJanuaryFirst(now)) {
+        await sendYearlyReport();
+        reports.push('yearly');
+      }
+    }
+    
+    if (reports.length === 0) {
+      log.info('No reports scheduled for today');
+      await updateSyncLog(syncLogId, 'success', {
+        message: 'No reports scheduled for today',
+        date: now.toISOString(),
+      });
+      
+      return {
+        statusCode: 200,
+        body: JSON.stringify({
+          success: true,
+          message: 'No reports scheduled for today',
+        }),
+      };
+    }
+    
+    await updateSyncLog(syncLogId, 'success', {
+      reports,
+      date: now.toISOString(),
+    });
+    
+    log.info('Summary emails sent', { reports });
+    
+    return {
+      statusCode: 200,
+      body: JSON.stringify({
+        success: true,
+        reports,
+      }),
+    };
+  } catch (error) {
+    log.error('Summary email failed', error as Error);
+    
+    if (syncLogId) {
+      await updateSyncLog(syncLogId, 'failed', {
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+    
+    return {
+      statusCode: 500,
+      body: JSON.stringify({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      }),
+    };
+  }
+}
+
+// For local testing
+if (import.meta.url === `file://${process.argv[1]}`) {
+  handler()
+    .then(result => {
+      console.log(JSON.stringify(result, null, 2));
+      process.exit(result.statusCode === 200 ? 0 : 1);
+    })
+    .catch(error => {
+      console.error('Fatal error:', error);
+      process.exit(1);
+    });
+}
+
