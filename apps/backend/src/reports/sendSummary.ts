@@ -231,8 +231,11 @@ export async function handler(): Promise<{ statusCode: number; body: string }> {
   }
 }
 
+// Export for Lambda
+export { handler };
+
 // For local testing
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('sendSummary.ts')) {
   handler()
     .then(result => {
       console.log(JSON.stringify(result, null, 2));
