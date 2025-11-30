@@ -204,8 +204,8 @@ export async function replaceOrderItems(
   }
   
   const values = items.map((_, i) => {
-    const base = i * 7;
-    return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`;
+    const base = i * 8;
+    return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8})`;
   }).join(', ');
   
   const params = items.flatMap(item => [
