@@ -69,8 +69,8 @@ router.get('/', async (req: Request, res: Response) => {
     paramIndex++;
   }
   
-  // Get total count
-  const countSql = `SELECT COUNT(DISTINCT o.id) as count FROM (${sql}) as subquery`;
+  // Get total count (use subquery column name, not table alias)
+  const countSql = `SELECT COUNT(DISTINCT id) as count FROM (${sql}) as subquery`;
   const countResult = await queryOne<{ count: string }>(countSql, params);
   const total = parseInt(countResult?.count || '0');
   
