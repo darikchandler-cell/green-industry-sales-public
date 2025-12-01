@@ -119,7 +119,7 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td width="50%" style="padding: 0 10px 20px 0; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 160px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
                           <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Revenue</div>
@@ -134,12 +134,12 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                     </table>
                   </td>
                   <td width="50%" style="padding: 0 0 20px 10px; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 160px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #bbf7d0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
                           <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Margin</div>
                           <div style="font-size: 36px; font-weight: 700; color: #16a34a; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.marginDollars)}</div>
-                          <div style="font-size: 14px; color: #64748b; margin-bottom: 12px;">${metrics.marginPercent.toFixed(1)}%</div>
+                          <div style="font-size: 14px; color: #64748b; margin-bottom: 8px;">${metrics.marginPercent.toFixed(1)}%</div>
                           ${createProgressBar(metrics.marginPercent, 100, '#22c55e', 8)}
                         </td>
                       </tr>
@@ -214,54 +214,54 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                     <h2 style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Period Comparison</h2>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td width="25%" style="padding: 0 6px; vertical-align: top;">
+                        <td width="25%" style="padding: 0 4px; vertical-align: top;">
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
-                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
-                                <div style="font-size: 11px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Revenue</div>
-                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.revenuePercent)}; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">
+                              <td style="text-align: center; padding: 12px 8px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
+                                <div style="font-size: 11px; color: #475569; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Revenue</div>
+                                <div style="font-size: 22px; font-weight: 700; color: ${getChangeColor(comparison.change.revenuePercent)}; margin-bottom: 4px; line-height: 1.1; white-space: nowrap;">
                                   ${getChangeIcon(comparison.change.revenuePercent)} ${formatPercent(comparison.change.revenuePercent)}
                                 </div>
-                                <div style="font-size: 12px; color: #64748b; word-break: break-word;">${formatCurrency(comparison.change.revenue)}</div>
+                                <div style="font-size: 11px; color: #64748b; word-break: break-word;">${formatCurrency(comparison.change.revenue)}</div>
                               </td>
                             </tr>
                           </table>
                         </td>
-                        <td width="25%" style="padding: 0 6px; vertical-align: top;">
+                        <td width="25%" style="padding: 0 4px; vertical-align: top;">
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
-                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
-                                <div style="font-size: 11px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Profit</div>
-                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.grossProfitPercent)}; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">
+                              <td style="text-align: center; padding: 12px 8px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
+                                <div style="font-size: 11px; color: #475569; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Profit</div>
+                                <div style="font-size: 22px; font-weight: 700; color: ${getChangeColor(comparison.change.grossProfitPercent)}; margin-bottom: 4px; line-height: 1.1; white-space: nowrap;">
                                   ${getChangeIcon(comparison.change.grossProfitPercent)} ${formatPercent(comparison.change.grossProfitPercent)}
                                 </div>
-                                <div style="font-size: 12px; color: #64748b; word-break: break-word;">${formatCurrency(comparison.change.grossProfit)}</div>
+                                <div style="font-size: 11px; color: #64748b; word-break: break-word;">${formatCurrency(comparison.change.grossProfit)}</div>
                               </td>
                             </tr>
                           </table>
                         </td>
-                        <td width="25%" style="padding: 0 6px; vertical-align: top;">
+                        <td width="25%" style="padding: 0 4px; vertical-align: top;">
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
-                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
-                                <div style="font-size: 11px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Units</div>
-                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.unitsSoldPercent)}; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">
+                              <td style="text-align: center; padding: 12px 8px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
+                                <div style="font-size: 11px; color: #475569; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Units</div>
+                                <div style="font-size: 22px; font-weight: 700; color: ${getChangeColor(comparison.change.unitsSoldPercent)}; margin-bottom: 4px; line-height: 1.1; white-space: nowrap;">
                                   ${getChangeIcon(comparison.change.unitsSoldPercent)} ${formatPercent(comparison.change.unitsSoldPercent)}
                                 </div>
-                                <div style="font-size: 12px; color: #64748b; word-break: break-word;">${formatNumber(comparison.change.unitsSold)}</div>
+                                <div style="font-size: 11px; color: #64748b; word-break: break-word;">${formatNumber(comparison.change.unitsSold)}</div>
                               </td>
                             </tr>
                           </table>
                         </td>
-                        <td width="25%" style="padding: 0 6px; vertical-align: top;">
+                        <td width="25%" style="padding: 0 4px; vertical-align: top;">
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
-                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
-                                <div style="font-size: 11px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Orders</div>
-                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.orderCountPercent)}; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">
+                              <td style="text-align: center; padding: 12px 8px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
+                                <div style="font-size: 11px; color: #475569; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Orders</div>
+                                <div style="font-size: 22px; font-weight: 700; color: ${getChangeColor(comparison.change.orderCountPercent)}; margin-bottom: 4px; line-height: 1.1; white-space: nowrap;">
                                   ${getChangeIcon(comparison.change.orderCountPercent)} ${formatPercent(comparison.change.orderCountPercent)}
                                 </div>
-                                <div style="font-size: 12px; color: #64748b; word-break: break-word;">${formatNumber(comparison.change.orderCount)}</div>
+                                <div style="font-size: 11px; color: #64748b; word-break: break-word;">${formatNumber(comparison.change.orderCount)}</div>
                               </td>
                             </tr>
                           </table>

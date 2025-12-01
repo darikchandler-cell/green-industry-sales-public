@@ -257,3 +257,26 @@ export async function handler(): Promise<{ statusCode: number; body: string }> {
   }
 }
 
+// For local testing
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('sqlBackup.ts')) {
+  // Load .env file for local development
+  if (process.env.NODE_ENV !== 'production') {
+    try {
+      const { config } = await import('dotenv');
+      config({ path: '.env' });
+    } catch {
+      // dotenv not available, skip
+    }
+  }
+  
+  handler()
+    .then(result => {
+      console.log(JSON.stringify(result, null, 2));
+      process.exit(result.statusCode === 200 ? 0 : 1);
+    })
+    .catch(error => {
+      console.error('Fatal error:', error);
+      process.exit(1);
+    });
+}
+
