@@ -645,8 +645,8 @@ export function AnalyticsClient() {
               </div>
             ) : geographic && geographic.billing && geographic.billing.length > 0 ? (
               <div className="space-y-3 max-h-64 overflow-y-auto">
-                {geographic.billing
-                  .reduce((acc, row) => {
+                {Object.values(
+                  geographic.billing.reduce((acc, row) => {
                     const key = row.country || 'Unknown';
                     if (!acc[key]) {
                       acc[key] = { country: key, orders: 0, revenue: 0 };
@@ -655,7 +655,7 @@ export function AnalyticsClient() {
                     acc[key].revenue += row.revenue;
                     return acc;
                   }, {} as Record<string, { country: string; orders: number; revenue: number }>)
-                  Object.values(acc)
+                )
                   .sort((a, b) => b.revenue - a.revenue)
                   .map((country) => (
                     <div
