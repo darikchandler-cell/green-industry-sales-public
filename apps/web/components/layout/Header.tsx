@@ -4,6 +4,7 @@ import { signOut } from 'next-auth/react';
 import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
+import { GlobalSearch } from '@/components/dashboard/GlobalSearch';
 import { useSession } from 'next-auth/react';
 
 export function Header() {
@@ -16,6 +17,9 @@ export function Header() {
           Revenitic Light
         </h1>
         <div className="flex items-center gap-3">
+          <div className="hidden md:block">
+            <GlobalSearch />
+          </div>
           <span className="text-sm text-muted-foreground hidden sm:inline">
             {session?.user?.email || 'Admin'}
           </span>
