@@ -15,6 +15,11 @@ if (!authSecret) {
   throw new Error('AUTH_SECRET or NEXTAUTH_SECRET environment variable is required');
 }
 
+// Set AUTH_URL if not already set (for Vercel)
+if (!process.env.AUTH_URL && process.env.VERCEL_URL) {
+  process.env.AUTH_URL = `https://${process.env.VERCEL_URL}`;
+}
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: authSecret,
   trustHost: true, // Required for Vercel deployments
