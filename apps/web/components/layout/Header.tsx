@@ -5,6 +5,15 @@ import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { useSession } from 'next-auth/react';
+import { Suspense } from 'react';
+
+function ThemeToggleWrapper() {
+  try {
+    return <ThemeToggle />;
+  } catch {
+    return null;
+  }
+}
 
 export function Header() {
   const { data: session } = useSession();
@@ -19,7 +28,9 @@ export function Header() {
           <span className="text-sm text-muted-foreground hidden sm:inline">
             {session?.user?.email || 'Admin'}
           </span>
-          <ThemeToggle />
+          <Suspense fallback={null}>
+            <ThemeToggleWrapper />
+          </Suspense>
           <Button
             type="button"
             variant="ghost"
