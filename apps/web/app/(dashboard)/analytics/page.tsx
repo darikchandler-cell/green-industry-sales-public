@@ -1,5 +1,8 @@
 'use client';
 
+// Force dynamic rendering for this route
+export const dynamic = 'force-dynamic';
+
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function AnalyticsPage() {
