@@ -117,28 +117,32 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
             break;
           }
 
-          // Amazon config uses credentialsEnvPrefix, but we'll need to handle this differently
-          // For now, we'll create a config that can work with the existing fetchOrders function
+          // Amazon config uses credentialsEnvPrefix to read from environment
+          // We need to set these in process.env before sync runs
+          const envPrefix = `AMAZON_${cred.code.toUpperCase().replace(/-/g, '_')}`;
+          
           result.amazonStores.push({
             code: cred.code,
             name: cred.name,
-            region: 'us-east-1', // Default, can be made configurable
-            marketplaceIds: ['ATVPDKIKX0DER'], // Default US marketplace
-            credentialsEnvPrefix: `AMAZON_${cred.code.toUpperCase()}`,
-            // Store credentials in env-like structure for compatibility
-            // We'll need to update fetchOrders to accept credentials directly
-          } as StoreAmazonConfig & { clientId: string; clientSecret: string; refreshToken: string; sellerId?: string });
+            region: (cred.metadata?.region as string) || 'us-east-1',
+            marketplaceIds: (cred.metadata?.marketplaceIds as string[]) || ['ATVPDKIKX0DER'],
+            credentialsEnvPrefix: envPrefix,
+          });
           
-          // Store credentials temporarily in process.env for compatibility
-          // TODO: Update fetchOrders to accept credentials directly
-          process.env[`AMAZON_${cred.code.toUpperCase()}_CLIENT_ID`] = clientId;
-          process.env[`AMAZON_${cred.code.toUpperCase()}_CLIENT_SECRET`] = clientSecret;
-          process.env[`AMAZON_${cred.code.toUpperCase()}_REFRESH_TOKEN`] = refreshToken;
+          // Store credentials in process.env for fetchOrders to access
+          process.env[`${envPrefix}_CLIENT_ID`] = clientId;
+          process.env[`${envPrefix}_CLIENT_SECRET`] = clientSecret;
+          process.env[`${envPrefix}_REFRESH_TOKEN`] = refreshToken;
           if (sellerId) {
-            process.env[`AMAZON_${cred.code.toUpperCase()}_SELLER_ID`] = sellerId;
+            process.env[`${envPrefix}_SELLER_ID`] = sellerId;
           }
 
-          log.info('Loaded Amazon store', { code: cred.code, name: cred.name });
+          log.info('Loaded Amazon store', { 
+            code: cred.code, 
+            name: cred.name,
+            envPrefix,
+            hasSellerId: !!sellerId,
+          });
           break;
         }
 
