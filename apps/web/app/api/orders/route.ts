@@ -62,6 +62,12 @@ export async function GET(request: NextRequest) {
     const queryParams: unknown[] = [];
     let paramIndex = 1;
 
+    if (params.orderId) {
+      sql += ` AND o.id = $${paramIndex}`;
+      queryParams.push(params.orderId);
+      paramIndex++;
+    }
+
     if (params.from) {
       sql += ` AND o.placed_at >= $${paramIndex}`;
       queryParams.push(new Date(params.from));
