@@ -103,7 +103,7 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                     <h1 style="margin: 0 0 8px 0; font-size: 36px; font-weight: 700; color: #ffffff; letter-spacing: -0.5px; line-height: 1.1;">
                       ${period} Sales Report
                     </h1>
-                    <p style="margin: 0; font-size: 16px; color: rgba(255, 255, 255, 0.9); font-weight: 400;">
+                    <p style="margin: 0; font-size: 16px; color: #ffffff; font-weight: 400;">
                       ${fromDate} → ${toDate}
                     </p>
                   </td>
@@ -112,14 +112,14 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
             </td>
           </tr>
 
-          <!-- Main Metrics Section -->
+          <!-- Main Metrics Section - 3 Rows, 2 Columns -->
           <tr>
             <td style="padding: 40px;">
-              <!-- Revenue & Margin Row - Equal Height Cards -->
+              <!-- Row 1: Total Revenue & Margin -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td width="50%" style="padding: 0 10px 20px 0; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 160px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
                           <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Revenue</div>
@@ -134,10 +134,10 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                     </table>
                   </td>
                   <td width="50%" style="padding: 0 0 20px 10px; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 160px;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #bbf7d0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
-                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Margin (with Shipping)</div>
+                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Margin</div>
                           <div style="font-size: 36px; font-weight: 700; color: #16a34a; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.marginDollars)}</div>
                           <div style="font-size: 14px; color: #64748b; margin-bottom: 12px;">${metrics.marginPercent.toFixed(1)}%</div>
                           ${createProgressBar(metrics.marginPercent, 100, '#22c55e', 8)}
@@ -147,40 +147,54 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                   </td>
                 </tr>
                 
-                <!-- Secondary Metrics Row - Equal Height Cards -->
+                <!-- Row 2: Gross Profit & Units Sold -->
                 <tr>
-                  <td width="33.33%" style="padding: 0 6px 0 0; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 130px;">
+                  <td width="50%" style="padding: 0 10px 20px 0; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
-                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top; height: 100%;">
-                          <div style="font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Gross Profit</div>
-                          <div style="font-size: 28px; font-weight: 700; color: #7c3aed; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.grossProfit)}</div>
-                          <div style="font-size: 13px; color: #64748b;">${metrics.grossProfitPercent.toFixed(1)}%</div>
+                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
+                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Gross Profit</div>
+                          <div style="font-size: 36px; font-weight: 700; color: #7c3aed; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.grossProfit)}</div>
+                          <div style="font-size: 14px; color: #64748b;">${metrics.grossProfitPercent.toFixed(1)}%</div>
                         </td>
                       </tr>
                     </table>
                   </td>
-                  <td width="33.33%" style="padding: 0 6px; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 130px;">
+                  <td width="50%" style="padding: 0 0 20px 10px; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
-                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top; height: 100%;">
-                          <div style="font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Units Sold</div>
-                          <div style="font-size: 28px; font-weight: 700; color: #ec4899; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.unitsSold)}</div>
+                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
+                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Units Sold</div>
+                          <div style="font-size: 36px; font-weight: 700; color: #ec4899; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.unitsSold)}</div>
                         </td>
                       </tr>
                     </table>
                   </td>
-                  <td width="33.33%" style="padding: 0 0 0 6px; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 130px;">
+                </tr>
+                
+                <!-- Row 3: Total Orders & Total Shipping Costs -->
+                <tr>
+                  <td width="50%" style="padding: 0 10px 0 0; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
-                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top; height: 100%;">
-                          <div style="font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Total Orders</div>
-                          <div style="font-size: 28px; font-weight: 700; color: #0ea5e9; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.orderCount + metrics.customOrderCount)}</div>
+                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
+                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Orders</div>
+                          <div style="font-size: 36px; font-weight: 700; color: #0ea5e9; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.orderCount + metrics.customOrderCount)}</div>
                           ${metrics.customOrderCount > 0 ? `
-                          <div style="font-size: 11px; color: #64748b; margin-top: 4px; line-height: 1.4;">
-                            <div>${formatNumber(metrics.orderCount)} regular</div>
+                          <div style="font-size: 12px; color: #64748b; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0; line-height: 1.4;">
+                            <div style="margin-bottom: 4px;">${formatNumber(metrics.orderCount)} regular</div>
                             <div>${formatNumber(metrics.customOrderCount)} custom</div>
                           </div>` : ''}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                  <td width="50%" style="padding: 0 0 0 10px; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
+                      <tr>
+                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
+                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Shipping Costs</div>
+                          <div style="font-size: 36px; font-weight: 700; color: #f59e0b; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.shippingCost)}</div>
                         </td>
                       </tr>
                     </table>
