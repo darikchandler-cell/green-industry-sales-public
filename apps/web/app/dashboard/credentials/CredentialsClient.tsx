@@ -174,6 +174,12 @@ export function CredentialsClient() {
     queryKey: ['credentials'],
     queryFn: fetchCredentials,
     retry: 2,
+    onSuccess: (data) => {
+      console.log('Credentials loaded:', data?.length || 0, 'items');
+    },
+    onError: (error) => {
+      console.error('Credentials fetch error:', error);
+    },
   });
 
   // Test connections when credentials load
@@ -246,6 +252,13 @@ export function CredentialsClient() {
     acc[cred.providerType].push(cred);
     return acc;
   }, {} as Record<string, Credential[]>) || {};
+
+  // Debug logging
+  if (credentials) {
+    console.log('Total credentials:', credentials.length);
+    console.log('Grouped by provider:', Object.keys(groupedCredentials));
+    console.log('Grouped credentials:', groupedCredentials);
+  }
 
   const handleEdit = (credential: Credential) => {
     setFormData({
