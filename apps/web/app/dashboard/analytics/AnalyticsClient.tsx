@@ -7,6 +7,7 @@ import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
 import { ExportButton } from '@/components/dashboard/ExportButton';
+import Link from 'next/link';
 import { format, subDays, startOfToday } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
 
