@@ -43,7 +43,7 @@ async function fetchRevenueTrend(from: string, to: string) {
   ];
 }
 
-export default function DashboardPage() {
+export function DashboardClient() {
   const today = startOfToday();
   const defaultFrom = format(subDays(today, 30), 'yyyy-MM-dd');
   const defaultTo = format(today, 'yyyy-MM-dd');
@@ -128,3 +128,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
