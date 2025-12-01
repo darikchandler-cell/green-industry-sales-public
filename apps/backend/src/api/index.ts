@@ -24,6 +24,7 @@ import metricsRoutes from './routes/metrics.js';
 import skuRoutes from './routes/sku.js';
 import ordersRoutes from './routes/orders.js';
 import customersRoutes from './routes/customers.js';
+import credentialsRoutes from './routes/credentials.js';
 
 const app = express();
 
@@ -85,6 +86,7 @@ app.use('/metrics', metricsRoutes);
 app.use('/sku', skuRoutes);
 app.use('/orders', ordersRoutes);
 app.use('/customers', customersRoutes);
+app.use('/credentials', credentialsRoutes);
 
 // Request timing middleware
 app.use((req: Request, res: Response, next: NextFunction) => {
