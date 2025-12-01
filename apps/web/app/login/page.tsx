@@ -23,18 +23,18 @@ function LoginForm() {
       const result = await signIn('credentials', {
         email,
         password,
-        redirect: false,
+        redirect: true,
+        callbackUrl,
       });
 
+      // If redirect is true, signIn will handle the redirect
+      // This should not be reached, but kept for safety
       if (result?.error) {
         setError('Invalid email or password');
-      } else {
-        // Use window.location for full page reload to ensure session cookie is read
-        window.location.href = callbackUrl;
+        setLoading(false);
       }
     } catch (err) {
       setError('An error occurred. Please try again.');
-    } finally {
       setLoading(false);
     }
   };
