@@ -2,11 +2,13 @@
  * Admin API Route - Create User
  * POST /api/admin/create-user - Create a new user account
  * 
- * NOTE: This should be protected or removed after initial setup
+ * SECURITY: This route is protected and requires authentication.
+ * Only authenticated users can create new accounts.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { createUser } from '@/lib/users';
+import { protectAPI } from '../../middleware';
 import { z } from 'zod';
 
 const createUserSchema = z.object({
@@ -16,6 +18,10 @@ const createUserSchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
+  // Protect API route - require authentication
+  const authResponse = await protectAPI(request);
+  if (authResponse) return authResponse;
+
   try {
     const body = await request.json();
     const params = createUserSchema.parse(body);

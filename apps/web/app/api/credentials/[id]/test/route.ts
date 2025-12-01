@@ -14,7 +14,9 @@ async function testWooCommerceConnection(
   consumerSecret: string
 ): Promise<{ connected: boolean; error?: string }> {
   try {
-    const url = `${baseUrl}/wp-json/wc/v3/system_status`;
+    // Clean baseUrl - remove trailing slash
+    const cleanUrl = baseUrl.replace(/\/$/, '');
+    const url = `${cleanUrl}/wp-json/wc/v3/orders?per_page=1`;
     const auth = Buffer.from(`${consumerKey}:${consumerSecret}`).toString('base64');
     
     const response = await fetch(url, {
@@ -25,12 +27,27 @@ async function testWooCommerceConnection(
       },
     });
 
+    const responseText = await response.text();
+    let errorMessage = '';
+
     if (response.ok) {
       return { connected: true };
     } else if (response.status === 401) {
-      return { connected: false, error: 'Invalid credentials' };
+      try {
+        const errorData = JSON.parse(responseText);
+        errorMessage = errorData.message || errorData.code || 'Invalid credentials';
+      } catch {
+        errorMessage = 'Invalid credentials - authentication failed';
+      }
+      return { connected: false, error: errorMessage };
     } else {
-      return { connected: false, error: `HTTP ${response.status}` };
+      try {
+        const errorData = JSON.parse(responseText);
+        errorMessage = errorData.message || errorData.code || `HTTP ${response.status}`;
+      } catch {
+        errorMessage = `HTTP ${response.status}: ${responseText.substring(0, 100)}`;
+      }
+      return { connected: false, error: errorMessage };
     }
   } catch (error) {
     return {
@@ -45,7 +62,12 @@ async function testShopifyConnection(
   accessToken: string
 ): Promise<{ connected: boolean; error?: string }> {
   try {
-    const shopDomain = shop.replace(/\.myshopify\.com$/, '').replace(/^https?:\/\//, '');
+    // Clean shop domain
+    let shopDomain = shop.replace(/\.myshopify\.com$/, '').replace(/^https?:\/\//, '');
+    if (!shopDomain.includes('.')) {
+      // If it's just the shop name without .myshopify.com, add it
+      shopDomain = shopDomain;
+    }
     const url = `https://${shopDomain}.myshopify.com/admin/api/2024-01/shop.json`;
     
     const response = await fetch(url, {
@@ -56,12 +78,27 @@ async function testShopifyConnection(
       },
     });
 
+    const responseText = await response.text();
+    let errorMessage = '';
+
     if (response.ok) {
       return { connected: true };
     } else if (response.status === 401) {
-      return { connected: false, error: 'Invalid access token' };
+      try {
+        const errorData = JSON.parse(responseText);
+        errorMessage = errorData.errors || errorData.message || 'Invalid access token';
+      } catch {
+        errorMessage = 'Invalid access token - authentication failed';
+      }
+      return { connected: false, error: errorMessage };
     } else {
-      return { connected: false, error: `HTTP ${response.status}` };
+      try {
+        const errorData = JSON.parse(responseText);
+        errorMessage = errorData.errors || errorData.message || `HTTP ${response.status}`;
+      } catch {
+        errorMessage = `HTTP ${response.status}: ${responseText.substring(0, 100)}`;
+      }
+      return { connected: false, error: errorMessage };
     }
   } catch (error) {
     return {
@@ -96,12 +133,27 @@ async function testWalmartConnection(
       body: 'grant_type=client_credentials',
     });
 
+    const responseText = await response.text();
+    let errorMessage = '';
+
     if (response.ok) {
       return { connected: true };
     } else if (response.status === 401) {
-      return { connected: false, error: 'Invalid credentials' };
+      try {
+        const errorData = JSON.parse(responseText);
+        errorMessage = errorData.error_description || errorData.error || 'Invalid credentials';
+      } catch {
+        errorMessage = 'Invalid credentials - authentication failed';
+      }
+      return { connected: false, error: errorMessage };
     } else {
-      return { connected: false, error: `HTTP ${response.status}` };
+      try {
+        const errorData = JSON.parse(responseText);
+        errorMessage = errorData.error_description || errorData.error || `HTTP ${response.status}`;
+      } catch {
+        errorMessage = `HTTP ${response.status}: ${responseText.substring(0, 100)}`;
+      }
+      return { connected: false, error: errorMessage };
     }
   } catch (error) {
     return {
@@ -134,12 +186,27 @@ async function testAmazonConnection(
       body: params.toString(),
     });
 
+    const responseText = await response.text();
+    let errorMessage = '';
+
     if (response.ok) {
       return { connected: true };
     } else if (response.status === 401) {
-      return { connected: false, error: 'Invalid credentials' };
+      try {
+        const errorData = JSON.parse(responseText);
+        errorMessage = errorData.error_description || errorData.error || 'Invalid credentials';
+      } catch {
+        errorMessage = 'Invalid credentials - authentication failed';
+      }
+      return { connected: false, error: errorMessage };
     } else {
-      return { connected: false, error: `HTTP ${response.status}` };
+      try {
+        const errorData = JSON.parse(responseText);
+        errorMessage = errorData.error_description || errorData.error || `HTTP ${response.status}`;
+      } catch {
+        errorMessage = `HTTP ${response.status}: ${responseText.substring(0, 100)}`;
+      }
+      return { connected: false, error: errorMessage };
     }
   } catch (error) {
     return {
@@ -258,9 +325,15 @@ export async function POST(
       }
       
       case 'shopify': {
-        const shop = (credential.metadata?.shop as string) || '';
+        // Try shop from metadata first, then fall back to baseUrl
+        const shop = (credential.metadata?.shop as string) || 
+                     (credential.metadata?.baseUrl as string)?.replace(/^https?:\/\//, '').replace(/\.myshopify\.com.*$/, '') || '';
         const accessToken = (decrypted.accessToken as string) || '';
-        result = await testShopifyConnection(shop, accessToken);
+        if (!shop) {
+          result = { connected: false, error: 'Shop domain not configured' };
+        } else {
+          result = await testShopifyConnection(shop, accessToken);
+        }
         break;
       }
       
