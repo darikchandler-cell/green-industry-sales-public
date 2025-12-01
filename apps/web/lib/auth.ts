@@ -8,7 +8,14 @@ import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { getUserByEmail, verifyPassword, updateLastLogin } from './users';
 
+// NextAuth v5 requires AUTH_SECRET for session encryption
+const authSecret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
+if (!authSecret) {
+  throw new Error('AUTH_SECRET or NEXTAUTH_SECRET environment variable is required');
+}
+
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  secret: authSecret,
   providers: [
     Credentials({
       credentials: {
