@@ -24,33 +24,45 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+        try {
+          if (!credentials?.email || !credentials?.password) {
+            console.log('[Auth] Missing credentials');
+            return null;
+          }
+
+          console.log('[Auth] Attempting to authenticate:', credentials.email);
+          const user = await getUserByEmail(credentials.email as string);
+          
+          if (!user) {
+            console.log('[Auth] User not found:', credentials.email);
+            return null;
+          }
+
+          console.log('[Auth] User found, verifying password...');
+          const isValid = await verifyPassword(
+            credentials.password as string,
+            user.passwordHash
+          );
+
+          if (!isValid) {
+            console.log('[Auth] Password verification failed');
+            return null;
+          }
+
+          console.log('[Auth] Password verified, updating last login...');
+          // Update last login
+          await updateLastLogin(user.id);
+
+          console.log('[Auth] Authentication successful for:', user.email);
+          return {
+            id: user.id.toString(),
+            name: user.name || user.email,
+            email: user.email,
+          };
+        } catch (error) {
+          console.error('[Auth] Error during authorization:', error);
           return null;
         }
-
-        const user = await getUserByEmail(credentials.email as string);
-        
-        if (!user) {
-          return null;
-        }
-
-        const isValid = await verifyPassword(
-          credentials.password as string,
-          user.passwordHash
-        );
-
-        if (!isValid) {
-          return null;
-        }
-
-        // Update last login
-        await updateLastLogin(user.id);
-
-        return {
-          id: user.id.toString(),
-          name: user.name || user.email,
-          email: user.email,
-        };
       },
     }),
   ],

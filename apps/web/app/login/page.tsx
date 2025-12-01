@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, Suspense } from 'react';
+import { useState, Suspense, useEffect } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
@@ -13,6 +13,18 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
 
   const callbackUrl = searchParams.get('callbackUrl') || '/dashboard';
+  
+  // Check for error in URL (from NextAuth redirect)
+  useEffect(() => {
+    const urlError = searchParams.get('error');
+    if (urlError) {
+      if (urlError === 'CredentialsSignin') {
+        setError('Invalid email or password');
+      } else {
+        setError('Authentication failed. Please try again.');
+      }
+    }
+  }, [searchParams]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
