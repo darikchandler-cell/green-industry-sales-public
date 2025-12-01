@@ -15,7 +15,7 @@ async function main() {
   }
   initDatabase(dbUrl);
 
-  const email = 'emdarikchandler@gmail.com';
+  const email = 'darikchandler@gmail.com';
   const password = 'RHtc014581#';
   const name = 'Admin User';
 

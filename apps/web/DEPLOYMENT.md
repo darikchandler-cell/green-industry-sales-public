@@ -7,7 +7,7 @@
   - https://web-ten-chi-55.vercel.app
 
 ## Login Credentials
-- **Email**: emdarikchandler@gmail.com
+- **Email**: darikchandler@gmail.com
 - **Password**: RHtc014581#
 
 ## Environment Variables (Vercel)

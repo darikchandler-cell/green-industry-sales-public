@@ -9,7 +9,7 @@ async function test() {
   }
   initDatabase(dbUrl);
   
-  const email = 'emdarikchandler@gmail.com';
+  const email = 'darikchandler@gmail.com';
   const password = 'RHtc014581#';
   
   const user = await getUserByEmail(email);

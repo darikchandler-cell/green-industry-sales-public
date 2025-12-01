@@ -9,7 +9,7 @@ async function test() {
   }
   initDatabase(dbUrl);
   
-  const user = await getUserByEmail('emdarikchandler@gmail.com');
+  const user = await getUserByEmail('darikchandler@gmail.com');
   console.log('User found:', user ? 'YES' : 'NO');
   if (user) {
     console.log('User ID:', user.id);

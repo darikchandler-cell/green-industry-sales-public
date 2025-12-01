@@ -17,7 +17,7 @@ Your app uses:
 - **NextAuth.js** with email/password authentication
 - **Neon database** `users` table for authentication
 - Login page at: `/login`
-- Credentials: `emdarikchandler@gmail.com` / `RHtc014581#`
+- Credentials: `darikchandler@gmail.com` / `RHtc014581#`
 
 Once Vercel protection is disabled, you'll see your app's login page instead of Vercel's login page.
 
