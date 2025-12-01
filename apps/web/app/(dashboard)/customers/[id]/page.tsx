@@ -28,17 +28,18 @@ async function fetchCustomerOrders(id: number): Promise<{ regularOrders: Order[]
 export default function CustomerDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = use(params);
   const customerId = parseInt(resolvedParams.id);
+  const isValidId = !isNaN(customerId) && customerId > 0;
 
   const { data: customer, isLoading: customerLoading } = useQuery({
     queryKey: ['customer', customerId],
     queryFn: () => fetchCustomer(customerId),
-    enabled: !isNaN(customerId),
+    enabled: isValidId,
   });
 
   const { data: orders, isLoading: ordersLoading } = useQuery({
     queryKey: ['customerOrders', customerId],
     queryFn: () => fetchCustomerOrders(customerId),
-    enabled: !isNaN(customerId),
+    enabled: isValidId,
   });
 
   const formatCurrency = (value: number) => {

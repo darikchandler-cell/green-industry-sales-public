@@ -15,8 +15,18 @@ import { fetchOrders as fetchAmazonOrders } from '../sources/amazon.js';
 import { fetchOrders as fetchWalmartOrders } from '../sources/walmart.js';
 import { logger } from '../utils/logger.js';
 import { SyncError, DatabaseError } from '../utils/errors.js';
+import { retryWithBackoff, CircuitBreaker } from '../utils/errorRecovery.js';
 import type { Config, StoreWooConfig, StoreShopifyConfig, StoreAmazonConfig, StoreWalmartConfig } from '../config.js';
 import type { SyncSummary } from '../models.js';
+
+// Circuit breakers per platform to prevent cascading failures
+const circuitBreakers = new Map<string, CircuitBreaker>();
+function getCircuitBreaker(platform: string): CircuitBreaker {
+  if (!circuitBreakers.has(platform)) {
+    circuitBreakers.set(platform, new CircuitBreaker(5, 60000, `${platform}-sync`));
+  }
+  return circuitBreakers.get(platform)!;
+}
 
 async function syncWooStore(
   store: StoreWooConfig,

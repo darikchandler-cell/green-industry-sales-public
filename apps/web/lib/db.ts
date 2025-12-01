@@ -26,6 +26,10 @@ export async function query<T = unknown>(
       throw new Error('NEON_DATABASE_URL environment variable is required');
     }
     initDatabase(connectionString);
+    // Ensure sql is initialized after calling initDatabase
+    if (!sql) {
+      throw new Error('Failed to initialize database connection');
+    }
   }
   
   try {
@@ -33,9 +37,8 @@ export async function query<T = unknown>(
     return result as T[];
   } catch (error) {
     console.error('Database query failed', error);
-    throw new Error(
-      `Query failed: ${error instanceof Error ? error.message : 'Unknown error'}`
-    );
+    // Don't leak database structure in error messages
+    throw new Error('Database query failed');
   }
 }
 
