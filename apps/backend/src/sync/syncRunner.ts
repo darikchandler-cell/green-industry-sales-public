@@ -36,8 +36,8 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     // Create sync log entry
     syncLogId = await createSyncLog('nightly_sync');
     
-    // Sync all stores
-    const summaries = await syncAllStores(config);
+    // Sync all stores (use credentials from database by default)
+    const summaries = await syncAllStores(config, true);
     
     // Calculate totals
     const totalOrders = summaries.reduce((sum, s) => sum + s.ordersProcessed, 0);

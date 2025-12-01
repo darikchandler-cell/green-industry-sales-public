@@ -16,6 +16,7 @@ import { fetchOrders as fetchWalmartOrders } from '../sources/walmart.js';
 import { logger } from '../utils/logger.js';
 import { SyncError, DatabaseError } from '../utils/errors.js';
 import { retryWithBackoff, CircuitBreaker } from '../utils/errorRecovery.js';
+import { loadCredentialsFromDB } from '../utils/loadCredentialsFromDB.js';
 import type { Config, StoreWooConfig, StoreShopifyConfig, StoreAmazonConfig, StoreWalmartConfig } from '../config.js';
 import type { SyncSummary } from '../models.js';
 
@@ -461,14 +462,49 @@ async function syncWalmartStore(
   }
 }
 
-export async function syncAllStores(config: Config): Promise<SyncSummary[]> {
+export async function syncAllStores(config: Config, useDatabaseCredentials: boolean = true): Promise<SyncSummary[]> {
   // Initialize database
   initDatabase(config.databaseUrl);
   
   const summaries: SyncSummary[] = [];
   
+  // Load credentials from database if requested, otherwise use config
+  let wooStores: StoreWooConfig[] = [];
+  let shopifyStores: StoreShopifyConfig[] = [];
+  let amazonStores: StoreAmazonConfig[] = [];
+  let walmartStores: StoreWalmartConfig[] = [];
+  
+  if (useDatabaseCredentials) {
+    try {
+      const dbCredentials = await loadCredentialsFromDB();
+      wooStores = dbCredentials.wooStores;
+      shopifyStores = dbCredentials.shopifyStores;
+      amazonStores = dbCredentials.amazonStores;
+      walmartStores = dbCredentials.walmartStores;
+      logger.info('Using credentials from database', {
+        woo: wooStores.length,
+        shopify: shopifyStores.length,
+        amazon: amazonStores.length,
+        walmart: walmartStores.length,
+      });
+    } catch (error) {
+      logger.error('Failed to load credentials from database, falling back to config', error as Error);
+      // Fall back to config
+      wooStores = config.wooStores;
+      shopifyStores = config.shopifyStores;
+      amazonStores = config.amazonStores;
+      walmartStores = config.walmartStores;
+    }
+  } else {
+    // Use config credentials
+    wooStores = config.wooStores;
+    shopifyStores = config.shopifyStores;
+    amazonStores = config.amazonStores;
+    walmartStores = config.walmartStores;
+  }
+  
   // Sync WooCommerce stores
-  for (const store of config.wooStores) {
+  for (const store of wooStores) {
     try {
       const summary = await syncWooStore(store, config);
       summaries.push(summary);
@@ -486,7 +522,7 @@ export async function syncAllStores(config: Config): Promise<SyncSummary[]> {
   }
   
   // Sync Shopify stores
-  for (const store of config.shopifyStores) {
+  for (const store of shopifyStores) {
     try {
       const summary = await syncShopifyStore(store, config);
       summaries.push(summary);
@@ -504,7 +540,7 @@ export async function syncAllStores(config: Config): Promise<SyncSummary[]> {
   }
   
   // Sync Amazon stores
-  for (const store of config.amazonStores) {
+  for (const store of amazonStores) {
     try {
       const summary = await syncAmazonStore(store, config);
       summaries.push(summary);
@@ -522,7 +558,7 @@ export async function syncAllStores(config: Config): Promise<SyncSummary[]> {
   }
   
   // Sync Walmart stores
-  for (const store of config.walmartStores) {
+  for (const store of walmartStores) {
     try {
       const summary = await syncWalmartStore(store, config);
       summaries.push(summary);
