@@ -70,16 +70,21 @@ async function syncWooStore(
     
     for (const { order, items } of ordersData) {
       try {
-        // Normalize SKUs
+        // Normalize SKUs and ensure catalog entries exist BEFORE inserting order items
         for (const item of items) {
           const normalized = normalizeSku(item.rawSku);
-          item.normalizedSku = normalized;
           
-          if (normalized) {
-            // Upsert SKU catalog
-            await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
+          // Always ensure we have a normalized SKU (use raw if normalization fails)
+          item.normalizedSku = normalized || item.rawSku || '';
+          
+          // Ensure catalog entry exists - this is critical for foreign key constraint
+          if (item.normalizedSku) {
+            // Upsert SKU catalog - MUST happen before inserting order items
+            await upsertSKUCatalog(item.normalizedSku, item.rawSku, item.title || null, null);
             // Upsert alias
-            await upsertSKUAlias(item.rawSku, normalized);
+            if (normalized && normalized !== item.rawSku) {
+              await upsertSKUAlias(item.rawSku, normalized);
+            }
           }
         }
         
@@ -238,11 +243,16 @@ async function syncShopifyStore(
       try {
         for (const item of items) {
           const normalized = normalizeSku(item.rawSku);
-          item.normalizedSku = normalized;
           
-          if (normalized) {
-            await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
-            await upsertSKUAlias(item.rawSku, normalized);
+          // Always ensure we have a normalized SKU (use raw if normalization fails)
+          item.normalizedSku = normalized || item.rawSku || '';
+          
+          // Ensure catalog entry exists - this is critical for foreign key constraint
+          if (item.normalizedSku) {
+            await upsertSKUCatalog(item.normalizedSku, item.rawSku, item.title || null, null);
+            if (normalized && normalized !== item.rawSku) {
+              await upsertSKUAlias(item.rawSku, normalized);
+            }
           }
         }
         
@@ -320,11 +330,16 @@ async function syncAmazonStore(
       try {
         for (const item of items) {
           const normalized = normalizeSku(item.rawSku);
-          item.normalizedSku = normalized;
           
-          if (normalized) {
-            await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
-            await upsertSKUAlias(item.rawSku, normalized);
+          // Always ensure we have a normalized SKU (use raw if normalization fails)
+          item.normalizedSku = normalized || item.rawSku || '';
+          
+          // Ensure catalog entry exists - this is critical for foreign key constraint
+          if (item.normalizedSku) {
+            await upsertSKUCatalog(item.normalizedSku, item.rawSku, item.title || null, null);
+            if (normalized && normalized !== item.rawSku) {
+              await upsertSKUAlias(item.rawSku, normalized);
+            }
           }
         }
         
@@ -410,11 +425,16 @@ async function syncWalmartStore(
       try {
         for (const item of items) {
           const normalized = normalizeSku(item.rawSku);
-          item.normalizedSku = normalized;
           
-          if (normalized) {
-            await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
-            await upsertSKUAlias(item.rawSku, normalized);
+          // Always ensure we have a normalized SKU (use raw if normalization fails)
+          item.normalizedSku = normalized || item.rawSku || '';
+          
+          // Ensure catalog entry exists - this is critical for foreign key constraint
+          if (item.normalizedSku) {
+            await upsertSKUCatalog(item.normalizedSku, item.rawSku, item.title || null, null);
+            if (normalized && normalized !== item.rawSku) {
+              await upsertSKUAlias(item.rawSku, normalized);
+            }
           }
         }
         
