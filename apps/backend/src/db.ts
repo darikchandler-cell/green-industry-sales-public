@@ -554,7 +554,7 @@ export async function updateSyncLog(
 // Pricing Helpers
 /**
  * Insert new pricing record with versioning
- * If a record with the same SKU+vendor+effective_from exists, throws an error
+ * If a record with the same SKU+vendor+effective_from exists, skips insertion (idempotent)
  * If updating existing pricing, use insertSkuPricingVersion instead
  */
 export async function insertSkuPricing(
@@ -564,28 +564,19 @@ export async function insertSkuPricing(
   effectiveFrom: Date,
   effectiveTo: Date | null = null,
   source: string = 'csv_import'
-): Promise<void> {
-  // Check for duplicate
-  const existing = await queryOne<{ id: number }>(
-    `SELECT id FROM sku_pricing 
-     WHERE normalized_sku = $1 
-       AND vendor = $2 
-       AND effective_from = $3`,
-    [normalizedSku, vendor, effectiveFrom]
-  );
-  
-  if (existing) {
-    throw new DatabaseError(
-      `Duplicate pricing record: SKU ${normalizedSku}, vendor ${vendor}, effective_from ${effectiveFrom.toISOString()}`
-    );
-  }
-  
-  await query(
+): Promise<boolean> {
+  // Use ON CONFLICT DO NOTHING to make it idempotent
+  const result = await query<{ id: number }>(
     `INSERT INTO sku_pricing (
       normalized_sku, vendor, cogs_price, effective_from, effective_to, source
-    ) VALUES ($1, $2, $3, $4, $5, $6)`,
+    ) VALUES ($1, $2, $3, $4, $5, $6)
+    ON CONFLICT (normalized_sku, vendor, effective_from) DO NOTHING
+    RETURNING id`,
     [normalizedSku, vendor, cogsPrice, effectiveFrom, effectiveTo, source]
   );
+  
+  // Return true if inserted, false if conflict (already exists)
+  return result.length > 0;
 }
 
 /**

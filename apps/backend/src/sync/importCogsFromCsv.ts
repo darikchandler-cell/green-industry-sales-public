@@ -188,27 +188,19 @@ async function importCogsFromCsv(csvFilePath: string): Promise<{
         // We'll store prices from 2010-01-01 onwards (covering all historical orders)
         
         for (const vendorPrice of vendorPrices) {
-          try {
-            // Store regular price effective from 2010-01-01 (covers all historical orders)
-            // The function will apply 5% reduction for 2020-2024 orders
-            // Use insertSkuPricing which will error on duplicates
-            await insertSkuPricing(
-              normalizedSku,
-              vendorPrice.vendor,
-              vendorPrice.price, // Store regular price
-              pricingStartDate, // Effective from 2010-01-01
-              null, // No end date
-              'csv_import'
-            );
+          // Store regular price effective from 2010-01-01 (covers all historical orders)
+          // The function will apply 5% reduction for 2020-2024 orders
+          // insertSkuPricing returns true if inserted, false if already exists
+          const inserted = await insertSkuPricing(
+            normalizedSku,
+            vendorPrice.vendor,
+            vendorPrice.price, // Store regular price
+            pricingStartDate, // Effective from 2010-01-01
+            null, // No end date
+            'csv_import'
+          );
+          if (inserted) {
             pricesInserted++;
-          } catch (error) {
-            if (error instanceof DatabaseError && error.message.includes('Duplicate pricing record')) {
-              const errorMsg = `Duplicate pricing: ${normalizedSku} from vendor ${vendorPrice.vendor} at ${pricingStartDate.toISOString()}`;
-              errors.push(errorMsg);
-              log.error(errorMsg);
-            } else {
-              throw error;
-            }
           }
         }
         
