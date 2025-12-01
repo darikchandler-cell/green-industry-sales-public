@@ -6,7 +6,7 @@
 
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
-import { getUserByEmail, verifyPassword, updateLastLogin } from './users';
+import { getUserByEmail, getUserById, verifyPassword, updateLastLogin } from './users';
 import { initDatabase } from './db';
 
 // NextAuth v5 requires AUTH_SECRET for session encryption
@@ -93,17 +93,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.id = user.id;
         token.email = user.email;
         token.name = user.name;
-      } else if (token.email) {
-        // Always refresh user data from database to get latest email
+      } else if (token.id) {
+        // Always refresh user data from database to get latest email (look up by ID, not email)
         try {
           if (!process.env.NEON_DATABASE_URL) {
             return token;
           }
           initDatabase(process.env.NEON_DATABASE_URL);
-          const dbUser = await getUserByEmail(token.email as string);
-          if (dbUser) {
-            token.email = dbUser.email;
-            token.name = dbUser.name || dbUser.email;
+          const userId = parseInt(token.id as string);
+          if (!isNaN(userId)) {
+            const dbUser = await getUserById(userId);
+            if (dbUser) {
+              token.email = dbUser.email;
+              token.name = dbUser.name || dbUser.email;
+            }
           }
         } catch (error) {
           console.error('[Auth] Error refreshing user data:', error);

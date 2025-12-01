@@ -63,6 +63,18 @@ export async function getUserByEmail(email: string): Promise<User | null> {
   );
 }
 
+export async function getUserById(id: number): Promise<User | null> {
+  return queryOne<User>(
+    `SELECT
+      id, email, password_hash as "passwordHash", name,
+      is_active as "isActive", created_at as "createdAt",
+      updated_at as "updatedAt", last_login_at as "lastLoginAt"
+    FROM users
+    WHERE id = $1 AND is_active = TRUE`,
+    [id]
+  );
+}
+
 export async function verifyPassword(
   password: string,
   passwordHash: string
