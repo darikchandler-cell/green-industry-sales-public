@@ -246,9 +246,9 @@ export function AnalyticsClient() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Sales by Store</CardTitle>
-          {storeMetrics && storeMetrics.length > 0 && (
+          {stores && stores.length > 0 && (
             <ExportButton
-              data={storeMetrics.map(s => ({
+              data={stores.map(s => ({
                 Store: s.storeName,
                 Platform: s.platform,
                 Revenue: s.revenue,

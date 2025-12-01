@@ -1,6 +1,6 @@
 /**
  * Geographic Metrics API Route
- * GET /api/metrics/geographic - Get sales breakdown by country and state
+ * GET /api/metrics/geographic - Get sales breakdown by country and state (shipping and billing)
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -14,7 +14,6 @@ const querySchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  // Protect API route
   const authResponse = await protectAPI(request);
   if (authResponse) return authResponse;
 
@@ -42,7 +41,6 @@ export async function GET(request: NextRequest) {
     }
 
     if (params.to) {
-      // Set to end of day (23:59:59.999) to include the full day
       const toDate = new Date(params.to);
       toDate.setHours(23, 59, 59, 999);
       sql += ` AND o.placed_at <= $${paramIndex}`;
@@ -52,15 +50,64 @@ export async function GET(request: NextRequest) {
 
     sql += ` GROUP BY o.shipping_country, o.shipping_state ORDER BY revenue DESC LIMIT 100`;
 
-    const geographic = await query<{
+    const shippingGeographic = await query<{
       country: string;
       state: string;
       orders: string;
       revenue: string;
     }>(sql, queryParams);
 
-    // Group by country
-    const byCountry = geographic.reduce((acc, row) => {
+    // Billing address data
+    let billingSql = `
+      SELECT
+        COALESCE(c.billing_country, 'Unknown') as country,
+        COALESCE(c.billing_state, 'Unknown') as state,
+        COUNT(DISTINCT o.id) as orders,
+        COALESCE(SUM(o.total_gross), 0) as revenue
+      FROM orders o
+      JOIN customers c ON c.id = o.customer_id
+      WHERE c.billing_country IS NOT NULL
+    `;
+
+    const billingParams: unknown[] = [];
+    let billingParamIndex = 1;
+
+    if (params.from) {
+      billingSql += ` AND o.placed_at >= $${billingParamIndex}`;
+      billingParams.push(new Date(params.from));
+      billingParamIndex++;
+    }
+
+    if (params.to) {
+      const toDate = new Date(params.to);
+      toDate.setHours(23, 59, 59, 999);
+      billingSql += ` AND o.placed_at <= $${billingParamIndex}`;
+      billingParams.push(toDate);
+      billingParamIndex++;
+    }
+
+    billingSql += ` GROUP BY c.billing_country, c.billing_state ORDER BY revenue DESC LIMIT 100`;
+
+    const billingGeographic = await query<{
+      country: string;
+      state: string;
+      orders: string;
+      revenue: string;
+    }>(billingSql, billingParams);
+
+    // Group shipping by country
+    const shippingByCountry = shippingGeographic.reduce((acc, row) => {
+      const country = row.country || 'Unknown';
+      if (!acc[country]) {
+        acc[country] = { orders: 0, revenue: 0 };
+      }
+      acc[country].orders += parseInt(row.orders);
+      acc[country].revenue += parseFloat(row.revenue);
+      return acc;
+    }, {} as Record<string, { orders: number; revenue: number }>);
+
+    // Group billing by country
+    const billingByCountry = billingGeographic.reduce((acc, row) => {
       const country = row.country || 'Unknown';
       if (!acc[country]) {
         acc[country] = { orders: 0, revenue: 0 };
@@ -73,12 +120,25 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: {
-        byCountry: Object.entries(byCountry).map(([country, data]) => ({
+        shipping: shippingGeographic.map(row => ({
+          country: row.country,
+          state: row.state,
+          orderCount: parseInt(row.orders),
+          revenue: parseFloat(row.revenue),
+        })),
+        billing: billingGeographic.map(row => ({
+          country: row.country,
+          state: row.state,
+          orderCount: parseInt(row.orders),
+          revenue: parseFloat(row.revenue),
+        })),
+        // Legacy format for backward compatibility
+        byCountry: Object.entries(shippingByCountry).map(([country, data]) => ({
           country,
           orders: data.orders,
           revenue: data.revenue,
         })),
-        byState: geographic.map(row => ({
+        byState: shippingGeographic.map(row => ({
           country: row.country || 'Unknown',
           state: row.state || 'Unknown',
           orders: parseInt(row.orders),
@@ -103,4 +163,3 @@ export async function GET(request: NextRequest) {
     );
   }
 }
-
