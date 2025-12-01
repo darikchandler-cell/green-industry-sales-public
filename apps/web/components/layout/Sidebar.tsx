@@ -11,6 +11,7 @@ import {
   BarChart3,
   FileText,
   MessageSquare,
+  Settings,
   Menu,
   X,
   Key,
@@ -26,6 +27,7 @@ const navigation = [
   { name: 'Reports', href: '/dashboard/reports', icon: FileText },
   { name: 'AI Chat', href: '/dashboard/ai-chat', icon: MessageSquare },
   { name: 'SKU Aliases', href: '/dashboard/sku-aliases', icon: FileText },
+  { name: 'Settings', href: '/dashboard/settings', icon: Settings },
   { name: 'Credentials', href: '/dashboard/credentials', icon: Key },
 ];
 
