@@ -6,6 +6,7 @@
  */
 
 import { neon } from '@neondatabase/serverless';
+import { logger } from './logger';
 
 let sql: ReturnType<typeof neon> | null = null;
 
@@ -36,7 +37,10 @@ export async function query<T = unknown>(
     const result = await sql(text, params);
     return result as T[];
   } catch (error) {
-    console.error('Database query failed', error);
+    logger.error('Database query failed', error instanceof Error ? error : undefined, {
+      context: 'database',
+      // Don't log the actual query to avoid leaking sensitive data
+    });
     // Don't leak database structure in error messages
     throw new Error('Database query failed');
   }

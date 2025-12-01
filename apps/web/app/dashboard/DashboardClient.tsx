@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { usePolling } from '@/lib/hooks/usePolling';
+import { PollingToggle } from '@/components/dashboard/PollingToggle';
 import { StatsCards } from '@/components/dashboard/StatsCards';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { RevenueChart } from '@/components/dashboard/RevenueChart';

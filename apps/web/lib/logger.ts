@@ -144,10 +144,32 @@ export class Logger {
       console.log(formatted);
     }
     
-    // TODO: In production, send to Sentry/CloudWatch/etc.
-    // if (level >= LogLevel.ERROR && process.env.SENTRY_DSN) {
-    //   Sentry.captureException(error || new Error(message), { extra: entry.context });
-    // }
+    // Send errors to Sentry if configured (async, fire and forget)
+    if (level >= LogLevel.ERROR) {
+      // Use setImmediate to avoid blocking
+      setImmediate(async () => {
+        try {
+          // Dynamic import to avoid issues if Sentry is not configured
+          if (process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN) {
+            const Sentry = await import('@sentry/nextjs');
+            if (error) {
+              Sentry.captureException(error, {
+                extra: entry.context,
+                tags: { logger: 'true' },
+              });
+            } else {
+              Sentry.captureMessage(message, {
+                level: 'error',
+                extra: entry.context,
+                tags: { logger: 'true' },
+              });
+            }
+          }
+        } catch {
+          // Sentry not available or not configured, ignore
+        }
+      });
+    }
   }
   
   debug(message: string, context?: Record<string, unknown>): void {

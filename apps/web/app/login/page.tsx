@@ -59,11 +59,11 @@ function LoginForm() {
         setError('An unexpected error occurred');
         setLoading(false);
       }
-    } catch (err) {
-      console.error('Login error:', err);
-      setError('An error occurred. Please try again.');
-      setLoading(false);
-    }
+            } catch (err) {
+              // Error is already logged by auth system
+              setError('An error occurred. Please try again.');
+              setLoading(false);
+            }
   };
 
   return (
