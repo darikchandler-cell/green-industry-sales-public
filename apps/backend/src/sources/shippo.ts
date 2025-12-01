@@ -232,20 +232,32 @@ export async function getShippingCostForOrder(
     );
     
     if (transactions.length === 0) {
-      log.debug('No Shippo transactions found for order', { orderId });
+      log.debug('No Shippo transactions found for order', { orderId, orderNumber });
+      return null;
+    }
+    
+    // Filter to only transactions that match the order ID (handles "copy" variants)
+    const matchingTransactions = transactions.filter(t =>
+      transactionMatchesOrderId(t, orderId, orderNumber)
+    );
+    
+    if (matchingTransactions.length === 0) {
+      log.debug('No matching Shippo transactions for order', { orderId, orderNumber });
       return null;
     }
     
     // Sum up all successful transaction costs
-    const successfulTransactions = transactions.filter(
+    // Multiple labels for same order (e.g., "22343" and "22343 copy") should all be included
+    const successfulTransactions = matchingTransactions.filter(
       t => t.status === 'SUCCESS' || t.status === 'QUEUED' || t.status === 'WAITING'
     );
     
     if (successfulTransactions.length === 0) {
-      log.debug('No successful Shippo transactions for order', { orderId });
+      log.debug('No successful Shippo transactions for order', { orderId, orderNumber });
       return null;
     }
     
+    // Sum all shipping costs from all matching labels
     const totalCost = successfulTransactions.reduce((sum, t) => {
       const amount = parseFloat(t.rate?.amount || '0');
       return sum + amount;
@@ -253,8 +265,10 @@ export async function getShippingCostForOrder(
     
     log.info('Calculated shipping cost', { 
       orderId, 
+      orderNumber,
       cost: totalCost,
-      transactionCount: successfulTransactions.length 
+      transactionCount: successfulTransactions.length,
+      totalMatches: matchingTransactions.length
     });
     
     return {

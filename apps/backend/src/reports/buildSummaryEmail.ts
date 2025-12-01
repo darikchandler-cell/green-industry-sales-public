@@ -83,9 +83,19 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
         <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatNumber(metrics.unitsSold)}</div>
       </div>
       <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #06b6d4;">
-        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Orders</div>
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Total Orders</div>
         <div style="color: #f1f5f9; font-size: 24px; font-weight: bold;">${formatNumber(metrics.orderCount + metrics.customOrderCount)}</div>
         ${metrics.customOrderCount > 0 ? `<div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">Regular: ${formatNumber(metrics.orderCount)} | Custom: ${formatNumber(metrics.customOrderCount)}</div>` : ''}
+      </div>
+      <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #10b981;">
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Successful Orders</div>
+        <div style="color: #10b981; font-size: 24px; font-weight: bold;">${formatNumber(metrics.successfulOrders)}</div>
+        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">Revenue: ${formatCurrency(metrics.successfulRevenue)}</div>
+      </div>
+      <div style="background-color: #1e293b; padding: 20px; border-radius: 8px; border-left: 4px solid #f59e0b;">
+        <div style="color: #94a3b8; font-size: 14px; margin-bottom: 8px;">Refunded Orders</div>
+        <div style="color: #f59e0b; font-size: 24px; font-weight: bold;">${formatNumber(metrics.refundedOrders)}</div>
+        <div style="color: #94a3b8; font-size: 12px; margin-top: 4px;">Revenue: ${formatCurrency(metrics.refundedRevenue)}</div>
       </div>
     </div>
     
@@ -287,7 +297,9 @@ Key Metrics:
 - Gross Profit: ${formatCurrency(metrics.grossProfit)} (${metrics.grossProfitPercent.toFixed(1)}%)
 - Shipping Profit: ${formatCurrency(metrics.shippingProfit)} (Cost: ${formatCurrency(metrics.shippingCost)})
 - Units Sold: ${formatNumber(metrics.unitsSold)}
-- Orders: ${formatNumber(metrics.orderCount)}
+- Total Orders: ${formatNumber(metrics.orderCount + metrics.customOrderCount)}
+- Successful Orders: ${formatNumber(metrics.successfulOrders)} (${formatCurrency(metrics.successfulRevenue)})
+- Refunded Orders: ${formatNumber(metrics.refundedOrders)} (${formatCurrency(metrics.refundedRevenue)})
 ${customOrdersSummary.totalOrders > 0 ? `
 - Custom Orders (Stripe): ${formatNumber(customOrdersSummary.totalOrders)} (${formatCurrency(customOrdersSummary.totalCustomerPaid)})` : ''}
 
