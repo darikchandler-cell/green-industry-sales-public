@@ -1,7 +1,10 @@
 # Revenitic Light - Deployment Information
 
-## Production URL
-**https://web-3r9g8luse-makersdarik.vercel.app**
+## Production URLs
+- **Latest**: https://web-3r9g8luse-makersdarik.vercel.app
+- **Aliases**: 
+  - https://web-makersdarik.vercel.app
+  - https://web-ten-chi-55.vercel.app
 
 ## Login Credentials
 - **Email**: emdarikchandler@gmail.com

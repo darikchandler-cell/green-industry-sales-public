@@ -43,23 +43,55 @@ export function RevenueChart({ data, loading }: RevenueChartProps) {
   }));
 
   return (
-    <Card>
+    <Card className="border-0 shadow-lg">
       <CardHeader>
-        <CardTitle>Revenue Trend</CardTitle>
+        <CardTitle className="text-lg font-semibold">Revenue Trend</CardTitle>
       </CardHeader>
       <CardContent>
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={chartData}>
-            <CartesianGrid strokeDasharray="3 3" />
-            <XAxis dataKey="date" />
-            <YAxis />
-            <Tooltip formatter={(value: number) => `$${value.toLocaleString()}`} />
-            <Legend />
+            <defs>
+              <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.3}/>
+                <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
+              </linearGradient>
+              <linearGradient id="regularGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3}/>
+                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0}/>
+              </linearGradient>
+              <linearGradient id="customGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#ec4899" stopOpacity={0.3}/>
+                <stop offset="95%" stopColor="#ec4899" stopOpacity={0}/>
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+            <XAxis 
+              dataKey="date" 
+              className="text-xs"
+              tick={{ fill: 'hsl(var(--muted-foreground))' }}
+            />
+            <YAxis 
+              className="text-xs"
+              tick={{ fill: 'hsl(var(--muted-foreground))' }}
+            />
+            <Tooltip 
+              formatter={(value: number) => `$${value.toLocaleString()}`}
+              contentStyle={{
+                backgroundColor: 'hsl(var(--card))',
+                border: '1px solid hsl(var(--border))',
+                borderRadius: '0.5rem',
+              }}
+            />
+            <Legend 
+              wrapperStyle={{ paddingTop: '20px' }}
+            />
             <Line
               type="monotone"
               dataKey="Revenue"
-              stroke="#10b981"
-              strokeWidth={2}
+              stroke="#8b5cf6"
+              strokeWidth={3}
+              dot={{ fill: '#8b5cf6', r: 4 }}
+              activeDot={{ r: 6 }}
             />
             {chartData.some((d) => d['Regular Orders'] > 0 || d['Custom Orders'] > 0) && (
               <>
@@ -67,13 +99,17 @@ export function RevenueChart({ data, loading }: RevenueChartProps) {
                   type="monotone"
                   dataKey="Regular Orders"
                   stroke="#3b82f6"
-                  strokeWidth={2}
+                  strokeWidth={3}
+                  dot={{ fill: '#3b82f6', r: 4 }}
+                  activeDot={{ r: 6 }}
                 />
                 <Line
                   type="monotone"
                   dataKey="Custom Orders"
-                  stroke="#f59e0b"
-                  strokeWidth={2}
+                  stroke="#ec4899"
+                  strokeWidth={3}
+                  dot={{ fill: '#ec4899', r: 4 }}
+                  activeDot={{ r: 6 }}
                 />
               </>
             )}

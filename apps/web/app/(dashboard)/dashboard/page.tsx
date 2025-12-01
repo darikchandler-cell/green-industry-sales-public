@@ -64,9 +64,11 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
-        <p className="text-muted-foreground">
-          Overview of your sales performance - Revenitic Light
+        <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          Dashboard
+        </h2>
+        <p className="text-muted-foreground mt-1">
+          Business intelligence overview for sales, finance, and operations
         </p>
       </div>
 
@@ -89,29 +91,33 @@ export default function DashboardPage() {
 
       <div className="grid gap-4 md:grid-cols-2">
         <RevenueChart data={revenueTrend || []} loading={trendLoading} />
-        <Card>
+        <Card className="border-0 shadow-lg">
           <CardHeader>
-            <CardTitle>Quick Stats</CardTitle>
+            <CardTitle className="text-lg font-semibold">Order Breakdown</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Regular Orders</span>
-                <span className="font-semibold">{summary?.regularOrders || 0}</span>
+              <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20">
+                <span className="text-muted-foreground font-medium">Regular Orders</span>
+                <span className="font-bold text-lg bg-gradient-to-r from-blue-500 to-cyan-500 bg-clip-text text-transparent">
+                  {summary?.regularOrders || 0}
+                </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Custom Orders</span>
-                <span className="font-semibold">{summary?.customOrders || 0}</span>
+              <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/20">
+                <span className="text-muted-foreground font-medium">Custom Orders</span>
+                <span className="font-bold text-lg bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
+                  {summary?.customOrders || 0}
+                </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Regular Revenue</span>
-                <span className="font-semibold">
+              <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-emerald-500/10 to-teal-500/10 border border-emerald-500/20">
+                <span className="text-muted-foreground font-medium">Regular Revenue</span>
+                <span className="font-bold text-lg bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
                   ${summary?.regularRevenue?.toLocaleString() || '0'}
                 </span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Custom Revenue</span>
-                <span className="font-semibold">
+              <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-violet-500/10 to-purple-500/10 border border-violet-500/20">
+                <span className="text-muted-foreground font-medium">Custom Revenue</span>
+                <span className="font-bold text-lg bg-gradient-to-r from-violet-500 to-purple-500 bg-clip-text text-transparent">
                   ${summary?.customRevenue?.toLocaleString() || '0'}
                 </span>
               </div>

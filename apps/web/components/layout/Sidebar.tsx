@@ -32,7 +32,7 @@ export function Sidebar() {
       <div className="lg:hidden fixed top-4 left-4 z-50">
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 rounded-md bg-white shadow-md"
+          className="p-2 rounded-md bg-card border border-border shadow-md hover:bg-accent transition-colors"
         >
           {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
@@ -41,7 +41,7 @@ export function Sidebar() {
       {/* Mobile sidebar */}
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-40 bg-black/50" onClick={() => setMobileMenuOpen(false)}>
-          <div className="fixed inset-y-0 left-0 w-64 bg-white shadow-lg" onClick={(e) => e.stopPropagation()}>
+          <div className="fixed inset-y-0 left-0 w-64 bg-card border-r border-border shadow-lg" onClick={(e) => e.stopPropagation()}>
             <nav className="mt-16 px-4 py-6 space-y-2">
               {navigation.map((item) => {
                 const Icon = item.icon;
@@ -52,10 +52,10 @@ export function Sidebar() {
                     href={item.href}
                     onClick={() => setMobileMenuOpen(false)}
                     className={cn(
-                      'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors',
+                      'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all',
                       isActive
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-700 hover:bg-slate-100'
+                        ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md'
+                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
                     )}
                   >
                     <Icon className="h-5 w-5" />
@@ -69,7 +69,7 @@ export function Sidebar() {
       )}
 
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:border-r lg:border-slate-200 lg:bg-white">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:border-r lg:border-border lg:bg-card">
         <div className="flex flex-col flex-grow pt-16 overflow-y-auto">
           <nav className="flex-1 px-4 py-6 space-y-2">
             {navigation.map((item) => {
@@ -80,10 +80,10 @@ export function Sidebar() {
                   key={item.name}
                   href={item.href}
                   className={cn(
-                    'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-colors',
+                    'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all',
                     isActive
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100'
+                      ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md'
+                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
                   )}
                 >
                   <Icon className="h-5 w-5" />
@@ -96,7 +96,7 @@ export function Sidebar() {
       </aside>
 
       {/* Bottom navigation for mobile */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-50">
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border z-50 backdrop-blur supports-[backdrop-filter]:bg-card/80">
         <div className="grid grid-cols-5 h-16">
           {navigation.map((item) => {
             const Icon = item.icon;
@@ -107,7 +107,9 @@ export function Sidebar() {
                 href={item.href}
                 className={cn(
                   'flex flex-col items-center justify-center text-xs font-medium transition-colors',
-                  isActive ? 'text-slate-900' : 'text-slate-500'
+                  isActive 
+                    ? 'text-primary' 
+                    : 'text-muted-foreground'
                 )}
               >
                 <Icon className="h-5 w-5 mb-1" />

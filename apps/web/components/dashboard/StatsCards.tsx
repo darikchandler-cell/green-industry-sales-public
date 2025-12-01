@@ -31,25 +31,29 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       title: 'Total Revenue',
       value: revenue !== undefined ? formatCurrency(revenue) : '—',
       icon: DollarSign,
-      color: 'text-green-600',
+      gradient: 'from-emerald-500 to-teal-600',
+      bgGradient: 'from-emerald-500/10 to-teal-600/10',
     },
     {
       title: 'Gross Profit',
       value: profit !== undefined ? formatCurrency(profit) : '—',
       icon: TrendingUp,
-      color: 'text-blue-600',
+      gradient: 'from-blue-500 to-cyan-600',
+      bgGradient: 'from-blue-500/10 to-cyan-600/10',
     },
     {
       title: 'Units Sold',
       value: unitsSold !== undefined ? formatNumber(unitsSold) : '—',
       icon: Package,
-      color: 'text-purple-600',
+      gradient: 'from-purple-500 to-pink-600',
+      bgGradient: 'from-purple-500/10 to-pink-600/10',
     },
     {
       title: 'Total Orders',
       value: orders !== undefined ? formatNumber(orders) : '—',
       icon: ShoppingCart,
-      color: 'text-orange-600',
+      gradient: 'from-violet-500 to-purple-600',
+      bgGradient: 'from-violet-500/10 to-purple-600/10',
     },
   ];
 
@@ -76,13 +80,21 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       {stats.map((stat) => {
         const Icon = stat.icon;
         return (
-          <Card key={stat.title}>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-              <CardTitle className="text-sm font-medium">{stat.title}</CardTitle>
-              <Icon className={`h-4 w-4 ${stat.color}`} />
+          <Card 
+            key={stat.title}
+            className="relative overflow-hidden border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br bg-card"
+          >
+            <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgGradient} opacity-50`} />
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
+              <CardTitle className="text-sm font-medium text-muted-foreground">{stat.title}</CardTitle>
+              <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.gradient} bg-opacity-10`}>
+                <Icon className={`h-5 w-5 bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`} />
+              </div>
             </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold">{stat.value}</div>
+            <CardContent className="relative z-10">
+              <div className={`text-3xl font-bold bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`}>
+                {stat.value}
+              </div>
             </CardContent>
           </Card>
         );

@@ -9,8 +9,8 @@ import type { NextRequest } from 'next/server';
 export default auth((req) => {
   const { pathname } = req.nextUrl;
   
-  // Allow public access to login page and API auth routes
-  if (pathname === '/login' || pathname.startsWith('/api/auth')) {
+  // Allow public access to login page, API auth routes, and health check
+  if (pathname === '/login' || pathname.startsWith('/api/auth') || pathname === '/api/health') {
     return NextResponse.next();
   }
 
