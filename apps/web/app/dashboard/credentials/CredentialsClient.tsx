@@ -615,7 +615,7 @@ export function CredentialsClient() {
                     <p className="text-sm text-muted-foreground">Code: {cred.code}</p>
                     {cred.metadata && (
                       <p className="text-xs text-muted-foreground mt-1">
-                        {cred.metadata.baseUrl || cred.metadata.shop || ''}
+                        {((cred.metadata as any)?.baseUrl || (cred.metadata as any)?.shop || '') as string}
                       </p>
                     )}
                   </div>
