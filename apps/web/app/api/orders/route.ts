@@ -109,21 +109,25 @@ export async function GET(request: NextRequest) {
     }
 
     // Handle platform filter (via store join)
-    if (params.platform || params.platforms) {
-      sql += ` AND EXISTS (
-        SELECT 1 FROM stores s 
-        WHERE s.id = o.store_id 
-        AND (s.platform = $${paramIndex}${params.platforms ? ` OR s.platform = ANY($${paramIndex + 1})` : ''})
-      )`;
-      if (params.platform) {
-        queryParams.push(params.platform);
-        paramIndex++;
-      }
-      if (params.platforms) {
-        const platformList = params.platforms.split(',').map(p => p.trim()).filter(Boolean);
+    if (params.platforms) {
+      const platformList = params.platforms.split(',').map(p => p.trim()).filter(Boolean);
+      if (platformList.length > 0) {
+        sql += ` AND EXISTS (
+          SELECT 1 FROM stores s 
+          WHERE s.id = o.store_id 
+          AND s.platform = ANY($${paramIndex})
+        )`;
         queryParams.push(platformList);
         paramIndex++;
       }
+    } else if (params.platform) {
+      sql += ` AND EXISTS (
+        SELECT 1 FROM stores s 
+        WHERE s.id = o.store_id 
+        AND s.platform = $${paramIndex}
+      )`;
+      queryParams.push(params.platform);
+      paramIndex++;
     }
 
     if (params.customerEmail) {
