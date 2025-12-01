@@ -10,7 +10,7 @@ export interface ParsedMetadata {
 
 export function parseMetadata(metadata: string | null | undefined): ParsedMetadata {
   if (!metadata) {
-    return { raw: null };
+    return { raw: undefined };
   }
 
   try {
