@@ -140,6 +140,7 @@ export function DashboardClient() {
 
   const [dateFrom, setDateFrom] = useState(defaultFrom);
   const [dateTo, setDateTo] = useState(defaultTo);
+  const [pollingEnabled, setPollingEnabled] = useState(true);
 
   // Calculate comparison period (previous period)
   const fromDate = new Date(dateFrom);
@@ -169,6 +170,18 @@ export function DashboardClient() {
     queryKey: ['comparison', dateFrom, dateTo, compareFrom, compareTo],
     queryFn: () => fetchComparison(dateFrom, dateTo, compareFrom, compareTo),
     enabled: !!dateFrom && !!dateTo,
+  });
+
+  // Enable polling for real-time updates
+  usePolling({
+    enabled: pollingEnabled,
+    interval: 30000, // 30 seconds
+    queryKeys: [
+      ['summary', dateFrom, dateTo],
+      ['profitability', dateFrom, dateTo],
+      ['trends', dateFrom, dateTo],
+      ['comparison', dateFrom, dateTo, compareFrom, compareTo],
+    ],
   });
 
   return (
