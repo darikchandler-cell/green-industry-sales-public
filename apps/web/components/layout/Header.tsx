@@ -11,7 +11,7 @@ export function Header() {
 
   return (
     <header className="sticky top-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b border-border">
-      <div className="flex h-16 items-center justify-between pl-16 pr-4 sm:pl-6 sm:pr-6 lg:px-8">
+      <div className="flex h-16 items-center justify-between pl-20 pr-4 sm:pl-6 sm:pr-6 lg:px-8">
         <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
           Revenitic Light
         </h1>
