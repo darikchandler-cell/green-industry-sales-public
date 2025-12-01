@@ -283,7 +283,14 @@ export function AnalyticsClient() {
                 <tbody>
                   {stores.map((store) => (
                     <tr key={store.id} className="border-b hover:bg-slate-50">
-                      <td className="p-2 font-medium">{store.storeName}</td>
+                      <td className="p-2 font-medium">
+                        <Link
+                          href={`/dashboard/stores/${store.id}`}
+                          className="text-primary hover:underline"
+                        >
+                          {store.storeName}
+                        </Link>
+                      </td>
                       <td className="p-2">
                         <Badge variant="outline">{store.platform}</Badge>
                       </td>
