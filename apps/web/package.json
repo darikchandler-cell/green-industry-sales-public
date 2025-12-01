@@ -11,9 +11,11 @@
     "create-user": "tsx scripts/create-initial-user.ts"
   },
   "dependencies": {
+    "@huggingface/inference": "^4.13.4",
     "@neondatabase/serverless": "^0.9.0",
     "@tanstack/react-query": "^5.0.0",
     "@types/bcryptjs": "^2.4.6",
+    "@types/react-syntax-highlighter": "^15.5.13",
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.0",
     "date-fns": "^3.0.0",
@@ -22,6 +24,8 @@
     "next-auth": "^5.0.0-beta.25",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
+    "react-markdown": "^10.1.0",
+    "react-syntax-highlighter": "^16.1.0",
     "recharts": "^2.10.0",
     "tailwind-merge": "^2.2.0",
     "zod": "^3.22.0"
