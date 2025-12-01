@@ -71,10 +71,10 @@ export async function retryWithBackoff<T>(
       const finalDelay = delay + jitterAmount;
       
       log.warn('Retrying after error', {
-        attempt: attempt + 1,
+        attemptNumber: attempt + 1,
         maxRetries: finalConfig.maxRetries,
         delayMs: Math.round(finalDelay),
-        error: errorMsg.substring(0, 100),
+        errorMessage: errorMsg.substring(0, 100),
       });
       
       await sleep(Math.round(finalDelay));

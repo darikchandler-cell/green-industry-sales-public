@@ -111,8 +111,8 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
   
   // Track error metrics
   try {
-    const { putMetric } = require('../monitoring/cloudwatch.js');
-    putMetric('API.Errors', 1, 'Count', { Endpoint: req.path, StatusCode: String(res.statusCode) });
+    const { putMetric } = await import('../monitoring/cloudwatch.js');
+    await putMetric('API.Errors', 1, 'Count', { Endpoint: req.path, StatusCode: String(res.statusCode) });
   } catch {
     // Ignore
   }

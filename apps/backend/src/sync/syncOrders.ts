@@ -23,6 +23,8 @@ async function syncWooStore(
   config: Config
 ): Promise<SyncSummary> {
   const log = logger.child({ store: store.code, platform: 'woocommerce' });
+  const circuitBreaker = getCircuitBreaker('woocommerce');
+  const startTime = Date.now();
   
   try {
     // Get or create store record
@@ -41,8 +43,14 @@ async function syncWooStore(
     
     log.info('Fetching orders', { since: since?.toISOString() });
     
-    // Fetch orders
-    const ordersData = await fetchWooOrders(store, since, undefined);
+    // Fetch orders with circuit breaker and retry
+    const ordersData = await circuitBreaker.execute(() =>
+      retryWithBackoff(
+        () => fetchWooOrders(store, since, undefined),
+        { maxRetries: 3, baseDelay: 2000 },
+        { store: store.code, platform: 'woocommerce' }
+      )
+    );
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;
