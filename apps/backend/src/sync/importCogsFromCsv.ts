@@ -123,7 +123,11 @@ async function importCogsFromCsv(csvFilePath: string): Promise<{
     // The 5% reduction for 2020-2024 will be applied by get_lowest_cogs_for_sku function
     const pricingStartDate = new Date('2010-01-01T00:00:00Z');
     
-    for (const record of records) {
+    // Track which SKUs we've already processed to avoid duplicates
+    const processedSkus = new Set<string>();
+    
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
       try {
         const rawSku = record.Sku || record.SKU || '';
         if (!rawSku || rawSku.trim() === '') {
@@ -136,6 +140,12 @@ async function importCogsFromCsv(csvFilePath: string): Promise<{
           errors.push(`Invalid SKU: ${rawSku}`);
           continue;
         }
+        
+        // Skip if we've already processed this SKU (duplicate)
+        if (processedSkus.has(normalizedSku)) {
+          continue;
+        }
+        processedSkus.add(normalizedSku);
         
         // Upsert SKU catalog
         const title = record.Title || null;
