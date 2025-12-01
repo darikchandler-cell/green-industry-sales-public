@@ -6,7 +6,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { protectAPI } from '../middleware';
-import { logger } from '@/lib/logger';
 import { z } from 'zod';
 import type { Order, OrderItem, OrderWithItems, PaginatedResponse } from '@/lib/types';
 
