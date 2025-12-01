@@ -134,6 +134,17 @@ export interface PriceHistory {
   createdAt: Date;
 }
 
+export interface SkuPricing {
+  id: number;
+  normalizedSku: string;
+  vendor: string;
+  cogsPrice: number;
+  effectiveFrom: Date;
+  effectiveTo: Date | null;
+  source: string;
+  createdAt: Date;
+}
+
 // Sync Models
 export interface SyncLog {
   id: number;

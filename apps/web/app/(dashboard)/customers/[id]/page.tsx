@@ -42,7 +42,8 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
     enabled: isValidId,
   });
 
-  const formatCurrency = (value: number) => {
+  const formatCurrency = (value: number | null) => {
+    if (value === null) return '—';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
@@ -133,7 +134,7 @@ export default function CustomerDetailPage({ params }: { params: Promise<{ id: s
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-medium">{formatCurrency(order.totalGross)}</div>
+                      <div className="font-medium">{formatCurrency(order.totalGross ?? null)}</div>
                       <div className="text-sm text-muted-foreground">{order.status}</div>
                     </div>
                   </div>
