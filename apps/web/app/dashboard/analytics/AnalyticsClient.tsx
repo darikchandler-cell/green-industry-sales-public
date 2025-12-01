@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import { ExportButton } from '@/components/dashboard/ExportButton';
 import { format, subDays, startOfToday } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
 
@@ -37,6 +38,18 @@ interface CustomerMetrics {
 }
 
 interface GeographicData {
+  shipping: Array<{
+    country: string | null;
+    state: string | null;
+    orderCount: number;
+    revenue: number;
+  }>;
+  billing: Array<{
+    country: string | null;
+    state: string | null;
+    orderCount: number;
+    revenue: number;
+  }>;
   byCountry: Array<{
     country: string;
     orders: number;
@@ -231,8 +244,21 @@ export function AnalyticsClient() {
 
       {/* Sales by Store */}
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Sales by Store</CardTitle>
+          {storeMetrics && storeMetrics.length > 0 && (
+            <ExportButton
+              data={storeMetrics.map(s => ({
+                Store: s.storeName,
+                Platform: s.platform,
+                Revenue: s.revenue,
+                Orders: s.orders,
+                'Units Sold': s.unitsSold,
+              }))}
+              filename={`store-metrics-${dateFrom}-${dateTo}`}
+              headers={['Store', 'Platform', 'Revenue', 'Orders', 'Units Sold']}
+            />
+          )}
         </CardHeader>
         <CardContent>
           {storesLoading ? (
@@ -361,8 +387,24 @@ export function AnalyticsClient() {
 
       {/* Product Profitability */}
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between">
           <CardTitle>Product Profitability Analysis</CardTitle>
+          {skuProfitability && skuProfitability.length > 0 && (
+            <ExportButton
+              data={skuProfitability.map(s => ({
+                SKU: s.sku,
+                Title: s.title || '',
+                Revenue: s.revenue,
+                'Units Sold': s.unitsSold,
+                COGS: s.cogs,
+                'Gross Profit': s.grossProfit,
+                'Margin %': s.marginPercent.toFixed(2),
+                Orders: s.orders,
+              }))}
+              filename={`sku-profitability-${dateFrom}-${dateTo}`}
+              headers={['SKU', 'Title', 'Revenue', 'Units Sold', 'COGS', 'Gross Profit', 'Margin %', 'Orders']}
+            />
+          )}
         </CardHeader>
         <CardContent>
           {skuProfitabilityLoading ? (
@@ -555,10 +597,10 @@ export function AnalyticsClient() {
       </Card>
 
       {/* Geographic Breakdown */}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader>
-            <CardTitle>Sales by Country</CardTitle>
+            <CardTitle>Sales by Country (Shipping)</CardTitle>
           </CardHeader>
           <CardContent>
             {geographicLoading ? (
@@ -568,7 +610,7 @@ export function AnalyticsClient() {
                 ))}
               </div>
             ) : geographic && geographic.byCountry.length > 0 ? (
-              <div className="space-y-3">
+              <div className="space-y-3 max-h-64 overflow-y-auto">
                 {geographic.byCountry.map((country) => (
                   <div
                     key={country.country}
@@ -585,14 +627,61 @@ export function AnalyticsClient() {
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground text-center py-8">No geographic data available</p>
+              <p className="text-muted-foreground text-center py-8 text-sm">No shipping data</p>
             )}
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader>
-            <CardTitle>Sales by State</CardTitle>
+            <CardTitle>Sales by Country (Billing)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {geographicLoading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : geographic && geographic.billing && geographic.billing.length > 0 ? (
+              <div className="space-y-3 max-h-64 overflow-y-auto">
+                {geographic.billing
+                  .reduce((acc, row) => {
+                    const key = row.country || 'Unknown';
+                    if (!acc[key]) {
+                      acc[key] = { country: key, orders: 0, revenue: 0 };
+                    }
+                    acc[key].orders += row.orderCount;
+                    acc[key].revenue += row.revenue;
+                    return acc;
+                  }, {} as Record<string, { country: string; orders: number; revenue: number }>)
+                  .values()
+                  .toArray()
+                  .sort((a, b) => b.revenue - a.revenue)
+                  .map((country) => (
+                    <div
+                      key={country.country}
+                      className="flex justify-between items-center p-3 rounded-lg border"
+                    >
+                      <div>
+                        <div className="font-medium">{country.country}</div>
+                        <div className="text-sm text-muted-foreground">{country.orders} orders</div>
+                      </div>
+                      <div className="text-right font-semibold">
+                        {formatCurrency(country.revenue)}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8 text-sm">No billing data</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Sales by State (Shipping)</CardTitle>
           </CardHeader>
           <CardContent>
             {geographicLoading ? (
@@ -602,26 +691,65 @@ export function AnalyticsClient() {
                 ))}
               </div>
             ) : geographic && geographic.byState.length > 0 ? (
-              <div className="space-y-3 max-h-96 overflow-y-auto">
-                {geographic.byState.slice(0, 20).map((state, index) => (
+              <div className="space-y-3 max-h-64 overflow-y-auto">
+                {geographic.byState.slice(0, 15).map((state, index) => (
                   <div
                     key={`${state.country}-${state.state}-${index}`}
                     className="flex justify-between items-center p-3 rounded-lg border"
                   >
                     <div>
-                      <div className="font-medium">
+                      <div className="font-medium text-sm">
                         {state.state} {state.country !== 'Unknown' && `(${state.country})`}
                       </div>
-                      <div className="text-sm text-muted-foreground">{state.orders} orders</div>
+                      <div className="text-xs text-muted-foreground">{state.orders} orders</div>
                     </div>
-                    <div className="text-right font-semibold">
+                    <div className="text-right font-semibold text-sm">
                       {formatCurrency(state.revenue)}
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground text-center py-8">No state data available</p>
+              <p className="text-muted-foreground text-center py-8 text-sm">No state data</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Sales by State (Billing)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {geographicLoading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : geographic && geographic.billing && geographic.billing.length > 0 ? (
+              <div className="space-y-3 max-h-64 overflow-y-auto">
+                {geographic.billing
+                  .filter(b => b.state)
+                  .slice(0, 15)
+                  .map((state, index) => (
+                    <div
+                      key={`billing-${state.country}-${state.state}-${index}`}
+                      className="flex justify-between items-center p-3 rounded-lg border"
+                    >
+                      <div>
+                        <div className="font-medium text-sm">
+                          {state.state} {state.country && `(${state.country})`}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{state.orderCount} orders</div>
+                      </div>
+                      <div className="text-right font-semibold text-sm">
+                        {formatCurrency(state.revenue)}
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8 text-sm">No billing state data</p>
             )}
           </CardContent>
         </Card>

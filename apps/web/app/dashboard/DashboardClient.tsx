@@ -88,7 +88,7 @@ async function fetchProfitability(from: string, to: string): Promise<Profitabili
   return result.data;
 }
 
-async function fetchTrends(from: string, to: string): Promise<TrendData[]> {
+async function fetchTrends(from: string, to: string) {
   const response = await fetch(`/api/metrics/trends?from=${from}&to=${to}&granularity=day`);
   const result: APIResponse<TrendData[]> = await response.json();
   if (!result.success || !result.data) {

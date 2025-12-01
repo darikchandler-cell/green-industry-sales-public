@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Plus,
@@ -666,16 +666,20 @@ export function CredentialsClient() {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                <div className="space-y-2">
-                  {Object.entries(viewingCredential.credentials || {}).map(([key, value]) => (
-                    <div key={key} className="flex items-center gap-2">
-                      <span className="text-sm font-medium w-32">{key}:</span>
-                      <code className="flex-1 text-xs bg-background px-2 py-1 rounded">
-                        {String(value).replace(/./g, '•')}
-                      </code>
-                    </div>
-                  ))}
-                </div>
+                {viewingCredential.credentials ? (
+                  <div className="space-y-2">
+                    {Object.entries(viewingCredential.credentials).map(([key, value]) => (
+                      <div key={key} className="flex items-center gap-2">
+                        <span className="text-sm font-medium w-32">{key}:</span>
+                        <code className="flex-1 text-xs bg-background px-2 py-1 rounded">
+                          {String(value).replace(/./g, '•')}
+                        </code>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-sm text-muted-foreground">Loading credentials...</div>
+                )}
               </div>
             )}
           </div>
