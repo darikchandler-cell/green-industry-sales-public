@@ -53,9 +53,14 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
 
       switch (cred.provider_type) {
         case 'woocommerce': {
-          const baseUrl = (cred.metadata?.baseUrl as string) || '';
+          let baseUrl = (cred.metadata?.baseUrl as string) || '';
           const consumerKey = (decrypted.consumerKey as string) || '';
           const consumerSecret = (decrypted.consumerSecret as string) || '';
+
+          // Try to extract baseUrl from credentials if not in metadata
+          if (!baseUrl && decrypted.baseUrl) {
+            baseUrl = decrypted.baseUrl as string;
+          }
 
           if (!baseUrl || !consumerKey || !consumerSecret) {
             log.warn('Skipping WooCommerce credential with missing fields', {
@@ -67,6 +72,14 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
             break;
           }
 
+          // Ensure baseUrl has protocol
+          if (!baseUrl.startsWith('http://') && !baseUrl.startsWith('https://')) {
+            baseUrl = `https://${baseUrl}`;
+          }
+
+          // Remove trailing slash
+          baseUrl = baseUrl.replace(/\/$/, '');
+
           result.wooStores.push({
             code: cred.code,
             name: cred.name,
@@ -74,13 +87,32 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
             consumerKey,
             consumerSecret,
           });
-          log.info('Loaded WooCommerce store', { code: cred.code, name: cred.name });
+          log.info('Loaded WooCommerce store', { code: cred.code, name: cred.name, baseUrl });
           break;
         }
 
         case 'shopify': {
-          const shop = (cred.metadata?.shop as string) || '';
+          let shop = (cred.metadata?.shop as string) || '';
           const accessToken = (decrypted.accessToken as string) || '';
+
+          // Try to extract shop from baseUrl if not in metadata
+          if (!shop && cred.metadata?.baseUrl) {
+            const baseUrl = cred.metadata.baseUrl as string;
+            // Extract shop name from URL like https://shopname.myshopify.com
+            const match = baseUrl.match(/([^.]+)\.myshopify\.com/);
+            if (match) {
+              shop = match[1] + '.myshopify.com';
+            }
+          }
+
+          // Clean shop domain - remove protocol and path
+          if (shop) {
+            shop = shop.replace(/^https?:\/\//, '').split('/')[0];
+            // Ensure it has .myshopify.com suffix if it's just the shop name
+            if (!shop.includes('.')) {
+              shop = `${shop}.myshopify.com`;
+            }
+          }
 
           if (!shop || !accessToken) {
             log.warn('Skipping Shopify credential with missing fields', {
@@ -97,7 +129,7 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
             shop,
             accessToken,
           });
-          log.info('Loaded Shopify store', { code: cred.code, name: cred.name });
+          log.info('Loaded Shopify store', { code: cred.code, name: cred.name, shop });
           break;
         }
 
