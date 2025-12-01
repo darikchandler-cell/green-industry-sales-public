@@ -86,24 +86,67 @@ aws s3 cp sync-runner.zip "s3://$BUCKET_NAME/sync-runner.zip" --region "$REGION"
 aws s3 cp send-summary.zip "s3://$BUCKET_NAME/send-summary.zip" --region "$REGION"
 aws s3 cp api-handler.zip "s3://$BUCKET_NAME/api-handler.zip" --region "$REGION"
 
-# Get environment variables from .env file
+# Create temporary file for environment variables JSON
 echo "Loading environment variables..."
-ENV_VARS=""
-if [ -f "../apps/backend/.env" ]; then
-  while IFS='=' read -r key value; do
-    # Skip comments and empty lines
-    [[ "$key" =~ ^#.*$ ]] && continue
-    [[ -z "$key" ]] && continue
+ENV_JSON_FILE=$(mktemp)
+
+# Use Python to properly parse .env file and create JSON
+python3 << 'PYTHON_SCRIPT' > "$ENV_JSON_FILE"
+import json
+import re
+import os
+
+env_vars = {}
+env_path = "apps/backend/.env"
+
+if os.path.exists(env_path):
+    with open(env_path, 'r') as f:
+        content = f.read()
     
-    # Remove quotes from value
-    value=$(echo "$value" | sed "s/^'//; s/'$//")
+    # Parse .env file handling multi-line values
+    current_key = None
+    current_value = []
     
-    if [ -n "$ENV_VARS" ]; then
-      ENV_VARS="$ENV_VARS,"
-    fi
-    ENV_VARS="$ENV_VARS$key=$value"
-  done < <(grep -v '^#' ../apps/backend/.env | grep '=')
-fi
+    for line in content.split('\n'):
+        line = line.strip()
+        # Skip comments and empty lines
+        if not line or line.startswith('#'):
+            continue
+        
+        # Check if this is a key=value line
+        if '=' in line and not line.startswith(' '):
+            # Save previous key if exists
+            if current_key:
+                value = '\n'.join(current_value).strip()
+                # Remove surrounding quotes
+                value = re.sub(r"^['\"]|['\"]$", '', value)
+                env_vars[current_key] = value
+                current_value = []
+            
+            # Parse new key=value
+            parts = line.split('=', 1)
+            current_key = parts[0].strip()
+            if len(parts) > 1:
+                current_value.append(parts[1])
+        elif current_key:
+            # Continuation of multi-line value
+            current_value.append(line)
+    
+    # Save last key
+    if current_key:
+        value = '\n'.join(current_value).strip()
+        value = re.sub(r"^['\"]|['\"]$", '', value)
+        env_vars[current_key] = value
+
+# Remove reserved AWS keys (Lambda sets these automatically)
+reserved_keys = ['AWS_REGION', 'AWS_EXECUTION_ENV', 'AWS_LAMBDA_FUNCTION_NAME']
+for key in reserved_keys:
+    env_vars.pop(key, None)
+
+# Wrap in Environment structure for AWS CLI
+output = {"Environment": {"Variables": env_vars}}
+print(json.dumps(output))
+PYTHON_SCRIPT
 
 # Create or update Lambda functions
 echo ""
@@ -116,11 +159,11 @@ aws lambda create-function \
   --function-name "$FUNCTION_NAME" \
   --runtime nodejs20.x \
   --role "$ROLE_ARN" \
-  --handler "sync/syncRunner.handler" \
+  --handler "dist/sync/syncRunner.handler" \
   --code "S3Bucket=$BUCKET_NAME,S3Key=sync-runner.zip" \
   --timeout 900 \
   --memory-size 512 \
-  --environment "Variables={$ENV_VARS}" \
+  --cli-input-json "file://$ENV_JSON_FILE" \
   --region "$REGION" \
   2>/dev/null || \
 aws lambda update-function-code \
@@ -132,7 +175,7 @@ aws lambda update-function-configuration \
   --function-name "$FUNCTION_NAME" \
   --timeout 900 \
   --memory-size 512 \
-  --environment "Variables={$ENV_VARS}" \
+  --cli-input-json "file://$ENV_JSON_FILE" \
   --region "$REGION" > /dev/null
 
 echo "✅ $FUNCTION_NAME created/updated"
@@ -144,11 +187,11 @@ aws lambda create-function \
   --function-name "$FUNCTION_NAME" \
   --runtime nodejs20.x \
   --role "$ROLE_ARN" \
-  --handler "reports/sendSummary.handler" \
+  --handler "dist/reports/sendSummary.handler" \
   --code "S3Bucket=$BUCKET_NAME,S3Key=send-summary.zip" \
   --timeout 300 \
   --memory-size 512 \
-  --environment "Variables={$ENV_VARS}" \
+  --cli-input-json "file://$ENV_JSON_FILE" \
   --region "$REGION" \
   2>/dev/null || \
 aws lambda update-function-code \
@@ -160,7 +203,7 @@ aws lambda update-function-configuration \
   --function-name "$FUNCTION_NAME" \
   --timeout 300 \
   --memory-size 512 \
-  --environment "Variables={$ENV_VARS}" \
+  --cli-input-json "file://$ENV_JSON_FILE" \
   --region "$REGION" > /dev/null
 
 echo "✅ $FUNCTION_NAME created/updated"
@@ -172,11 +215,11 @@ aws lambda create-function \
   --function-name "$FUNCTION_NAME" \
   --runtime nodejs20.x \
   --role "$ROLE_ARN" \
-  --handler "api/index.handler" \
+  --handler "dist/api/index.handler" \
   --code "S3Bucket=$BUCKET_NAME,S3Key=api-handler.zip" \
   --timeout 30 \
   --memory-size 512 \
-  --environment "Variables={$ENV_VARS}" \
+  --cli-input-json "file://$ENV_JSON_FILE" \
   --region "$REGION" \
   2>/dev/null || \
 aws lambda update-function-code \
@@ -188,7 +231,7 @@ aws lambda update-function-configuration \
   --function-name "$FUNCTION_NAME" \
   --timeout 30 \
   --memory-size 512 \
-  --environment "Variables={$ENV_VARS}" \
+  --cli-input-json "file://$ENV_JSON_FILE" \
   --region "$REGION" > /dev/null
 
 echo "✅ $FUNCTION_NAME created/updated"
