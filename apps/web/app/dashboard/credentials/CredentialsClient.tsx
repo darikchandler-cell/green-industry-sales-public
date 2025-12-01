@@ -18,8 +18,8 @@ import {
   Truck,
   CreditCard,
   RefreshCw,
-  CheckCircle,
-  XCircle as XCircleIcon,
+  Circle,
+  AlertCircle,
 } from 'lucide-react';
 
 interface Credential {
@@ -683,9 +683,9 @@ export function CredentialsClient() {
                             {status?.testing ? (
                               <RefreshCw className="h-3 w-3 text-muted-foreground animate-spin" />
                             ) : status?.connected === true ? (
-                              <CheckCircle className="h-3 w-3 text-green-500" title="Connected" />
+                              <Circle className="h-3 w-3 fill-green-500 text-green-500" title="Connected" />
                             ) : status?.connected === false ? (
-                              <XCircleIcon className="h-3 w-3 text-red-500" title={`Disconnected: ${status.error || 'Unknown error'}`} />
+                              <AlertCircle className="h-3 w-3 text-red-500" title={`Disconnected: ${status.error || 'Unknown error'}`} />
                             ) : (
                               <div className="h-3 w-3 rounded-full bg-gray-400" title="Not tested" />
                             )}
