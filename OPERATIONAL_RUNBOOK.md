@@ -212,15 +212,49 @@ psql $NEON_DATABASE_URL -f apps/backend/src/migrations/MIGRATION_NAME.sql
 ## 🔄 Backup & Recovery
 
 ### Backup Strategy
-- Neon: Automatic daily backups (7 day retention)
-- S3: Lambda deployment packages
-- Code: Git repository
+- **Neon PITR**: Automatic point-in-time recovery (7-30 days depending on plan)
+- **S3 Daily Backups**: pg_dump backups stored in `green-industry-sales-db-backups` (us-west-2)
+  - Retention: 7 days (automatically deleted by lifecycle policy)
+  - Schedule: Daily at 3 AM UTC via EventBridge
+  - Location: `s3://green-industry-sales-db-backups/daily/`
+- **S3**: Lambda deployment packages
+- **Code**: Git repository
 
 ### Recovery Procedures
-1. Identify backup point
-2. Restore from Neon backup
+
+#### From Neon PITR (Recommended)
+1. Identify restore point (timestamp)
+2. Use Neon Console or `neonctl branches restore`
 3. Verify data integrity
 4. Resume operations
+
+#### From S3 Backup
+1. List available backups:
+   ```bash
+   aws s3 ls s3://green-industry-sales-db-backups/daily/ --region us-west-2
+   ```
+2. Download backup:
+   ```bash
+   aws s3 cp s3://green-industry-sales-db-backups/daily/backup-YYYY-MM-DD.dump ./backup.dump --region us-west-2
+   ```
+3. Restore to database:
+   ```bash
+   pg_restore -d "$NEON_DATABASE_URL" -F c backup.dump
+   ```
+4. Verify data integrity
+5. Resume operations
+
+### Backup Verification
+```bash
+# Check recent backups in S3
+aws s3 ls s3://green-industry-sales-db-backups/daily/ --region us-west-2 --recursive
+
+# Check backup Lambda function status
+aws lambda get-function --function-name green-industry-sales-backup --region us-west-2
+
+# Check backup Lambda logs
+aws logs tail /aws/lambda/green-industry-sales-backup --region us-west-2 --since 7d
+```
 
 ---
 

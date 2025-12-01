@@ -20,19 +20,15 @@ function LoginForm() {
     setLoading(true);
 
     try {
-      const result = await signIn('credentials', {
+      // With redirect: true, signIn will handle the redirect automatically
+      // If there's an error, it will redirect back to login with an error parameter
+      await signIn('credentials', {
         email,
         password,
         redirect: true,
         callbackUrl,
       });
-
-      // If redirect is true, signIn will handle the redirect
-      // This should not be reached, but kept for safety
-      if (result?.error) {
-        setError('Invalid email or password');
-        setLoading(false);
-      }
+      // This code should not be reached if redirect is true
     } catch (err) {
       setError('An error occurred. Please try again.');
       setLoading(false);
