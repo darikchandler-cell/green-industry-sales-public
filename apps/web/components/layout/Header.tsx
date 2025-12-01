@@ -6,6 +6,9 @@ import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { useSession } from 'next-auth/react';
 
+export function Header() {
+  const { data: session } = useSession();
+
   return (
     <header className="sticky top-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b border-border">
       <div className="flex h-16 items-center justify-between pl-16 pr-4 sm:pl-6 sm:pr-6 lg:px-8">

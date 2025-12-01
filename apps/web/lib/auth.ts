@@ -88,15 +88,18 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.email = user.email;
         token.name = user.name;
-      }
-      // Refresh user data from database on session update
-      if (trigger === 'update' && token.id) {
+      } else if (token.email) {
+        // Always refresh user data from database to get latest email
         try {
+          if (!process.env.NEON_DATABASE_URL) {
+            return token;
+          }
+          initDatabase(process.env.NEON_DATABASE_URL);
           const dbUser = await getUserByEmail(token.email as string);
           if (dbUser) {
             token.email = dbUser.email;
