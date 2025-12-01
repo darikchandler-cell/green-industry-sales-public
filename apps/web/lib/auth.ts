@@ -7,6 +7,7 @@
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { getUserByEmail, verifyPassword, updateLastLogin } from './users';
+import { initDatabase } from './db';
 
 // NextAuth v5 requires AUTH_SECRET for session encryption
 const authSecret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
@@ -25,6 +26,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       },
       async authorize(credentials) {
         try {
+          // Ensure database is initialized
+          if (!process.env.NEON_DATABASE_URL) {
+            console.error('[Auth] NEON_DATABASE_URL not set');
+            return null;
+          }
+          initDatabase(process.env.NEON_DATABASE_URL);
+
           if (!credentials?.email || !credentials?.password) {
             console.log('[Auth] Missing credentials');
             return null;
