@@ -79,12 +79,78 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="X-UA-Compatible" content="IE=edge">
   <title>${period} Sales Report</title>
-  <!--[if mso]>
   <style type="text/css">
-    table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
-    .outlook-group-fix { width:100% !important; }
+    /* Responsive Styles */
+    @media only screen and (max-width: 600px) {
+      .email-container {
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      .email-padding {
+        padding: 24px 20px !important;
+      }
+      .header-padding {
+        padding: 32px 24px !important;
+      }
+      .header-title {
+        font-size: 28px !important;
+        line-height: 1.2 !important;
+      }
+      .header-date {
+        font-size: 14px !important;
+      }
+      .metric-card {
+        width: 100% !important;
+        display: block !important;
+        padding: 0 0 16px 0 !important;
+      }
+      .metric-card-last {
+        padding: 0 !important;
+      }
+      .metric-value {
+        font-size: 28px !important;
+      }
+      .metric-label {
+        font-size: 12px !important;
+      }
+      .comparison-card {
+        width: 50% !important;
+        padding: 0 4px !important;
+      }
+      .comparison-value {
+        font-size: 18px !important;
+      }
+      .comparison-label {
+        font-size: 10px !important;
+      }
+      .table-section {
+        padding: 0 20px 32px 20px !important;
+      }
+      .table-title {
+        font-size: 18px !important;
+      }
+      .sku-table {
+        font-size: 12px !important;
+      }
+      .store-card {
+        width: 100% !important;
+        display: block !important;
+        padding: 0 0 12px 0 !important;
+      }
+      .store-card-last {
+        padding: 0 !important;
+      }
+    }
+    /* Outlook Fixes */
+    <!--[if mso]>
+    <style type="text/css">
+      table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+      .outlook-group-fix { width:100% !important; }
+      td[class="metric-card"] { width: 100% !important; display: block !important; }
+      td[class="comparison-card"] { width: 50% !important; }
+    </style>
+    <![endif]-->
   </style>
-  <![endif]-->
 </head>
 <body style="margin: 0; padding: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;">
   <!-- Wrapper Table -->
@@ -92,18 +158,18 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
     <tr>
       <td align="center">
         <!-- Main Container -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 680px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-container" style="max-width: 680px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);">
           
           <!-- Header -->
           <tr>
-            <td style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 48px 40px; border-radius: 12px 12px 0 0;">
+            <td class="header-padding" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 48px 40px; border-radius: 12px 12px 0 0;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td>
-                    <h1 style="margin: 0 0 8px 0; font-size: 36px; font-weight: 700; color: #ffffff; letter-spacing: -0.5px; line-height: 1.1;">
+                    <h1 class="header-title" style="margin: 0 0 8px 0; font-size: 36px; font-weight: 700; color: #ffffff; letter-spacing: -0.5px; line-height: 1.1;">
                       ${period} Sales Report
                     </h1>
-                    <p style="margin: 0; font-size: 16px; color: #ffffff; font-weight: 400;">
+                    <p class="header-date" style="margin: 0; font-size: 16px; color: #ffffff; font-weight: 400;">
                       ${fromDate} → ${toDate}
                     </p>
                   </td>
@@ -114,16 +180,16 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
 
           <!-- Main Metrics Section - 3 Rows, 2 Columns -->
           <tr>
-            <td style="padding: 40px;">
+            <td class="email-padding" style="padding: 40px;">
               <!-- Row 1: Total Revenue & Margin -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td width="50%" style="padding: 0 10px 20px 0; vertical-align: top;">
+                  <td class="metric-card" width="50%" style="padding: 0 10px 20px 0; vertical-align: top;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 160px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
-                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Revenue</div>
-                          <div style="font-size: 36px; font-weight: 700; color: #1e293b; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.totalRevenue)}</div>
+                          <div class="metric-label" style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Revenue</div>
+                          <div class="metric-value" style="font-size: 36px; font-weight: 700; color: #1e293b; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.totalRevenue)}</div>
                           ${metrics.customOrdersRevenue > 0 ? `
                           <div style="font-size: 12px; color: #64748b; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; line-height: 1.5;">
                             <div style="margin-bottom: 4px;"><span style="color: #475569;">Orders:</span> ${formatCurrency(metrics.revenue)}</div>
@@ -133,12 +199,12 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                       </tr>
                     </table>
                   </td>
-                  <td width="50%" style="padding: 0 0 20px 10px; vertical-align: top;">
+                  <td class="metric-card metric-card-last" width="50%" style="padding: 0 0 20px 10px; vertical-align: top;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 160px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #bbf7d0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
-                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Margin</div>
-                          <div style="font-size: 36px; font-weight: 700; color: #16a34a; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.marginDollars)}</div>
+                          <div class="metric-label" style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Margin</div>
+                          <div class="metric-value" style="font-size: 36px; font-weight: 700; color: #16a34a; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.marginDollars)}</div>
                           <div style="font-size: 14px; color: #64748b; margin-bottom: 8px;">${metrics.marginPercent.toFixed(1)}%</div>
                           ${createProgressBar(metrics.marginPercent, 100, '#22c55e', 8)}
                         </td>
@@ -149,23 +215,23 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                 
                 <!-- Row 2: Gross Profit & Units Sold -->
                 <tr>
-                  <td width="50%" style="padding: 0 10px 20px 0; vertical-align: top;">
+                  <td class="metric-card" width="50%" style="padding: 0 10px 20px 0; vertical-align: top;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
-                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Gross Profit</div>
-                          <div style="font-size: 36px; font-weight: 700; color: #7c3aed; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.grossProfit)}</div>
+                          <div class="metric-label" style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Gross Profit</div>
+                          <div class="metric-value" style="font-size: 36px; font-weight: 700; color: #7c3aed; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.grossProfit)}</div>
                           <div style="font-size: 14px; color: #64748b;">${metrics.grossProfitPercent.toFixed(1)}%</div>
                         </td>
                       </tr>
                     </table>
                   </td>
-                  <td width="50%" style="padding: 0 0 20px 10px; vertical-align: top;">
+                  <td class="metric-card metric-card-last" width="50%" style="padding: 0 0 20px 10px; vertical-align: top;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
-                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Units Sold</div>
-                          <div style="font-size: 36px; font-weight: 700; color: #ec4899; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.unitsSold)}</div>
+                          <div class="metric-label" style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Units Sold</div>
+                          <div class="metric-value" style="font-size: 36px; font-weight: 700; color: #ec4899; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.unitsSold)}</div>
                         </td>
                       </tr>
                     </table>
@@ -174,12 +240,12 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                 
                 <!-- Row 3: Total Orders & Total Shipping Costs -->
                 <tr>
-                  <td width="50%" style="padding: 0 10px 0 0; vertical-align: top;">
+                  <td class="metric-card" width="50%" style="padding: 0 10px 0 0; vertical-align: top;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
-                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Orders</div>
-                          <div style="font-size: 36px; font-weight: 700; color: #0ea5e9; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.orderCount + metrics.customOrderCount)}</div>
+                          <div class="metric-label" style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Orders</div>
+                          <div class="metric-value" style="font-size: 36px; font-weight: 700; color: #0ea5e9; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.orderCount + metrics.customOrderCount)}</div>
                           ${metrics.customOrderCount > 0 ? `
                           <div style="font-size: 12px; color: #64748b; margin-top: 8px; padding-top: 8px; border-top: 1px solid #e2e8f0; line-height: 1.4;">
                             <div style="margin-bottom: 4px;">${formatNumber(metrics.orderCount)} regular</div>
@@ -189,12 +255,12 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                       </tr>
                     </table>
                   </td>
-                  <td width="50%" style="padding: 0 0 0 10px; vertical-align: top;">
+                  <td class="metric-card metric-card-last" width="50%" style="padding: 0 0 0 10px; vertical-align: top;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 150px;">
                       <tr>
                         <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
-                          <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Shipping Costs</div>
-                          <div style="font-size: 36px; font-weight: 700; color: #f59e0b; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.shippingCost)}</div>
+                          <div class="metric-label" style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Shipping Costs</div>
+                          <div class="metric-value" style="font-size: 36px; font-weight: 700; color: #f59e0b; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.shippingCost)}</div>
                         </td>
                       </tr>
                     </table>
@@ -207,19 +273,19 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
           ${comparison ? `
           <!-- Comparison Section -->
           <tr>
-            <td style="padding: 0 40px 40px 40px;">
+            <td class="email-padding" style="padding: 0 40px 40px 40px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 32px;">
                 <tr>
                   <td>
-                    <h2 style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Period Comparison</h2>
+                    <h2 class="table-title" style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Period Comparison</h2>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td width="25%" style="padding: 0 4px; vertical-align: top;">
+                        <td class="comparison-card" width="25%" style="padding: 0 4px; vertical-align: top;">
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
                               <td style="text-align: center; padding: 12px 8px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
-                                <div style="font-size: 11px; color: #475569; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Revenue</div>
-                                <div style="font-size: 22px; font-weight: 700; color: ${getChangeColor(comparison.change.revenuePercent)}; margin-bottom: 4px; line-height: 1.1; white-space: nowrap;">
+                                <div class="comparison-label" style="font-size: 11px; color: #475569; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Revenue</div>
+                                <div class="comparison-value" style="font-size: 22px; font-weight: 700; color: ${getChangeColor(comparison.change.revenuePercent)}; margin-bottom: 4px; line-height: 1.1; white-space: nowrap;">
                                   ${getChangeIcon(comparison.change.revenuePercent)} ${formatPercent(comparison.change.revenuePercent)}
                                 </div>
                                 <div style="font-size: 11px; color: #64748b; word-break: break-word;">${formatCurrency(comparison.change.revenue)}</div>
@@ -277,11 +343,11 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
 
           <!-- Top SKUs Section -->
           <tr>
-            <td style="padding: 0 40px 40px 40px;">
+            <td class="table-section" style="padding: 0 40px 40px 40px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 32px;">
                 <tr>
                   <td>
-                    <h2 style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Top SKUs</h2>
+                    <h2 class="table-title" style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Top SKUs</h2>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
                       <thead>
                         <tr>
