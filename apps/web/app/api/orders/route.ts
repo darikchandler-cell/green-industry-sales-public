@@ -12,6 +12,7 @@ import type { Order, OrderItem, OrderWithItems, PaginatedResponse } from '@/lib/
 const querySchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
+  orderId: z.string().transform(Number).optional(),
   storeId: z.string().transform(Number).optional(),
   customerId: z.string().transform(Number).optional(),
   sku: z.string().optional(),
@@ -181,7 +182,9 @@ export async function GET(request: NextRequest) {
       data: response,
     });
   } catch (error) {
-    console.error('Error fetching orders:', error);
+    logger.error('Error fetching orders', error instanceof Error ? error : undefined, {
+      context: 'api.orders',
+    });
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { success: false, error: 'Invalid query parameters', details: error.errors },

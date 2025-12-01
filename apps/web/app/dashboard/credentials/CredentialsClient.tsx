@@ -651,6 +651,14 @@ export function CredentialsClient() {
       )}
 
       {/* Credentials List by Provider */}
+      {credentials && credentials.length > 0 && Object.keys(groupedCredentials).length === 0 && (
+        <div className="bg-card border border-border rounded-lg p-6">
+          <div className="text-center text-muted-foreground">
+            <p>Credentials found but unable to display. Check console for errors.</p>
+            <p className="text-xs mt-2">Count: {credentials.length}</p>
+          </div>
+        </div>
+      )}
       {Object.entries(groupedCredentials).map(([providerType, creds]) => {
         const Icon = providerIcons[providerType] || Globe;
         const colorClass = providerColors[providerType] || 'bg-gray-500';

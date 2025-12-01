@@ -9,6 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { AdvancedFilters, type FilterState } from '@/components/dashboard/AdvancedFilters';
 import { format, subDays, startOfToday } from 'date-fns';
+import Link from 'next/link';
 import type { OrderWithItems, PaginatedResponse, APIResponse } from '@/lib/types';
 
 async function fetchOrders(params: {
@@ -159,7 +160,12 @@ export function OrdersClient() {
                     {data.items.map((order) => (
                       <tr key={order.id} className="border-b hover:bg-slate-50">
                         <td className="p-2 font-mono text-sm">
-                          {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                          <Link
+                            href={`/dashboard/orders/${order.id}`}
+                            className="text-primary hover:underline"
+                          >
+                            {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                          </Link>
                         </td>
                         <td className="p-2">{order.customerName || order.customerEmail || '—'}</td>
                         <td className="p-2">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
