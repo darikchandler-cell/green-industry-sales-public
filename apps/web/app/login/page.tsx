@@ -33,19 +33,14 @@ function LoginForm() {
 
     try {
       // Use redirect: true to let NextAuth handle the redirect and session setup
-      const result = await signIn('credentials', {
+      // With redirect: true, signIn returns void and handles redirect automatically
+      await signIn('credentials', {
         email,
         password,
         redirect: true,
         callbackUrl,
       });
-      
-      // If we reach here, redirect was false or there was an error
-      // This shouldn't happen with redirect: true, but handle it just in case
-      if (result && !result.ok) {
-        setError(result.error || 'Invalid email or password');
-        setLoading(false);
-      }
+      // This code should not be reached if redirect is true
     } catch (err) {
       console.error('Login error:', err);
       setError('An error occurred. Please try again.');
