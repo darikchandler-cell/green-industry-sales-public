@@ -552,7 +552,12 @@ export async function updateSyncLog(
 }
 
 // Pricing Helpers
-export async function upsertSkuPricing(
+/**
+ * Insert new pricing record with versioning
+ * If a record with the same SKU+vendor+effective_from exists, throws an error
+ * If updating existing pricing, use insertSkuPricingVersion instead
+ */
+export async function insertSkuPricing(
   normalizedSku: string,
   vendor: string,
   cogsPrice: number,
@@ -560,17 +565,53 @@ export async function upsertSkuPricing(
   effectiveTo: Date | null = null,
   source: string = 'csv_import'
 ): Promise<void> {
+  // Check for duplicate
+  const existing = await queryOne<{ id: number }>(
+    `SELECT id FROM sku_pricing 
+     WHERE normalized_sku = $1 
+       AND vendor = $2 
+       AND effective_from = $3`,
+    [normalizedSku, vendor, effectiveFrom]
+  );
+  
+  if (existing) {
+    throw new DatabaseError(
+      `Duplicate pricing record: SKU ${normalizedSku}, vendor ${vendor}, effective_from ${effectiveFrom.toISOString()}`
+    );
+  }
+  
   await query(
     `INSERT INTO sku_pricing (
       normalized_sku, vendor, cogs_price, effective_from, effective_to, source
-    ) VALUES ($1, $2, $3, $4, $5, $6)
-    ON CONFLICT (normalized_sku, vendor, effective_from)
-    DO UPDATE SET
-      cogs_price = EXCLUDED.cogs_price,
-      effective_to = EXCLUDED.effective_to,
-      source = EXCLUDED.source`,
+    ) VALUES ($1, $2, $3, $4, $5, $6)`,
     [normalizedSku, vendor, cogsPrice, effectiveFrom, effectiveTo, source]
   );
+}
+
+/**
+ * Insert new pricing version (closes old records and creates new one)
+ * This is for updates - it will close existing active records and create a new one
+ */
+export async function insertSkuPricingVersion(
+  normalizedSku: string,
+  vendor: string,
+  cogsPrice: number,
+  effectiveFrom: Date,
+  effectiveTo: Date | null = null,
+  source: string = 'csv_import'
+): Promise<void> {
+  // Close any existing active records for this SKU+vendor
+  await query(
+    `UPDATE sku_pricing
+     SET effective_to = $1
+     WHERE normalized_sku = $2
+       AND vendor = $3
+       AND (effective_to IS NULL OR effective_to > $1)`,
+    [effectiveFrom, normalizedSku, vendor]
+  );
+  
+  // Insert new record
+  await insertSkuPricing(normalizedSku, vendor, cogsPrice, effectiveFrom, effectiveTo, source);
 }
 
 /**

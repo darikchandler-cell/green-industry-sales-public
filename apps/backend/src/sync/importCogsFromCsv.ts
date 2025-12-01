@@ -20,9 +20,10 @@ import { parse } from 'csv-parse/sync';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { loadConfig } from '../config.js';
-import { initDatabase, upsertSKUCatalog, upsertSKUAlias, createSyncLog, updateSyncLog, upsertSkuPricing } from '../db.js';
+import { initDatabase, upsertSKUCatalog, upsertSKUAlias, createSyncLog, updateSyncLog, insertSkuPricing } from '../db.js';
 import { normalizeSku } from '../skuNormalization.js';
 import { logger } from '../utils/logger.js';
+import { DatabaseError } from '../utils/errors.js';
 
 const log = logger.child({ operation: 'cogs_import' });
 
@@ -67,6 +68,7 @@ async function importCogsFromCsv(csvFilePath: string): Promise<{
   const errors: string[] = [];
   let skusProcessed = 0;
   let pricesInserted = 0;
+  const seenSkus = new Map<string, number>(); // Track SKUs we've seen (normalized -> row number)
   
   try {
     log.info('Reading CSV file', { path: csvFilePath });
@@ -80,6 +82,41 @@ async function importCogsFromCsv(csvFilePath: string): Promise<{
     });
     
     log.info(`Found ${records.length} rows in CSV`);
+    
+    // First pass: detect duplicate SKUs in CSV
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      const rawSku = record.Sku || record.SKU || '';
+      if (!rawSku || rawSku.trim() === '') {
+        continue;
+      }
+      
+      const normalizedSku = normalizeSku(rawSku);
+      if (!normalizedSku) {
+        continue;
+      }
+      
+      if (seenSkus.has(normalizedSku)) {
+        const firstRow = seenSkus.get(normalizedSku)!;
+        errors.push(
+          `Duplicate SKU in CSV: "${normalizedSku}" (raw: "${rawSku}") found at row ${i + 2} (header is row 1). First occurrence at row ${firstRow + 2}`
+        );
+        log.error(`Duplicate SKU detected: ${normalizedSku}`, {
+          firstRow: firstRow + 2,
+          currentRow: i + 2,
+          rawSku,
+        });
+      } else {
+        seenSkus.set(normalizedSku, i);
+      }
+    }
+    
+    if (errors.length > 0) {
+      log.error(`Found ${errors.length} duplicate SKUs in CSV. Aborting import.`);
+      return { skusProcessed: 0, pricesInserted: 0, errors };
+    }
+    
+    log.info('No duplicate SKUs found in CSV. Proceeding with import...');
     
     // Pricing effective date - start from 2010 to cover all historical orders
     // The 5% reduction for 2020-2024 will be applied by get_lowest_cogs_for_sku function
@@ -138,17 +175,28 @@ async function importCogsFromCsv(csvFilePath: string): Promise<{
         // We'll store prices from 2010-01-01 onwards (covering all historical orders)
         
         for (const vendorPrice of vendorPrices) {
-          // Store regular price effective from 2010-01-01 (covers all historical orders)
-          // The function will apply 5% reduction for 2020-2024 orders
-          await upsertSkuPricing(
-            normalizedSku,
-            vendorPrice.vendor,
-            vendorPrice.price, // Store regular price
-            pricingStartDate, // Effective from 2010-01-01
-            null, // No end date
-            'csv_import'
-          );
-          pricesInserted++;
+          try {
+            // Store regular price effective from 2010-01-01 (covers all historical orders)
+            // The function will apply 5% reduction for 2020-2024 orders
+            // Use insertSkuPricing which will error on duplicates
+            await insertSkuPricing(
+              normalizedSku,
+              vendorPrice.vendor,
+              vendorPrice.price, // Store regular price
+              pricingStartDate, // Effective from 2010-01-01
+              null, // No end date
+              'csv_import'
+            );
+            pricesInserted++;
+          } catch (error) {
+            if (error instanceof DatabaseError && error.message.includes('Duplicate pricing record')) {
+              const errorMsg = `Duplicate pricing: ${normalizedSku} from vendor ${vendorPrice.vendor} at ${pricingStartDate.toISOString()}`;
+              errors.push(errorMsg);
+              log.error(errorMsg);
+            } else {
+              throw error;
+            }
+          }
         }
         
         skusProcessed++;
