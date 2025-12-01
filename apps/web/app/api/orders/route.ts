@@ -16,6 +16,9 @@ const querySchema = z.object({
   customerId: z.string().transform(Number).optional(),
   sku: z.string().optional(),
   status: z.string().optional(),
+  statuses: z.string().optional(), // Comma-separated list
+  platform: z.string().optional(),
+  platforms: z.string().optional(), // Comma-separated list
   customerEmail: z.string().optional(),
   limit: z.string().transform(Number).default('100'),
   offset: z.string().transform(Number).default('0'),
@@ -91,10 +94,36 @@ export async function GET(request: NextRequest) {
       paramIndex++;
     }
 
+    // Handle single status or multiple statuses
     if (params.status) {
       sql += ` AND o.status = $${paramIndex}`;
       queryParams.push(params.status);
       paramIndex++;
+    } else if (params.statuses) {
+      const statusList = params.statuses.split(',').map(s => s.trim()).filter(Boolean);
+      if (statusList.length > 0) {
+        sql += ` AND o.status = ANY($${paramIndex})`;
+        queryParams.push(statusList);
+        paramIndex++;
+      }
+    }
+
+    // Handle platform filter (via store join)
+    if (params.platform || params.platforms) {
+      sql += ` AND EXISTS (
+        SELECT 1 FROM stores s 
+        WHERE s.id = o.store_id 
+        AND (s.platform = $${paramIndex}${params.platforms ? ` OR s.platform = ANY($${paramIndex + 1})` : ''})
+      )`;
+      if (params.platform) {
+        queryParams.push(params.platform);
+        paramIndex++;
+      }
+      if (params.platforms) {
+        const platformList = params.platforms.split(',').map(p => p.trim()).filter(Boolean);
+        queryParams.push(platformList);
+        paramIndex++;
+      }
     }
 
     if (params.customerEmail) {

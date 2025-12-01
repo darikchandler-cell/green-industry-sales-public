@@ -7,18 +7,27 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
+import { AdvancedFilters, type FilterState } from '@/components/dashboard/AdvancedFilters';
 import { format, subDays, startOfToday } from 'date-fns';
 import type { OrderWithItems, PaginatedResponse, APIResponse } from '@/lib/types';
 
 async function fetchOrders(params: {
   from?: string;
   to?: string;
+  statuses?: string[];
+  platforms?: string[];
   limit?: number;
   offset?: number;
 }): Promise<PaginatedResponse<OrderWithItems>> {
   const queryParams = new URLSearchParams();
   if (params.from) queryParams.set('from', params.from);
   if (params.to) queryParams.set('to', params.to);
+  if (params.statuses && params.statuses.length > 0) {
+    queryParams.set('statuses', params.statuses.join(','));
+  }
+  if (params.platforms && params.platforms.length > 0) {
+    queryParams.set('platforms', params.platforms.join(','));
+  }
   queryParams.set('limit', (params.limit || 50).toString());
   queryParams.set('offset', (params.offset || 0).toString());
 
@@ -38,11 +47,32 @@ export function OrdersClient() {
   const [page, setPage] = useState(0);
   const [dateFrom, setDateFrom] = useState<string | undefined>(undefined);
   const [dateTo, setDateTo] = useState<string | undefined>(undefined);
+  const [filters, setFilters] = useState<FilterState>({});
   const limit = 50;
 
+  // Get unique statuses and platforms from data for filter options
+  const { data: allOrders } = useQuery({
+    queryKey: ['orders', 0, undefined, undefined],
+    queryFn: () => fetchOrders({ limit: 1000, offset: 0 }),
+    enabled: false, // Only fetch when needed
+  });
+
+  const availableStatuses = Array.from(
+    new Set(allOrders?.items.map(o => o.status).filter(Boolean) || [])
+  ).sort();
+
+  const availablePlatforms = ['woocommerce', 'shopify', 'amazon', 'walmart', 'stripe'];
+
   const { data, isLoading, error } = useQuery({
-    queryKey: ['orders', page, dateFrom, dateTo],
-    queryFn: () => fetchOrders({ from: dateFrom, to: dateTo, limit, offset: page * limit }),
+    queryKey: ['orders', page, dateFrom, dateTo, filters.status, filters.platform],
+    queryFn: () => fetchOrders({
+      from: filters.dateFrom || dateFrom,
+      to: filters.dateTo || dateTo,
+      statuses: filters.status,
+      platforms: filters.platform,
+      limit,
+      offset: page * limit,
+    }),
   });
 
   const formatCurrency = (value: number | null) => {
@@ -62,15 +92,28 @@ export function OrdersClient() {
         </p>
       </div>
 
-      <DateRangePicker
-        from={dateFrom || defaultFrom}
-        to={dateTo || defaultTo}
-        onChange={(from, to) => {
-          setDateFrom(from);
-          setDateTo(to);
-          setPage(0); // Reset to first page when date changes
-        }}
-      />
+      <div className="space-y-4">
+        <DateRangePicker
+          from={filters.dateFrom || dateFrom || defaultFrom}
+          to={filters.dateTo || dateTo || defaultTo}
+          onChange={(from, to) => {
+            setDateFrom(from);
+            setDateTo(to);
+            setFilters({ ...filters, dateFrom: from, dateTo: to });
+            setPage(0);
+          }}
+        />
+        <AdvancedFilters
+          filters={filters}
+          onFiltersChange={(newFilters) => {
+            setFilters(newFilters);
+            setPage(0);
+          }}
+          availableStatuses={availableStatuses}
+          availablePlatforms={availablePlatforms}
+          showDateRange={false} // DateRangePicker handles dates
+        />
+      </div>
 
       <Card>
         <CardHeader>
