@@ -189,9 +189,7 @@ export async function GET(request: NextRequest) {
       data: response,
     });
   } catch (error) {
-    logger.error('Error fetching orders', error instanceof Error ? error : undefined, {
-      context: 'api.orders',
-    });
+    console.error('Error fetching orders:', error);
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { success: false, error: 'Invalid query parameters', details: error.errors },
