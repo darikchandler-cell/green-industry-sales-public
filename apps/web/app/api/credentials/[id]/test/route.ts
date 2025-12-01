@@ -310,7 +310,16 @@ export async function POST(
     }
 
     // Decrypt credentials
-    const decrypted = await decryptCredentials(credential.encryptedData);
+    let decrypted: Record<string, unknown>;
+    try {
+      decrypted = await decryptCredentials(credential.encryptedData);
+    } catch (error) {
+      console.error('Decryption error:', error);
+      return NextResponse.json({
+        success: false,
+        error: `Failed to decrypt credentials: ${error instanceof Error ? error.message : 'Unknown error'}. Make sure CREDENTIALS_ENCRYPTION_KEY is set correctly.`,
+      }, { status: 500 });
+    }
 
     // Test connection based on provider type
     let result: { connected: boolean; error?: string };

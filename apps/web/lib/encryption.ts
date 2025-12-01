@@ -74,23 +74,34 @@ export async function encrypt(plaintext: string): Promise<string> {
  * Expects base64-encoded string: iv:encrypted_data:auth_tag
  */
 export async function decrypt(encryptedBase64: string): Promise<string> {
-  const key = await getEncryptionKey();
-  const combined = Buffer.from(encryptedBase64, 'base64');
-  
-  // Extract components
-  const iv = combined.subarray(0, IV_LENGTH);
-  const authTag = combined.subarray(combined.length - AUTH_TAG_LENGTH);
-  const encrypted = combined.subarray(IV_LENGTH, combined.length - AUTH_TAG_LENGTH);
-  
-  const decipher = createDecipheriv(ALGORITHM, key, iv);
-  decipher.setAuthTag(authTag);
-  
-  const decrypted = Buffer.concat([
-    decipher.update(encrypted),
-    decipher.final(),
-  ]);
-  
-  return decrypted.toString('utf8');
+  try {
+    const key = await getEncryptionKey();
+    const combined = Buffer.from(encryptedBase64, 'base64');
+    
+    if (combined.length < IV_LENGTH + AUTH_TAG_LENGTH) {
+      throw new Error('Invalid encrypted data format: data too short');
+    }
+    
+    // Extract components
+    const iv = combined.subarray(0, IV_LENGTH);
+    const authTag = combined.subarray(combined.length - AUTH_TAG_LENGTH);
+    const encrypted = combined.subarray(IV_LENGTH, combined.length - AUTH_TAG_LENGTH);
+    
+    const decipher = createDecipheriv(ALGORITHM, key, iv);
+    decipher.setAuthTag(authTag);
+    
+    const decrypted = Buffer.concat([
+      decipher.update(encrypted),
+      decipher.final(),
+    ]);
+    
+    return decrypted.toString('utf8');
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('Unsupported state')) {
+      throw new Error('Decryption failed: Invalid encryption key or corrupted data. The encryption key may have changed.');
+    }
+    throw error;
+  }
 }
 
 /**
