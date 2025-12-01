@@ -48,6 +48,12 @@ function createProgressBar(value: number, max: number, color: string, height: nu
   `;
 }
 
+// Truncate text with ellipses
+function truncateText(text: string, maxLength: number): string {
+  if (!text || text.length <= maxLength) return text;
+  return text.substring(0, maxLength - 3) + '...';
+}
+
 export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: string; text: string }> {
   const { period, from, to, metrics, topSkus, topStores, taxReport, comparison } = report;
   
@@ -109,30 +115,30 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
           <!-- Main Metrics Section -->
           <tr>
             <td style="padding: 40px;">
-              <!-- Revenue & Margin Row - Fixed Height -->
+              <!-- Revenue & Margin Row - Equal Height Cards -->
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td width="50%" style="padding: 0 12px 24px 0; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 140px;">
+                  <td width="50%" style="padding: 0 10px 20px 0; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 160px;">
                       <tr>
-                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top;">
+                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
                           <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Revenue</div>
-                          <div style="font-size: 36px; font-weight: 700; color: #1e293b; margin-bottom: 8px; line-height: 1.1;">${formatCurrency(metrics.totalRevenue)}</div>
+                          <div style="font-size: 36px; font-weight: 700; color: #1e293b; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.totalRevenue)}</div>
                           ${metrics.customOrdersRevenue > 0 ? `
-                          <div style="font-size: 12px; color: #64748b; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
-                            <span style="color: #475569;">Orders:</span> ${formatCurrency(metrics.revenue)}<br>
-                            <span style="color: #475569;">Custom:</span> ${formatCurrency(metrics.customOrdersRevenue)}
+                          <div style="font-size: 12px; color: #64748b; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0; line-height: 1.5;">
+                            <div style="margin-bottom: 4px;"><span style="color: #475569;">Orders:</span> ${formatCurrency(metrics.revenue)}</div>
+                            <div><span style="color: #475569;">Custom:</span> ${formatCurrency(metrics.customOrdersRevenue)}</div>
                           </div>` : ''}
                         </td>
                       </tr>
                     </table>
                   </td>
-                  <td width="50%" style="padding: 0 0 24px 12px; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 140px;">
+                  <td width="50%" style="padding: 0 0 20px 10px; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 160px;">
                       <tr>
-                        <td style="background: transparent; border: 1px solid #bbf7d0; border-radius: 12px; padding: 28px; vertical-align: top;">
+                        <td style="background: transparent; border: 1px solid #bbf7d0; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
                           <div style="font-size: 13px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Margin (with Shipping)</div>
-                          <div style="font-size: 36px; font-weight: 700; color: #16a34a; margin-bottom: 8px; line-height: 1.1;">${formatCurrency(metrics.marginDollars)}</div>
+                          <div style="font-size: 36px; font-weight: 700; color: #16a34a; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.marginDollars)}</div>
                           <div style="font-size: 14px; color: #64748b; margin-bottom: 12px;">${metrics.marginPercent.toFixed(1)}%</div>
                           ${createProgressBar(metrics.marginPercent, 100, '#22c55e', 8)}
                         </td>
@@ -141,38 +147,39 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                   </td>
                 </tr>
                 
-                <!-- Secondary Metrics Row - Fixed Height -->
+                <!-- Secondary Metrics Row - Equal Height Cards -->
                 <tr>
-                  <td width="33.33%" style="padding: 0 8px 0 0; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 120px;">
+                  <td width="33.33%" style="padding: 0 6px 0 0; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 130px;">
                       <tr>
-                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top;">
+                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top; height: 100%;">
                           <div style="font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Gross Profit</div>
-                          <div style="font-size: 28px; font-weight: 700; color: #7c3aed; margin-bottom: 4px; line-height: 1.1;">${formatCurrency(metrics.grossProfit)}</div>
+                          <div style="font-size: 28px; font-weight: 700; color: #7c3aed; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.grossProfit)}</div>
                           <div style="font-size: 13px; color: #64748b;">${metrics.grossProfitPercent.toFixed(1)}%</div>
                         </td>
                       </tr>
                     </table>
                   </td>
-                  <td width="33.33%" style="padding: 0 8px; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 120px;">
+                  <td width="33.33%" style="padding: 0 6px; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 130px;">
                       <tr>
-                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top;">
+                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top; height: 100%;">
                           <div style="font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Units Sold</div>
-                          <div style="font-size: 28px; font-weight: 700; color: #ec4899; margin-bottom: 4px; line-height: 1.1;">${formatNumber(metrics.unitsSold)}</div>
+                          <div style="font-size: 28px; font-weight: 700; color: #ec4899; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.unitsSold)}</div>
                         </td>
                       </tr>
                     </table>
                   </td>
-                  <td width="33.33%" style="padding: 0 0 0 8px; vertical-align: top;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 120px;">
+                  <td width="33.33%" style="padding: 0 0 0 6px; vertical-align: top;">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 130px;">
                       <tr>
-                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top;">
+                        <td style="background: transparent; border: 1px solid #e2e8f0; border-radius: 10px; padding: 24px; text-align: center; vertical-align: top; height: 100%;">
                           <div style="font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">Total Orders</div>
-                          <div style="font-size: 28px; font-weight: 700; color: #0ea5e9; margin-bottom: 4px; line-height: 1.1;">${formatNumber(metrics.orderCount + metrics.customOrderCount)}</div>
+                          <div style="font-size: 28px; font-weight: 700; color: #0ea5e9; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">${formatNumber(metrics.orderCount + metrics.customOrderCount)}</div>
                           ${metrics.customOrderCount > 0 ? `
-                          <div style="font-size: 11px; color: #64748b; margin-top: 4px;">
-                            ${formatNumber(metrics.orderCount)} regular<br>${formatNumber(metrics.customOrderCount)} custom
+                          <div style="font-size: 11px; color: #64748b; margin-top: 4px; line-height: 1.4;">
+                            <div>${formatNumber(metrics.orderCount)} regular</div>
+                            <div>${formatNumber(metrics.customOrderCount)} custom</div>
                           </div>` : ''}
                         </td>
                       </tr>
@@ -193,54 +200,54 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                     <h2 style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Period Comparison</h2>
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td width="25%" style="padding: 0 8px; vertical-align: top;">
-                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 100px;">
+                        <td width="25%" style="padding: 0 6px; vertical-align: top;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
-                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle;">
+                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
                                 <div style="font-size: 11px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Revenue</div>
-                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.revenuePercent)}; margin-bottom: 4px; line-height: 1.1;">
+                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.revenuePercent)}; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">
                                   ${getChangeIcon(comparison.change.revenuePercent)} ${formatPercent(comparison.change.revenuePercent)}
                                 </div>
-                                <div style="font-size: 12px; color: #64748b;">${formatCurrency(comparison.change.revenue)}</div>
+                                <div style="font-size: 12px; color: #64748b; word-break: break-word;">${formatCurrency(comparison.change.revenue)}</div>
                               </td>
                             </tr>
                           </table>
                         </td>
-                        <td width="25%" style="padding: 0 8px; vertical-align: top;">
-                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 100px;">
+                        <td width="25%" style="padding: 0 6px; vertical-align: top;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
-                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle;">
+                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
                                 <div style="font-size: 11px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Profit</div>
-                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.grossProfitPercent)}; margin-bottom: 4px; line-height: 1.1;">
+                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.grossProfitPercent)}; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">
                                   ${getChangeIcon(comparison.change.grossProfitPercent)} ${formatPercent(comparison.change.grossProfitPercent)}
                                 </div>
-                                <div style="font-size: 12px; color: #64748b;">${formatCurrency(comparison.change.grossProfit)}</div>
+                                <div style="font-size: 12px; color: #64748b; word-break: break-word;">${formatCurrency(comparison.change.grossProfit)}</div>
                               </td>
                             </tr>
                           </table>
                         </td>
-                        <td width="25%" style="padding: 0 8px; vertical-align: top;">
-                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 100px;">
+                        <td width="25%" style="padding: 0 6px; vertical-align: top;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
-                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle;">
+                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
                                 <div style="font-size: 11px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Units</div>
-                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.unitsSoldPercent)}; margin-bottom: 4px; line-height: 1.1;">
+                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.unitsSoldPercent)}; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">
                                   ${getChangeIcon(comparison.change.unitsSoldPercent)} ${formatPercent(comparison.change.unitsSoldPercent)}
                                 </div>
-                                <div style="font-size: 12px; color: #64748b;">${formatNumber(comparison.change.unitsSold)}</div>
+                                <div style="font-size: 12px; color: #64748b; word-break: break-word;">${formatNumber(comparison.change.unitsSold)}</div>
                               </td>
                             </tr>
                           </table>
                         </td>
-                        <td width="25%" style="padding: 0 8px; vertical-align: top;">
-                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 100px;">
+                        <td width="25%" style="padding: 0 6px; vertical-align: top;">
+                          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
-                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle;">
+                              <td style="text-align: center; padding: 16px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0; vertical-align: middle; height: 100%;">
                                 <div style="font-size: 11px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Orders</div>
-                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.orderCountPercent)}; margin-bottom: 4px; line-height: 1.1;">
+                                <div style="font-size: 24px; font-weight: 700; color: ${getChangeColor(comparison.change.orderCountPercent)}; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">
                                   ${getChangeIcon(comparison.change.orderCountPercent)} ${formatPercent(comparison.change.orderCountPercent)}
                                 </div>
-                                <div style="font-size: 12px; color: #64748b;">${formatNumber(comparison.change.orderCount)}</div>
+                                <div style="font-size: 12px; color: #64748b; word-break: break-word;">${formatNumber(comparison.change.orderCount)}</div>
                               </td>
                             </tr>
                           </table>
@@ -281,19 +288,19 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                     <tr>
                                       <td width="20%" style="padding-right: 12px; vertical-align: top;">
-                                        <div style="font-size: 13px; font-weight: 700; color: #1e293b; font-family: 'Monaco', 'Menlo', monospace;">${sku.normalizedSku}</div>
+                                        <div style="font-size: 13px; font-weight: 700; color: #1e293b; font-family: 'Monaco', 'Menlo', monospace; word-break: break-word;">${truncateText(sku.normalizedSku, 12)}</div>
                                       </td>
                                       <td width="30%" style="padding-right: 12px; vertical-align: top;">
-                                        <div style="font-size: 13px; color: #475569; line-height: 1.5;">${(sku.title || 'N/A').substring(0, 40)}${(sku.title || '').length > 40 ? '...' : ''}</div>
+                                        <div style="font-size: 13px; color: #475569; line-height: 1.5; word-break: break-word; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">${sku.title || 'N/A'}</div>
                                       </td>
                                       <td width="16.66%" style="text-align: right; padding-right: 12px; vertical-align: top;">
-                                        <div style="font-size: 14px; font-weight: 600; color: #1e293b;">${formatCurrency(sku.revenue)}</div>
+                                        <div style="font-size: 14px; font-weight: 600; color: #1e293b; word-break: break-word;">${formatCurrency(sku.revenue)}</div>
                                       </td>
                                       <td width="16.66%" style="text-align: right; padding-right: 12px; vertical-align: top;">
-                                        <div style="font-size: 13px; color: #64748b;">${formatNumber(sku.unitsSold)}</div>
+                                        <div style="font-size: 13px; color: #64748b; word-break: break-word;">${formatNumber(sku.unitsSold)}</div>
                                       </td>
                                       <td width="16.66%" style="text-align: right; vertical-align: top;">
-                                        <div style="font-size: 14px; font-weight: 600; color: #16a34a;">${formatCurrency(sku.marginDollars)}</div>
+                                        <div style="font-size: 14px; font-weight: 600; color: #16a34a; word-break: break-word;">${formatCurrency(sku.marginDollars)}</div>
                                         <div style="font-size: 11px; color: #64748b; margin-top: 2px;">${sku.marginPercent.toFixed(1)}%</div>
                                       </td>
                                     </tr>
@@ -342,13 +349,13 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                                   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                                     <tr>
                                       <td width="50%" style="padding-right: 12px;">
-                                        <div style="font-size: 14px; font-weight: 600; color: #1e293b;">${store.storeName}</div>
+                                        <div style="font-size: 14px; font-weight: 600; color: #1e293b; word-break: break-word; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;">${store.storeName}</div>
                                       </td>
                                       <td width="25%" style="text-align: right; padding-right: 12px;">
-                                        <div style="font-size: 14px; font-weight: 600; color: #1e293b;">${formatCurrency(store.revenue)}</div>
+                                        <div style="font-size: 14px; font-weight: 600; color: #1e293b; word-break: break-word;">${formatCurrency(store.revenue)}</div>
                                       </td>
                                       <td width="25%" style="text-align: right;">
-                                        <div style="font-size: 13px; color: #64748b;">${formatNumber(store.unitsSold)}</div>
+                                        <div style="font-size: 13px; color: #64748b; word-break: break-word;">${formatNumber(store.unitsSold)}</div>
                                       </td>
                                     </tr>
                                     <tr>
@@ -381,8 +388,8 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                     <h2 style="margin: 0 0 20px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Custom Orders (Stripe)</h2>
                     <div style="margin-bottom: 24px;">
                       <div style="font-size: 13px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Total Custom Orders</div>
-                      <div style="font-size: 32px; font-weight: 700; color: #d97706; margin-bottom: 4px; line-height: 1.1;">${formatNumber(customOrdersSummary.totalOrders)}</div>
-                      <div style="font-size: 14px; color: #64748b;">Revenue: ${formatCurrency(customOrdersSummary.totalCustomerPaid)}</div>
+                      <div style="font-size: 32px; font-weight: 700; color: #d97706; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">${formatNumber(customOrdersSummary.totalOrders)}</div>
+                      <div style="font-size: 14px; color: #64748b; word-break: break-word;">Revenue: ${formatCurrency(customOrdersSummary.totalCustomerPaid)}</div>
                     </div>
                     ${customOrdersSummary.byType.length > 0 ? `
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
@@ -396,9 +403,9 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                       <tbody>
                         ${customOrdersSummary.byType.map(type => `
                         <tr style="border-bottom: 1px solid #fef3c7;">
-                          <td style="padding: 14px 0; font-size: 13px; color: #1e293b; font-weight: 500;">${type.type === 'paylink' ? 'Payment Link' : 'Invoice'}</td>
-                          <td style="padding: 14px 0; text-align: right; font-size: 13px; color: #64748b;">${formatNumber(type.count)}</td>
-                          <td style="padding: 14px 0; text-align: right; font-size: 13px; font-weight: 600; color: #1e293b;">${formatCurrency(type.revenue)}</td>
+                          <td style="padding: 14px 0; font-size: 13px; color: #1e293b; font-weight: 500; word-break: break-word;">${type.type === 'paylink' ? 'Payment Link' : 'Invoice'}</td>
+                          <td style="padding: 14px 0; text-align: right; font-size: 13px; color: #64748b; word-break: break-word;">${formatNumber(type.count)}</td>
+                          <td style="padding: 14px 0; text-align: right; font-size: 13px; font-weight: 600; color: #1e293b; word-break: break-word;">${formatCurrency(type.revenue)}</td>
                         </tr>
                         `).join('')}
                       </tbody>
@@ -421,8 +428,8 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                     <h2 style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Sales Tax Summary</h2>
                     <div style="margin-bottom: 32px; padding: 24px; background: transparent; border-radius: 8px; border: 1px solid #e2e8f0;">
                       <div style="font-size: 13px; color: #475569; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Total Tax Collected</div>
-                      <div style="font-size: 32px; font-weight: 700; color: #f59e0b; margin-bottom: 4px; line-height: 1.1;">${formatCurrency(taxReport.totalTax)}</div>
-                      <div style="font-size: 14px; color: #64748b;">Average Rate: ${taxReport.averageTaxRate.toFixed(2)}%</div>
+                      <div style="font-size: 32px; font-weight: 700; color: #f59e0b; margin-bottom: 4px; line-height: 1.1; word-break: break-word;">${formatCurrency(taxReport.totalTax)}</div>
+                      <div style="font-size: 14px; color: #64748b; word-break: break-word;">Average Rate: ${taxReport.averageTaxRate.toFixed(2)}%</div>
                     </div>
                     
                     <h3 style="margin: 0 0 16px 0; font-size: 16px; font-weight: 600; color: #1e293b;">Tax by Country (Top 10)</h3>
@@ -439,11 +446,11 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                       <tbody>
                         ${taxReport.byCountry.slice(0, 10).map(loc => `
                         <tr style="border-bottom: 1px solid #f1f5f9;">
-                          <td style="padding: 12px 0; font-size: 13px; color: #1e293b; font-weight: 500;">${loc.country || 'Unknown'}</td>
-                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b;">${formatNumber(loc.orderCount)}</td>
-                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b;">${formatCurrency(loc.revenue)}</td>
-                          <td style="padding: 12px 0; text-align: right; font-size: 13px; font-weight: 600; color: #1e293b;">${formatCurrency(loc.taxCollected)}</td>
-                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b;">${loc.taxPercent.toFixed(2)}%</td>
+                          <td style="padding: 12px 0; font-size: 13px; color: #1e293b; font-weight: 500; word-break: break-word;">${loc.country || 'Unknown'}</td>
+                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b; word-break: break-word;">${formatNumber(loc.orderCount)}</td>
+                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b; word-break: break-word;">${formatCurrency(loc.revenue)}</td>
+                          <td style="padding: 12px 0; text-align: right; font-size: 13px; font-weight: 600; color: #1e293b; word-break: break-word;">${formatCurrency(loc.taxCollected)}</td>
+                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b; word-break: break-word;">${loc.taxPercent.toFixed(2)}%</td>
                         </tr>
                         `).join('')}
                       </tbody>
@@ -464,12 +471,12 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                       <tbody>
                         ${taxReport.byState.slice(0, 10).map(loc => `
                         <tr style="border-bottom: 1px solid #f1f5f9;">
-                          <td style="padding: 12px 0; font-size: 13px; color: #1e293b; font-weight: 500;">${loc.country || 'Unknown'}</td>
-                          <td style="padding: 12px 0; font-size: 13px; color: #1e293b; font-weight: 500;">${loc.state || 'Unknown'}</td>
-                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b;">${formatNumber(loc.orderCount)}</td>
-                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b;">${formatCurrency(loc.revenue)}</td>
-                          <td style="padding: 12px 0; text-align: right; font-size: 13px; font-weight: 600; color: #1e293b;">${formatCurrency(loc.taxCollected)}</td>
-                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b;">${loc.taxPercent.toFixed(2)}%</td>
+                          <td style="padding: 12px 0; font-size: 13px; color: #1e293b; font-weight: 500; word-break: break-word;">${loc.country || 'Unknown'}</td>
+                          <td style="padding: 12px 0; font-size: 13px; color: #1e293b; font-weight: 500; word-break: break-word;">${loc.state || 'Unknown'}</td>
+                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b; word-break: break-word;">${formatNumber(loc.orderCount)}</td>
+                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b; word-break: break-word;">${formatCurrency(loc.revenue)}</td>
+                          <td style="padding: 12px 0; text-align: right; font-size: 13px; font-weight: 600; color: #1e293b; word-break: break-word;">${formatCurrency(loc.taxCollected)}</td>
+                          <td style="padding: 12px 0; text-align: right; font-size: 13px; color: #64748b; word-break: break-word;">${loc.taxPercent.toFixed(2)}%</td>
                         </tr>
                         `).join('')}
                       </tbody>
