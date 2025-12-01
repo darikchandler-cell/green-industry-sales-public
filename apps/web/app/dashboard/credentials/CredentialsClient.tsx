@@ -189,20 +189,36 @@ export function CredentialsClient() {
   // Test connections when credentials load
   useEffect(() => {
     if (credentials && credentials.length > 0) {
-      credentials.forEach((cred) => {
-        if (cred.isActive && !connectionStatuses[cred.id]) {
+      const activeCreds = credentials.filter(cred => cred.isActive);
+      console.log(`Testing connections for ${activeCreds.length} active credentials`);
+      
+      activeCreds.forEach((cred) => {
+        // Always test if no status exists or if it's been more than 5 minutes since last check
+        const existingStatus = connectionStatuses[cred.id];
+        const shouldTest = !existingStatus || 
+          (existingStatus.lastChecked && 
+           Date.now() - new Date(existingStatus.lastChecked).getTime() > 5 * 60 * 1000);
+        
+        if (shouldTest) {
+          console.log(`Testing connection for ${cred.name} (${cred.id})`);
           // Test connection in background
           testConnection(cred.id)
             .then((status) => {
+              console.log(`Connection test result for ${cred.name}:`, status);
               setConnectionStatuses((prev) => ({
                 ...prev,
                 [cred.id]: status,
               }));
             })
-            .catch(() => {
+            .catch((error) => {
+              console.error(`Failed to test connection for ${cred.name}:`, error);
               setConnectionStatuses((prev) => ({
                 ...prev,
-                [cred.id]: { connected: false, error: 'Test failed' },
+                [cred.id]: { 
+                  connected: false, 
+                  error: error instanceof Error ? error.message : 'Test failed',
+                  lastChecked: new Date().toISOString(),
+                },
               }));
             });
         }
@@ -752,8 +768,11 @@ export function CredentialsClient() {
                           {((cred.metadata as any)?.baseUrl || (cred.metadata as any)?.shop || '') as string}
                         </p>
                       )}
-                      {status?.error && status.connected === false && (
-                        <p className="text-xs text-red-500 mt-1">{status.error}</p>
+                      {status?.connected === false && status.error && (
+                        <p className="text-xs text-red-500 mt-1">Error: {status.error}</p>
+                      )}
+                      {status?.connected === true && (
+                        <p className="text-xs text-green-600 mt-1">Connected</p>
                       )}
                     </div>
                     <div className="flex items-center gap-2">

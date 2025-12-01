@@ -128,30 +128,60 @@ async function testWalmartConnection(
         'Content-Type': 'application/x-www-form-urlencoded',
         'WM_SVC.NAME': 'Walmart Marketplace',
         'WM_QOS.CORRELATION_ID': 'test',
-        'Accept': 'application/json',
       },
       body: 'grant_type=client_credentials',
     });
 
     const responseText = await response.text();
+    const contentType = response.headers.get('content-type') || '';
     let errorMessage = '';
 
     if (response.ok) {
+      // Walmart returns XML, check if we got a token
+      if (contentType.includes('xml') || responseText.trim().startsWith('<')) {
+        const accessTokenMatch = responseText.match(/<accessToken>([^<]+)<\/accessToken>/);
+        if (accessTokenMatch && accessTokenMatch[1]) {
+          return { connected: true };
+        }
+        return { connected: false, error: 'Could not extract access token from XML response' };
+      }
+      // Try JSON as fallback
+      try {
+        const data = JSON.parse(responseText);
+        if (data.access_token || data.accessToken) {
+          return { connected: true };
+        }
+      } catch {
+        // Not JSON, but response was OK, assume success
+        return { connected: true };
+      }
       return { connected: true };
     } else if (response.status === 401) {
-      try {
-        const errorData = JSON.parse(responseText);
-        errorMessage = errorData.error_description || errorData.error || 'Invalid credentials';
-      } catch {
-        errorMessage = 'Invalid credentials - authentication failed';
+      // Try to parse error from XML or JSON
+      if (contentType.includes('xml') || responseText.trim().startsWith('<')) {
+        const errorMatch = responseText.match(/<error[^>]*>([^<]+)<\/error>/i);
+        errorMessage = errorMatch ? errorMatch[1] : 'Invalid credentials - authentication failed';
+      } else {
+        try {
+          const errorData = JSON.parse(responseText);
+          errorMessage = errorData.error_description || errorData.error || 'Invalid credentials';
+        } catch {
+          errorMessage = 'Invalid credentials - authentication failed';
+        }
       }
       return { connected: false, error: errorMessage };
     } else {
-      try {
-        const errorData = JSON.parse(responseText);
-        errorMessage = errorData.error_description || errorData.error || `HTTP ${response.status}`;
-      } catch {
-        errorMessage = `HTTP ${response.status}: ${responseText.substring(0, 100)}`;
+      // Try to parse error from XML or JSON
+      if (contentType.includes('xml') || responseText.trim().startsWith('<')) {
+        const errorMatch = responseText.match(/<error[^>]*>([^<]+)<\/error>/i);
+        errorMessage = errorMatch ? errorMatch[1] : `HTTP ${response.status}`;
+      } else {
+        try {
+          const errorData = JSON.parse(responseText);
+          errorMessage = errorData.error_description || errorData.error || `HTTP ${response.status}`;
+        } catch {
+          errorMessage = `HTTP ${response.status}: ${responseText.substring(0, 100)}`;
+        }
       }
       return { connected: false, error: errorMessage };
     }
