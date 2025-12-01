@@ -1,0 +1,695 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  Plus,
+  Edit,
+  Trash2,
+  Eye,
+  EyeOff,
+  Save,
+  X,
+  Key,
+  Globe,
+  ShoppingBag,
+  Store,
+  Package,
+  Truck,
+  CreditCard,
+} from 'lucide-react';
+
+interface Credential {
+  id: number;
+  uuid: string;
+  providerType: 'woocommerce' | 'shopify' | 'walmart' | 'amazon' | 'shippo' | 'stripe';
+  name: string;
+  code: string;
+  isActive: boolean;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string | null;
+  credentials?: Record<string, unknown>;
+}
+
+interface APIResponse<T> {
+  success: boolean;
+  data?: T;
+  error?: string;
+}
+
+async function fetchCredentials(): Promise<Credential[]> {
+  const response = await fetch('/api/credentials');
+  const result: APIResponse<Credential[]> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch credentials');
+  }
+  return result.data;
+}
+
+async function fetchCredential(id: number): Promise<Credential> {
+  const response = await fetch(`/api/credentials/${id}`);
+  const result: APIResponse<Credential> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch credential');
+  }
+  return result.data;
+}
+
+async function createCredential(data: {
+  providerType: string;
+  name: string;
+  code: string;
+  credentials: Record<string, unknown>;
+  metadata?: Record<string, unknown>;
+  isActive?: boolean;
+}): Promise<Credential> {
+  const response = await fetch('/api/credentials', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  const result: APIResponse<Credential> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to create credential');
+  }
+  return result.data;
+}
+
+async function updateCredential(
+  id: number,
+  data: {
+    name?: string;
+    code?: string;
+    credentials?: Record<string, unknown>;
+    metadata?: Record<string, unknown> | null;
+    isActive?: boolean;
+  }
+): Promise<{ id: number }> {
+  const response = await fetch(`/api/credentials/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  });
+  const result: APIResponse<{ id: number }> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to update credential');
+  }
+  return result.data;
+}
+
+async function deleteCredential(id: number): Promise<void> {
+  const response = await fetch(`/api/credentials/${id}`, {
+    method: 'DELETE',
+  });
+  const result: APIResponse<unknown> = await response.json();
+  if (!result.success) {
+    throw new Error(result.error || 'Failed to delete credential');
+  }
+}
+
+const providerIcons: Record<string, typeof Globe> = {
+  woocommerce: ShoppingBag,
+  shopify: Store,
+  walmart: Package,
+  amazon: Package,
+  shippo: Truck,
+  stripe: CreditCard,
+};
+
+const providerColors: Record<string, string> = {
+  woocommerce: 'bg-blue-500',
+  shopify: 'bg-green-500',
+  walmart: 'bg-blue-600',
+  amazon: 'bg-orange-500',
+  shippo: 'bg-purple-500',
+  stripe: 'bg-indigo-500',
+};
+
+export function CredentialsClient() {
+  const queryClient = useQueryClient();
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [viewingId, setViewingId] = useState<number | null>(null);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [formData, setFormData] = useState<{
+    providerType: string;
+    name: string;
+    code: string;
+    credentials: Record<string, unknown>;
+    metadata: Record<string, unknown>;
+    isActive: boolean;
+  }>({
+    providerType: 'woocommerce',
+    name: '',
+    code: '',
+    credentials: {},
+    metadata: {},
+    isActive: true,
+  });
+
+  const { data: credentials, isLoading } = useQuery({
+    queryKey: ['credentials'],
+    queryFn: fetchCredentials,
+  });
+
+  const { data: viewingCredential } = useQuery({
+    queryKey: ['credential', viewingId],
+    queryFn: () => viewingId ? fetchCredential(viewingId) : null,
+    enabled: !!viewingId,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: createCredential,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['credentials'] });
+      setShowCreateForm(false);
+      setFormData({
+        providerType: 'woocommerce',
+        name: '',
+        code: '',
+        credentials: {},
+        metadata: {},
+        isActive: true,
+      });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }: { id: number; data: any }) => updateCredential(id, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['credentials'] });
+      queryClient.invalidateQueries({ queryKey: ['credential'] });
+      setEditingId(null);
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteCredential,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['credentials'] });
+    },
+  });
+
+  const groupedCredentials = credentials?.reduce((acc, cred) => {
+    if (!acc[cred.providerType]) {
+      acc[cred.providerType] = [];
+    }
+    acc[cred.providerType].push(cred);
+    return acc;
+  }, {} as Record<string, Credential[]>) || {};
+
+  const handleEdit = (credential: Credential) => {
+    setFormData({
+      providerType: credential.providerType,
+      name: credential.name,
+      code: credential.code,
+      credentials: credential.credentials || {},
+      metadata: credential.metadata || {},
+      isActive: credential.isActive,
+    });
+    setEditingId(credential.id);
+  };
+
+  const handleSave = () => {
+    if (editingId) {
+      updateMutation.mutate({
+        id: editingId,
+        data: formData,
+      });
+    } else {
+      createMutation.mutate(formData);
+    }
+  };
+
+  const handleCancel = () => {
+    setEditingId(null);
+    setShowCreateForm(false);
+    setFormData({
+      providerType: 'woocommerce',
+      name: '',
+      code: '',
+      credentials: {},
+      metadata: {},
+      isActive: true,
+    });
+  };
+
+  const renderCredentialFields = (providerType: string) => {
+    switch (providerType) {
+      case 'woocommerce':
+        return (
+          <>
+            <div>
+              <label className="block text-sm font-medium mb-1">Base URL</label>
+              <input
+                type="text"
+                value={(formData.metadata?.baseUrl as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    metadata: { ...formData.metadata, baseUrl: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="https://example.com"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Consumer Key</label>
+              <input
+                type="password"
+                value={(formData.credentials?.consumerKey as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, consumerKey: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="ck_..."
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Consumer Secret</label>
+              <input
+                type="password"
+                value={(formData.credentials?.consumerSecret as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, consumerSecret: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="cs_..."
+              />
+            </div>
+          </>
+        );
+      case 'shopify':
+        return (
+          <>
+            <div>
+              <label className="block text-sm font-medium mb-1">Shop Domain</label>
+              <input
+                type="text"
+                value={(formData.metadata?.shop as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    metadata: { ...formData.metadata, shop: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="example.myshopify.com"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Access Token</label>
+              <input
+                type="password"
+                value={(formData.credentials?.accessToken as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, accessToken: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="shpat_..."
+              />
+            </div>
+          </>
+        );
+      case 'walmart':
+        return (
+          <>
+            <div>
+              <label className="block text-sm font-medium mb-1">Client ID</label>
+              <input
+                type="text"
+                value={(formData.credentials?.clientId as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, clientId: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Client Secret</label>
+              <input
+                type="password"
+                value={(formData.credentials?.clientSecret as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, clientSecret: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Environment</label>
+              <select
+                value={(formData.metadata?.environment as string) || 'production'}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    metadata: { ...formData.metadata, environment: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+              >
+                <option value="sandbox">Sandbox</option>
+                <option value="production">Production</option>
+              </select>
+            </div>
+          </>
+        );
+      case 'amazon':
+        return (
+          <>
+            <div>
+              <label className="block text-sm font-medium mb-1">Client ID</label>
+              <input
+                type="text"
+                value={(formData.credentials?.clientId as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, clientId: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Client Secret</label>
+              <input
+                type="password"
+                value={(formData.credentials?.clientSecret as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, clientSecret: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Refresh Token</label>
+              <input
+                type="password"
+                value={(formData.credentials?.refreshToken as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, refreshToken: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Seller ID</label>
+              <input
+                type="text"
+                value={(formData.metadata?.sellerId as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    metadata: { ...formData.metadata, sellerId: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+              />
+            </div>
+          </>
+        );
+      case 'shippo':
+        return (
+          <div>
+            <label className="block text-sm font-medium mb-1">API Key</label>
+            <input
+              type="password"
+              value={(formData.credentials?.apiKey as string) || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  credentials: { ...formData.credentials, apiKey: e.target.value },
+                })
+              }
+              className="w-full px-3 py-2 border rounded-md bg-background"
+              placeholder="shippo_live_..."
+            />
+          </div>
+        );
+      case 'stripe':
+        return (
+          <div>
+            <label className="block text-sm font-medium mb-1">API Key</label>
+            <input
+              type="password"
+              value={(formData.credentials?.apiKey as string) || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  credentials: { ...formData.credentials, apiKey: e.target.value },
+                })
+              }
+              className="w-full px-3 py-2 border rounded-md bg-background"
+              placeholder="sk_live_..."
+            />
+          </div>
+        );
+      default:
+        return null;
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-muted-foreground">Loading credentials...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Credentials Management</h1>
+          <p className="text-muted-foreground mt-1">
+            Securely manage API credentials for all integrations
+          </p>
+        </div>
+        <button
+          onClick={() => setShowCreateForm(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+        >
+          <Plus className="h-5 w-5" />
+          Add Credential
+        </button>
+      </div>
+
+      {/* Create/Edit Form */}
+      {(showCreateForm || editingId) && (
+        <div className="bg-card border border-border rounded-lg p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold">
+              {editingId ? 'Edit Credential' : 'Create New Credential'}
+            </h2>
+            <button
+              onClick={handleCancel}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium mb-1">Provider Type</label>
+              <select
+                value={formData.providerType}
+                onChange={(e) =>
+                  setFormData({ ...formData, providerType: e.target.value, credentials: {}, metadata: {} })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                disabled={!!editingId}
+              >
+                <option value="woocommerce">WooCommerce</option>
+                <option value="shopify">Shopify</option>
+                <option value="walmart">Walmart</option>
+                <option value="amazon">Amazon</option>
+                <option value="shippo">Shippo</option>
+                <option value="stripe">Stripe</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Name</label>
+              <input
+                type="text"
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="Big Irrigation"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Code</label>
+              <input
+                type="text"
+                value={formData.code}
+                onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="big-irrigation"
+              />
+            </div>
+            {renderCredentialFields(formData.providerType)}
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="isActive"
+                checked={formData.isActive}
+                onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
+                className="rounded"
+              />
+              <label htmlFor="isActive" className="text-sm font-medium">
+                Active
+              </label>
+            </div>
+            <div className="flex gap-2">
+              <button
+                onClick={handleSave}
+                disabled={createMutation.isPending || updateMutation.isPending}
+                className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
+              >
+                <Save className="h-4 w-4" />
+                Save
+              </button>
+              <button
+                onClick={handleCancel}
+                className="px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Credentials List by Provider */}
+      {Object.entries(groupedCredentials).map(([providerType, creds]) => {
+        const Icon = providerIcons[providerType] || Globe;
+        const colorClass = providerColors[providerType] || 'bg-gray-500';
+
+        return (
+          <div key={providerType} className="bg-card border border-border rounded-lg p-6">
+            <div className="flex items-center gap-3 mb-4">
+              <div className={`p-2 rounded-lg ${colorClass} text-white`}>
+                <Icon className="h-5 w-5" />
+              </div>
+              <h2 className="text-xl font-semibold capitalize">{providerType}</h2>
+              <span className="text-sm text-muted-foreground">({creds.length})</span>
+            </div>
+            <div className="space-y-3">
+              {creds.map((cred) => (
+                <div
+                  key={cred.id}
+                  className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors"
+                >
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="font-medium">{cred.name}</h3>
+                      {!cred.isActive && (
+                        <span className="text-xs px-2 py-1 bg-muted rounded">Inactive</span>
+                      )}
+                    </div>
+                    <p className="text-sm text-muted-foreground">Code: {cred.code}</p>
+                    {cred.metadata && (
+                      <p className="text-xs text-muted-foreground mt-1">
+                        {cred.metadata.baseUrl || cred.metadata.shop || ''}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setViewingId(viewingId === cred.id ? null : cred.id)}
+                      className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                      title="View credentials"
+                    >
+                      {viewingId === cred.id ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                    <button
+                      onClick={() => handleEdit(cred)}
+                      className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                      title="Edit"
+                    >
+                      <Edit className="h-4 w-4" />
+                    </button>
+                    <button
+                      onClick={() => {
+                        if (confirm(`Are you sure you want to delete "${cred.name}"?`)) {
+                          deleteMutation.mutate(cred.id);
+                        }
+                      }}
+                      className="p-2 text-destructive hover:text-destructive/80 transition-colors"
+                      title="Delete"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* View Credentials Modal */}
+            {viewingId && viewingCredential && viewingCredential.id === viewingId && (
+              <div className="mt-4 p-4 bg-muted rounded-lg">
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium">Credentials for {viewingCredential.name}</h4>
+                  <button
+                    onClick={() => setViewingId(null)}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {Object.entries(viewingCredential.credentials || {}).map(([key, value]) => (
+                    <div key={key} className="flex items-center gap-2">
+                      <span className="text-sm font-medium w-32">{key}:</span>
+                      <code className="flex-1 text-xs bg-background px-2 py-1 rounded">
+                        {String(value).replace(/./g, '•')}
+                      </code>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {credentials && credentials.length === 0 && (
+        <div className="text-center py-12 text-muted-foreground">
+          <Key className="h-12 w-12 mx-auto mb-4 opacity-50" />
+          <p>No credentials configured yet.</p>
+          <p className="text-sm mt-2">Click "Add Credential" to get started.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+

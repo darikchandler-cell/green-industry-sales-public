@@ -12,6 +12,7 @@ import {
   FileText,
   Menu,
   X,
+  Key,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -22,6 +23,7 @@ const navigation = [
   { name: 'Customers', href: '/dashboard/customers', icon: Users },
   { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
   { name: 'Reports', href: '/dashboard/reports', icon: FileText },
+  { name: 'Credentials', href: '/dashboard/credentials', icon: Key },
 ];
 
 export function Sidebar() {
