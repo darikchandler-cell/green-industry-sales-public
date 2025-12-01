@@ -1,0 +1,214 @@
+'use client';
+
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { X, Filter, ChevronDown } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
+
+export interface FilterState {
+  status?: string[];
+  platform?: string[];
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+interface AdvancedFiltersProps {
+  filters: FilterState;
+  onFiltersChange: (filters: FilterState) => void;
+  availableStatuses?: string[];
+  availablePlatforms?: string[];
+  showDateRange?: boolean;
+}
+
+export function AdvancedFilters({
+  filters,
+  onFiltersChange,
+  availableStatuses = [],
+  availablePlatforms = [],
+  showDateRange = true,
+}: AdvancedFiltersProps) {
+  const [isOpen, setIsOpen] = useState(false);
+
+  const handleStatusToggle = (status: string) => {
+    const current = filters.status || [];
+    const newStatus = current.includes(status)
+      ? current.filter(s => s !== status)
+      : [...current, status];
+    onFiltersChange({ ...filters, status: newStatus.length > 0 ? newStatus : undefined });
+  };
+
+  const handlePlatformToggle = (platform: string) => {
+    const current = filters.platform || [];
+    const newPlatform = current.includes(platform)
+      ? current.filter(p => p !== platform)
+      : [...current, platform];
+    onFiltersChange({ ...filters, platform: newPlatform.length > 0 ? newPlatform : undefined });
+  };
+
+  const clearFilters = () => {
+    onFiltersChange({});
+  };
+
+  const activeFilterCount =
+    (filters.status?.length || 0) +
+    (filters.platform?.length || 0) +
+    (filters.dateFrom ? 1 : 0) +
+    (filters.dateTo ? 1 : 0);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => setIsOpen(!isOpen)}
+          className="gap-2"
+        >
+          <Filter className="h-4 w-4" />
+          Filters
+          {activeFilterCount > 0 && (
+            <Badge variant="default" className="ml-1">
+              {activeFilterCount}
+            </Badge>
+          )}
+          <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </Button>
+        {activeFilterCount > 0 && (
+          <Button variant="ghost" size="sm" onClick={clearFilters}>
+            <X className="h-4 w-4 mr-1" />
+            Clear All
+          </Button>
+        )}
+      </div>
+
+      {isOpen && (
+        <Card>
+          <CardContent className="pt-4 space-y-4">
+            {/* Status Filters */}
+            {availableStatuses.length > 0 && (
+              <div>
+                <label className="text-sm font-medium mb-2 block">Status</label>
+                <div className="flex flex-wrap gap-2">
+                  {availableStatuses.map((status) => {
+                    const isSelected = filters.status?.includes(status);
+                    return (
+                      <Button
+                        key={status}
+                        variant={isSelected ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => handleStatusToggle(status)}
+                        className="text-xs"
+                      >
+                        {status}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Platform Filters */}
+            {availablePlatforms.length > 0 && (
+              <div>
+                <label className="text-sm font-medium mb-2 block">Platform</label>
+                <div className="flex flex-wrap gap-2">
+                  {availablePlatforms.map((platform) => {
+                    const isSelected = filters.platform?.includes(platform);
+                    return (
+                      <Button
+                        key={platform}
+                        variant={isSelected ? 'default' : 'outline'}
+                        size="sm"
+                        onClick={() => handlePlatformToggle(platform)}
+                        className="text-xs"
+                      >
+                        {platform}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Date Range */}
+            {showDateRange && (
+              <div>
+                <label className="text-sm font-medium mb-2 block">Date Range</label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    value={filters.dateFrom || ''}
+                    onChange={(e) =>
+                      onFiltersChange({ ...filters, dateFrom: e.target.value || undefined })
+                    }
+                    className="px-3 py-2 border rounded-md text-sm"
+                  />
+                  <input
+                    type="date"
+                    value={filters.dateTo || ''}
+                    onChange={(e) =>
+                      onFiltersChange({ ...filters, dateTo: e.target.value || undefined })
+                    }
+                    className="px-3 py-2 border rounded-md text-sm"
+                  />
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Active Filter Chips */}
+      {activeFilterCount > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {filters.status?.map((status) => (
+            <Badge key={status} variant="secondary" className="gap-1">
+              Status: {status}
+              <button
+                onClick={() => handleStatusToggle(status)}
+                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+          {filters.platform?.map((platform) => (
+            <Badge key={platform} variant="secondary" className="gap-1">
+              Platform: {platform}
+              <button
+                onClick={() => handlePlatformToggle(platform)}
+                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          ))}
+          {filters.dateFrom && (
+            <Badge variant="secondary" className="gap-1">
+              From: {filters.dateFrom}
+              <button
+                onClick={() => onFiltersChange({ ...filters, dateFrom: undefined })}
+                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {filters.dateTo && (
+            <Badge variant="secondary" className="gap-1">
+              To: {filters.dateTo}
+              <button
+                onClick={() => onFiltersChange({ ...filters, dateTo: undefined })}
+                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
