@@ -5,6 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { protectAPI } from '../middleware';
 import { z } from 'zod';
 
 const querySchema = z.object({
@@ -12,6 +13,10 @@ const querySchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
+  // Protect API route
+  const authResponse = await protectAPI(request);
+  if (authResponse) return authResponse;
+
   try {
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));

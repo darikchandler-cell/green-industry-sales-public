@@ -142,9 +142,9 @@ async function syncWooStore(
         
         // If too many errors, stop processing to prevent cascade
         if (errors.length > 10) {
-          log.error('Too many errors, stopping sync to prevent cascade', {
-            store: store.code,
-            errors: errors.length,
+          log.error('Too many errors, stopping sync to prevent cascade', error as Error, {
+            storeCode: store.code,
+            errorCount: errors.length,
           });
           break;
         }
