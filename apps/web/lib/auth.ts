@@ -8,6 +8,7 @@ import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import { getUserByEmail, getUserById, verifyPassword, updateLastLogin } from './users';
 import { initDatabase } from './db';
+import { logger } from './logger';
 
 // NextAuth v5 requires AUTH_SECRET for session encryption
 const authSecret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
@@ -34,47 +35,50 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         try {
           // Ensure database is initialized
           if (!process.env.NEON_DATABASE_URL) {
-            console.error('[Auth] NEON_DATABASE_URL not set');
+            logger.error('NEON_DATABASE_URL not set', undefined, { context: 'auth' });
             return null;
           }
           initDatabase(process.env.NEON_DATABASE_URL);
 
           if (!credentials?.email || !credentials?.password) {
-            console.log('[Auth] Missing credentials');
+            logger.warn('Missing credentials', { context: 'auth' });
             return null;
           }
 
-          console.log('[Auth] Attempting to authenticate:', credentials.email);
+          logger.debug('Attempting to authenticate', { email: credentials.email, context: 'auth' });
           const user = await getUserByEmail(credentials.email as string);
           
           if (!user) {
-            console.log('[Auth] User not found:', credentials.email);
+            logger.warn('User not found', { email: credentials.email, context: 'auth' });
             return null;
           }
 
-          console.log('[Auth] User found, verifying password...');
+          logger.debug('User found, verifying password', { userId: user.id, context: 'auth' });
           const isValid = await verifyPassword(
             credentials.password as string,
             user.passwordHash
           );
 
           if (!isValid) {
-            console.log('[Auth] Password verification failed');
+            logger.warn('Password verification failed', { userId: user.id, context: 'auth' });
             return null;
           }
 
-          console.log('[Auth] Password verified, updating last login...');
+          logger.debug('Password verified, updating last login', { userId: user.id, context: 'auth' });
           // Update last login
           await updateLastLogin(user.id);
 
-          console.log('[Auth] Authentication successful for:', user.email);
+          logger.info('Authentication successful', { userId: user.id, email: user.email, context: 'auth' });
           return {
             id: user.id.toString(),
             name: user.name || user.email,
             email: user.email,
           };
         } catch (error) {
-          console.error('[Auth] Error during authorization:', error);
+          logger.error('Error during authorization', error instanceof Error ? error : undefined, { 
+            context: 'auth',
+            email: credentials?.email,
+          });
           return null;
         }
       },
@@ -109,7 +113,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             }
           }
         } catch (error) {
-          console.error('[Auth] Error refreshing user data:', error);
+          logger.error('Error refreshing user data', error instanceof Error ? error : undefined, { 
+            context: 'auth',
+            userId: token.id,
+          });
         }
       }
       return token;

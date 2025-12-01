@@ -807,11 +807,17 @@ export function CredentialsClient() {
         );
       })}
 
-      {credentials && credentials.length === 0 && (
+      {!isLoading && credentials && credentials.length === 0 && (
         <div className="text-center py-12 text-muted-foreground">
           <Key className="h-12 w-12 mx-auto mb-4 opacity-50" />
           <p>No credentials configured yet.</p>
           <p className="text-sm mt-2">Click "Add Credential" to get started.</p>
+        </div>
+      )}
+
+      {!isLoading && credentials && credentials.length > 0 && Object.keys(groupedCredentials).length === 0 && (
+        <div className="text-center py-12 text-muted-foreground">
+          <p>Credentials found but unable to group by provider type.</p>
         </div>
       )}
     </div>
