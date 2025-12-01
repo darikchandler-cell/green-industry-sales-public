@@ -32,7 +32,7 @@ async function getTableNames(sql: ReturnType<typeof neon>): Promise<string[]> {
   `;
   
   const result = await sql(query);
-  return result.map((row: any) => row.tablename);
+  return (result as any[]).map((row: any) => row.tablename);
 }
 
 /**
@@ -70,7 +70,7 @@ async function exportTableSchema(
   `;
   
   const result = await sql(query, [tableName]);
-  return result[0]?.create_statement || '';
+  return ((result as any[])[0]?.create_statement) || '';
 }
 
 /**
@@ -82,7 +82,7 @@ async function exportTableData(
 ): Promise<string> {
   // Get all rows
   const dataQuery = `SELECT * FROM ${tableName}`;
-  const rows = await sql(dataQuery);
+  const rows = await sql(dataQuery) as any[];
   
   if (rows.length === 0) {
     return `-- No data in ${tableName}\n`;
@@ -95,7 +95,7 @@ async function exportTableData(
     WHERE table_schema = 'public' AND table_name = $1
     ORDER BY ordinal_position;
   `;
-  const columns = await sql(columnQuery, [tableName]);
+  const columns = await sql(columnQuery, [tableName]) as any[];
   const columnNames = columns.map((c: any) => c.column_name);
   
   // Generate INSERT statements
@@ -135,7 +135,7 @@ async function createSqlBackup(databaseUrl: string): Promise<Buffer> {
   backup.push('');
   
   // Get all tables
-  const tables = await getTableNames(sql);
+  const tables = await getTableNames(sql as any);
   log.info(`Found ${tables.length} tables to backup`);
   
   // Export each table
@@ -143,7 +143,7 @@ async function createSqlBackup(databaseUrl: string): Promise<Buffer> {
     log.info(`Exporting table: ${table}`);
     
     // Export schema
-    const schema = await exportTableSchema(sql, table);
+    const schema = await exportTableSchema(sql as any, table);
     if (schema) {
       backup.push(`-- Table: ${table}`);
       backup.push(schema);
@@ -152,11 +152,11 @@ async function createSqlBackup(databaseUrl: string): Promise<Buffer> {
     
     // Export data
     try {
-      const data = await exportTableData(sql, table);
+      const data = await exportTableData(sql as any, table);
       backup.push(data);
       backup.push('');
     } catch (error) {
-      log.warn(`Failed to export data for ${table}`, error as Error);
+      log.warn(`Failed to export data for ${table}`, { error: error instanceof Error ? error.message : String(error) });
       backup.push(`-- Error exporting data for ${table}`);
       backup.push('');
     }
