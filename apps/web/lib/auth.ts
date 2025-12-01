@@ -16,6 +16,7 @@ if (!authSecret) {
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: authSecret,
+  trustHost: true, // Required for Vercel deployments
   providers: [
     Credentials({
       credentials: {
