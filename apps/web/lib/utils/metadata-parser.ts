@@ -5,7 +5,7 @@
 
 export interface ParsedMetadata {
   [key: string]: any;
-  raw?: string;
+  raw?: string | null;
 }
 
 export function parseMetadata(metadata: string | null | undefined): ParsedMetadata {
