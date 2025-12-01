@@ -63,6 +63,39 @@ interface TopSku {
   orders: number;
 }
 
+interface SkuProfitability {
+  sku: string;
+  title: string | null;
+  revenue: number;
+  unitsSold: number;
+  cogs: number;
+  grossProfit: number;
+  marginPercent: number;
+  orders: number;
+  avgPrice: number;
+}
+
+interface TaxReport {
+  totalTax: number;
+  totalRevenue: number;
+  averageTaxRate: number;
+  byCountry: Array<{
+    country: string;
+    orderCount: number;
+    revenue: number;
+    taxCollected: number;
+    taxPercent: number;
+  }>;
+  byState: Array<{
+    country: string;
+    state: string;
+    orderCount: number;
+    revenue: number;
+    taxCollected: number;
+    taxPercent: number;
+  }>;
+}
+
 async function fetchStores(from: string, to: string): Promise<StoreMetrics[]> {
   const response = await fetch(`/api/metrics/stores?from=${from}&to=${to}`);
   const result: APIResponse<StoreMetrics[]> = await response.json();
@@ -108,6 +141,24 @@ async function fetchTopSkus(from: string, to: string): Promise<TopSku[]> {
   return result.data;
 }
 
+async function fetchSkuProfitability(from: string, to: string): Promise<SkuProfitability[]> {
+  const response = await fetch(`/api/metrics/skus-profitability?from=${from}&to=${to}&limit=20`);
+  const result: APIResponse<SkuProfitability[]> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch SKU profitability');
+  }
+  return result.data;
+}
+
+async function fetchTaxReport(from: string, to: string): Promise<TaxReport> {
+  const response = await fetch(`/api/metrics/tax?from=${from}&to=${to}`);
+  const result: APIResponse<TaxReport> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch tax report');
+  }
+  return result.data;
+}
+
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -146,6 +197,16 @@ export function AnalyticsClient() {
   const { data: topSkus, isLoading: topSkusLoading } = useQuery({
     queryKey: ['topSkus', dateFrom, dateTo],
     queryFn: () => fetchTopSkus(dateFrom, dateTo),
+  });
+
+  const { data: skuProfitability, isLoading: skuProfitabilityLoading } = useQuery({
+    queryKey: ['skuProfitability', dateFrom, dateTo],
+    queryFn: () => fetchSkuProfitability(dateFrom, dateTo),
+  });
+
+  const { data: taxReport, isLoading: taxReportLoading } = useQuery({
+    queryKey: ['taxReport', dateFrom, dateTo],
+    queryFn: () => fetchTaxReport(dateFrom, dateTo),
   });
 
   return (
@@ -298,10 +359,73 @@ export function AnalyticsClient() {
         </Card>
       </div>
 
-      {/* Top SKUs */}
+      {/* Product Profitability */}
       <Card>
         <CardHeader>
-          <CardTitle>Top Selling Products (SKUs)</CardTitle>
+          <CardTitle>Product Profitability Analysis</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {skuProfitabilityLoading ? (
+            <div className="space-y-2">
+              {[...Array(10)].map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : skuProfitability && skuProfitability.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-2">SKU / Product</th>
+                    <th className="text-right p-2">Units</th>
+                    <th className="text-right p-2">Revenue</th>
+                    <th className="text-right p-2">COGS</th>
+                    <th className="text-right p-2">Profit</th>
+                    <th className="text-right p-2">Margin %</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {skuProfitability.map((sku) => (
+                    <tr key={sku.sku} className="border-b hover:bg-slate-50">
+                      <td className="p-2">
+                        <div className="font-mono text-sm">{sku.sku}</div>
+                        {sku.title && (
+                          <div className="text-xs text-muted-foreground">{sku.title}</div>
+                        )}
+                      </td>
+                      <td className="p-2 text-right">{sku.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-right font-semibold">
+                        {formatCurrency(sku.revenue)}
+                      </td>
+                      <td className="p-2 text-right text-red-600">
+                        {formatCurrency(sku.cogs)}
+                      </td>
+                      <td className="p-2 text-right text-emerald-600 font-semibold">
+                        {formatCurrency(sku.grossProfit)}
+                      </td>
+                      <td className="p-2 text-right">
+                        <Badge
+                          variant={sku.marginPercent >= 30 ? 'default' : 'outline'}
+                          className={sku.marginPercent >= 30 ? 'bg-emerald-500' : ''}
+                        >
+                          {sku.marginPercent.toFixed(1)}%
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No profitability data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Top SKUs (Revenue Only) */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Top Selling Products by Revenue</CardTitle>
         </CardHeader>
         <CardContent>
           {topSkusLoading ? (
@@ -337,6 +461,95 @@ export function AnalyticsClient() {
             </div>
           ) : (
             <p className="text-muted-foreground text-center py-8">No SKU data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Tax Reporting */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Sales Tax Report</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {taxReportLoading ? (
+            <div className="space-y-2">
+              {[...Array(5)].map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : taxReport ? (
+            <div className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-3 p-4 rounded-lg bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20">
+                <div>
+                  <div className="text-sm text-muted-foreground">Total Tax Collected</div>
+                  <div className="text-2xl font-bold">{formatCurrency(taxReport.totalTax)}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-muted-foreground">Total Revenue</div>
+                  <div className="text-2xl font-bold">{formatCurrency(taxReport.totalRevenue)}</div>
+                </div>
+                <div>
+                  <div className="text-sm text-muted-foreground">Average Tax Rate</div>
+                  <div className="text-2xl font-bold">{taxReport.averageTaxRate.toFixed(2)}%</div>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <h4 className="font-semibold mb-3">Tax by Country</h4>
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {taxReport.byCountry.slice(0, 10).map((country) => (
+                      <div
+                        key={country.country}
+                        className="flex justify-between items-center p-2 rounded border text-sm"
+                      >
+                        <div>
+                          <div className="font-medium">{country.country}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {country.orderCount} orders
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-semibold">{formatCurrency(country.taxCollected)}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {country.taxPercent.toFixed(2)}%
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <h4 className="font-semibold mb-3">Tax by State</h4>
+                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {taxReport.byState.slice(0, 10).map((state, index) => (
+                      <div
+                        key={`${state.country}-${state.state}-${index}`}
+                        className="flex justify-between items-center p-2 rounded border text-sm"
+                      >
+                        <div>
+                          <div className="font-medium">
+                            {state.state} {state.country && `(${state.country})`}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {state.orderCount} orders
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <div className="font-semibold">{formatCurrency(state.taxCollected)}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {state.taxPercent.toFixed(2)}%
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No tax data available</p>
           )}
         </CardContent>
       </Card>
