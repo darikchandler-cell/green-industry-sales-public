@@ -25,6 +25,7 @@ const navigation = [
   { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
   { name: 'Reports', href: '/dashboard/reports', icon: FileText },
   { name: 'AI Chat', href: '/dashboard/ai-chat', icon: MessageSquare },
+  { name: 'SKU Aliases', href: '/dashboard/sku-aliases', icon: Link2 },
   { name: 'Credentials', href: '/dashboard/credentials', icon: Key },
 ];
 
