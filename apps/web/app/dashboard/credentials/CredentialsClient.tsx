@@ -681,11 +681,17 @@ export function CredentialsClient() {
                         {cred.isActive && (
                           <div className="flex items-center gap-1.5">
                             {status?.testing ? (
-                              <RefreshCw className="h-3 w-3 text-muted-foreground animate-spin" />
+                              <div title="Testing connection...">
+                                <RefreshCw className="h-3 w-3 text-muted-foreground animate-spin" />
+                              </div>
                             ) : status?.connected === true ? (
-                              <Circle className="h-3 w-3 fill-green-500 text-green-500" title="Connected" />
+                              <div title="Connected">
+                                <Circle className="h-3 w-3 fill-green-500 text-green-500" />
+                              </div>
                             ) : status?.connected === false ? (
-                              <AlertCircle className="h-3 w-3 text-red-500" title={`Disconnected: ${status.error || 'Unknown error'}`} />
+                              <div title={`Disconnected: ${status.error || 'Unknown error'}`}>
+                                <AlertCircle className="h-3 w-3 text-red-500" />
+                              </div>
                             ) : (
                               <div className="h-3 w-3 rounded-full bg-gray-400" title="Not tested" />
                             )}
