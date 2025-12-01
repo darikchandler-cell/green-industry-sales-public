@@ -23,7 +23,9 @@ export async function GET(request: NextRequest) {
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
     const fromDate = new Date(params.from);
+    // Set toDate to end of day (23:59:59.999) to include the full day
     const toDate = new Date(params.to);
+    toDate.setHours(23, 59, 59, 999);
 
     if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
       return NextResponse.json(
