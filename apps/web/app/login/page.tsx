@@ -32,15 +32,33 @@ function LoginForm() {
     setLoading(true);
 
     try {
-      // Use redirect: true to let NextAuth handle the redirect and session setup
-      // With redirect: true, signIn returns void and handles redirect automatically
-      await signIn('credentials', {
+      const result = await signIn('credentials', {
         email,
         password,
-        redirect: true,
-        callbackUrl,
+        redirect: false,
       });
-      // This code should not be reached if redirect is true
+
+      if (result?.error) {
+        setError('Invalid email or password');
+        setLoading(false);
+        return;
+      }
+
+      if (result?.ok) {
+        // Wait a moment for session to be established, then verify and redirect
+        await new Promise(resolve => setTimeout(resolve, 500));
+        
+        const session = await getSession();
+        if (session) {
+          window.location.href = callbackUrl;
+        } else {
+          setError('Session not established. Please try again.');
+          setLoading(false);
+        }
+      } else {
+        setError('An unexpected error occurred');
+        setLoading(false);
+      }
     } catch (err) {
       console.error('Login error:', err);
       setError('An error occurred. Please try again.');
