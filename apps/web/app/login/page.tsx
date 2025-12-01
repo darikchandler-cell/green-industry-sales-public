@@ -71,7 +71,7 @@ function LoginForm() {
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-secondary/5 to-transparent" />
       <div className="w-full max-w-md p-8 bg-card rounded-lg shadow-lg border border-border relative z-10">
         <h1 className="text-3xl font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-          Revenitic Light
+          Revnitic Light
         </h1>
         <p className="text-sm text-muted-foreground mb-6 text-center">Business Intelligence Platform</p>
         <form onSubmit={handleSubmit} className="space-y-4">

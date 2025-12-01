@@ -9,7 +9,7 @@ export async function GET() {
   return NextResponse.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    service: 'Revenitic Light API',
+    service: 'Revnitic Light API',
   });
 }
 
