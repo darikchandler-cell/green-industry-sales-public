@@ -655,8 +655,7 @@ export function AnalyticsClient() {
                     acc[key].revenue += row.revenue;
                     return acc;
                   }, {} as Record<string, { country: string; orders: number; revenue: number }>)
-                  .values()
-                  .toArray()
+                  Object.values(acc)
                   .sort((a, b) => b.revenue - a.revenue)
                   .map((country) => (
                     <div
