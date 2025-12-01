@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Plus,
@@ -17,6 +17,9 @@ import {
   Package,
   Truck,
   CreditCard,
+  RefreshCw,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 
 interface Credential {
@@ -31,6 +34,13 @@ interface Credential {
   updatedAt: string;
   createdBy: string | null;
   credentials?: Record<string, unknown>;
+}
+
+interface ConnectionStatus {
+  connected: boolean;
+  error?: string;
+  lastChecked?: string;
+  testing?: boolean;
 }
 
 interface APIResponse<T> {
@@ -109,6 +119,17 @@ async function deleteCredential(id: number): Promise<void> {
   }
 }
 
+async function testConnection(id: number): Promise<ConnectionStatus> {
+  const response = await fetch(`/api/credentials/${id}/test`, {
+    method: 'POST',
+  });
+  const result: APIResponse<ConnectionStatus> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to test connection');
+  }
+  return result.data;
+}
+
 const providerIcons: Record<string, typeof Globe> = {
   woocommerce: ShoppingBag,
   shopify: Store,
@@ -132,6 +153,7 @@ export function CredentialsClient() {
   const [editingId, setEditingId] = useState<number | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [connectionStatuses, setConnectionStatuses] = useState<Record<number, ConnectionStatus>>({});
   const [formData, setFormData] = useState<{
     providerType: string;
     name: string;
@@ -152,6 +174,30 @@ export function CredentialsClient() {
     queryKey: ['credentials'],
     queryFn: fetchCredentials,
   });
+
+  // Test connections when credentials load
+  useEffect(() => {
+    if (credentials && credentials.length > 0) {
+      credentials.forEach((cred) => {
+        if (cred.isActive && !connectionStatuses[cred.id]) {
+          // Test connection in background
+          testConnection(cred.id)
+            .then((status) => {
+              setConnectionStatuses((prev) => ({
+                ...prev,
+                [cred.id]: status,
+              }));
+            })
+            .catch(() => {
+              setConnectionStatuses((prev) => ({
+                ...prev,
+                [cred.id]: { connected: false, error: 'Test failed' },
+              }));
+            });
+        }
+      });
+    }
+  }, [credentials]);
 
   const { data: viewingCredential } = useQuery({
     queryKey: ['credential', viewingId],
@@ -600,58 +646,108 @@ export function CredentialsClient() {
               <span className="text-sm text-muted-foreground">({creds.length})</span>
             </div>
             <div className="space-y-3">
-              {creds.map((cred) => (
-                <div
-                  key={cred.id}
-                  className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors"
-                >
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-medium">{cred.name}</h3>
-                      {!cred.isActive && (
-                        <span className="text-xs px-2 py-1 bg-muted rounded">Inactive</span>
+              {creds.map((cred) => {
+                const status = connectionStatuses[cred.id];
+                const handleTestConnection = async () => {
+                  setConnectionStatuses((prev) => ({
+                    ...prev,
+                    [cred.id]: { ...prev[cred.id], testing: true },
+                  }));
+                  try {
+                    const result = await testConnection(cred.id);
+                    setConnectionStatuses((prev) => ({
+                      ...prev,
+                      [cred.id]: result,
+                    }));
+                  } catch (error) {
+                    setConnectionStatuses((prev) => ({
+                      ...prev,
+                      [cred.id]: {
+                        connected: false,
+                        error: error instanceof Error ? error.message : 'Test failed',
+                      },
+                    }));
+                  }
+                };
+
+                return (
+                  <div
+                    key={cred.id}
+                    className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        {/* Status Dot */}
+                        {cred.isActive && (
+                          <div className="flex items-center gap-1.5">
+                            {status?.testing ? (
+                              <RefreshCw className="h-3 w-3 text-muted-foreground animate-spin" />
+                            ) : status?.connected === true ? (
+                              <CheckCircle2 className="h-3 w-3 text-green-500" title="Connected" />
+                            ) : status?.connected === false ? (
+                              <XCircle className="h-3 w-3 text-red-500" title={`Disconnected: ${status.error || 'Unknown error'}`} />
+                            ) : (
+                              <div className="h-3 w-3 rounded-full bg-gray-400" title="Not tested" />
+                            )}
+                          </div>
+                        )}
+                        <h3 className="font-medium">{cred.name}</h3>
+                        {!cred.isActive && (
+                          <span className="text-xs px-2 py-1 bg-muted rounded">Inactive</span>
+                        )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">Code: {cred.code}</p>
+                      {cred.metadata && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {((cred.metadata as any)?.baseUrl || (cred.metadata as any)?.shop || '') as string}
+                        </p>
+                      )}
+                      {status?.error && status.connected === false && (
+                        <p className="text-xs text-red-500 mt-1">{status.error}</p>
                       )}
                     </div>
-                    <p className="text-sm text-muted-foreground">Code: {cred.code}</p>
-                    {cred.metadata && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {((cred.metadata as any)?.baseUrl || (cred.metadata as any)?.shop || '') as string}
-                      </p>
-                    )}
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleTestConnection}
+                        disabled={status?.testing}
+                        className="p-2 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                        title="Test connection"
+                      >
+                        <RefreshCw className={`h-4 w-4 ${status?.testing ? 'animate-spin' : ''}`} />
+                      </button>
+                      <button
+                        onClick={() => setViewingId(viewingId === cred.id ? null : cred.id)}
+                        className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                        title="View credentials"
+                      >
+                        {viewingId === cred.id ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
+                      <button
+                        onClick={() => handleEdit(cred)}
+                        className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                        title="Edit"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (confirm(`Are you sure you want to delete "${cred.name}"?`)) {
+                            deleteMutation.mutate(cred.id);
+                          }
+                        }}
+                        className="p-2 text-destructive hover:text-destructive/80 transition-colors"
+                        title="Delete"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => setViewingId(viewingId === cred.id ? null : cred.id)}
-                      className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-                      title="View credentials"
-                    >
-                      {viewingId === cred.id ? (
-                        <EyeOff className="h-4 w-4" />
-                      ) : (
-                        <Eye className="h-4 w-4" />
-                      )}
-                    </button>
-                    <button
-                      onClick={() => handleEdit(cred)}
-                      className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-                      title="Edit"
-                    >
-                      <Edit className="h-4 w-4" />
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (confirm(`Are you sure you want to delete "${cred.name}"?`)) {
-                          deleteMutation.mutate(cred.id);
-                        }
-                      }}
-                      className="p-2 text-destructive hover:text-destructive/80 transition-colors"
-                      title="Delete"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* View Credentials Modal */}
