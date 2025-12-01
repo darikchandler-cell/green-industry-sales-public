@@ -155,7 +155,7 @@ export async function handler(): Promise<{ statusCode: number; body: string }> {
       const { unlink } = await import('fs/promises');
       await unlink(localBackupPath);
     } catch (error) {
-      log.warn('Failed to cleanup local backup file', error as Error);
+      log.warn('Failed to cleanup local backup file', { error: error instanceof Error ? error.message : String(error) });
     }
     
     log.info('Backup completed successfully', {

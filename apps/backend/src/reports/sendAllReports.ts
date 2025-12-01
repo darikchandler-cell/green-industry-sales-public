@@ -28,7 +28,7 @@ import {
   priorMonthComparison,
   priorQuarterComparison,
   priorYearComparison,
-  formatDateISO,
+  formatDateShort,
 } from '../utils/dates.js';
 import { getPeriodReport } from './summaryQueries.js';
 import { buildSummaryEmail } from './buildSummaryEmail.js';
@@ -52,7 +52,7 @@ async function sendWeeklyReport(): Promise<void> {
   const config = loadConfig();
   await sendEmail(
     config.summaryEmailTo,
-    `Weekly Sales Report - ${formatDateISO(dateRange.from)} to ${formatDateISO(dateRange.to)}`,
+    `Weekly Sales Report - ${formatDateShort(dateRange.from)} to ${formatDateShort(dateRange.to)}`,
     html,
     text,
     config.alertEmailFrom
@@ -80,7 +80,7 @@ async function sendMonthlyReport(): Promise<void> {
   const config = loadConfig();
   await sendEmail(
     config.summaryEmailTo,
-    `Monthly Sales Report - ${formatDateISO(dateRange.from)} to ${formatDateISO(dateRange.to)}`,
+    `Monthly Sales Report - ${formatDateShort(dateRange.from)} to ${formatDateShort(dateRange.to)}`,
     html,
     text,
     config.alertEmailFrom
@@ -108,7 +108,7 @@ async function sendQuarterlyReport(): Promise<void> {
   const config = loadConfig();
   await sendEmail(
     config.summaryEmailTo,
-    `Quarterly Sales Report - ${formatDateISO(dateRange.from)} to ${formatDateISO(dateRange.to)}`,
+    `Quarterly Sales Report - ${formatDateShort(dateRange.from)} to ${formatDateShort(dateRange.to)}`,
     html,
     text,
     config.alertEmailFrom
@@ -136,7 +136,7 @@ async function sendYearlyReport(): Promise<void> {
   const config = loadConfig();
   await sendEmail(
     config.summaryEmailTo,
-    `Yearly Sales Report - ${formatDateISO(dateRange.from)} to ${formatDateISO(dateRange.to)}`,
+    `Yearly Sales Report - ${formatDateShort(dateRange.from)} to ${formatDateShort(dateRange.to)}`,
     html,
     text,
     config.alertEmailFrom
