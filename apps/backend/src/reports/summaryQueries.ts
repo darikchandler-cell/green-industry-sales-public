@@ -21,6 +21,10 @@ export interface SalesMetrics {
   unitsSold: number;
   orderCount: number;
   customOrderCount: number; // Stripe custom orders count
+  successfulOrders: number; // Successful order count
+  refundedOrders: number; // Refunded order count
+  successfulRevenue: number; // Revenue from successful orders
+  refundedRevenue: number; // Revenue from refunded orders
 }
 
 export interface ComparisonMetrics {
@@ -86,6 +90,10 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     units_sold: string;
     order_count: string;
     custom_order_count: string;
+    successful_orders: string;
+    refunded_orders: string;
+    successful_revenue: string;
+    refunded_revenue: string;
   }>(
     `SELECT
       COALESCE(SUM(oi.line_total), 0) as revenue,
@@ -119,11 +127,30 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
         FROM custom_orders
         WHERE placed_at >= $1::date AND placed_at <= $2::date
           AND status = 'paid'
-      ), 0) as custom_order_count
+      ), 0) as custom_order_count,
+      COUNT(DISTINCT CASE 
+        WHEN o.status IN ('completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid') 
+        THEN o.id 
+      END) as successful_orders,
+      COUNT(DISTINCT CASE 
+        WHEN o.status IN ('refunded', 'refund', 'cancelled', 'canceled', 'returned') 
+        THEN o.id 
+      END) as refunded_orders,
+      COALESCE(SUM(CASE 
+        WHEN o.status IN ('completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid') 
+        THEN oi.line_total 
+        ELSE 0 
+      END), 0) as successful_revenue,
+      COALESCE(SUM(CASE 
+        WHEN o.status IN ('refunded', 'refund', 'cancelled', 'canceled', 'returned') 
+        THEN oi.line_total 
+        ELSE 0 
+      END), 0) as refunded_revenue
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     WHERE o.placed_at >= $1::date
-      AND o.placed_at <= $2::date`,
+      AND o.placed_at <= $2::date
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')`,
     [from, to]
   );
   
@@ -157,6 +184,10 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     unitsSold: parseInt(row?.units_sold || '0'),
     orderCount: parseInt(row?.order_count || '0'),
     customOrderCount: parseInt(row?.custom_order_count || '0'),
+    successfulOrders: parseInt(row?.successful_orders || '0'),
+    refundedOrders: parseInt(row?.refunded_orders || '0'),
+    successfulRevenue: parseFloat(row?.successful_revenue || '0'),
+    refundedRevenue: parseFloat(row?.refunded_revenue || '0'),
   };
 }
 
@@ -200,6 +231,7 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
     LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
     WHERE o.placed_at >= $1::date
       AND o.placed_at <= $2::date
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
     GROUP BY oi.normalized_sku
     ORDER BY revenue DESC
     LIMIT $3`,
@@ -248,6 +280,7 @@ export async function getTopStores(dateRange: DateRange, limit: number = 10): Pr
     JOIN order_items oi ON oi.order_id = o.id
     WHERE o.placed_at >= $1::date
       AND o.placed_at <= $2::date
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
     GROUP BY s.id, s.code, s.name
     ORDER BY revenue DESC
     LIMIT $3`,

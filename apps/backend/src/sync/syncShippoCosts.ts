@@ -75,13 +75,30 @@ export async function syncShippoCostsForOrders(
   let errors = 0;
   
   // Prepare orders for batch fetch
-  const ordersToFetch = orders.map(o => ({
-    orderId: o.externalOrderId,
-    orderNumber: o.orderNumber || undefined,
-  }));
+  // Note: We'll fetch individually to handle "copy" variants properly
+  const shippingCosts = new Map<string, number>();
   
-  // Batch fetch shipping costs
-  const shippingCosts = await batchGetShippingCosts(shippoConfig, ordersToFetch);
+  // Fetch shipping costs for each order (handles "copy" variants)
+  for (const order of orders) {
+    try {
+      const shippingData = await getShippingCostForOrder(
+        shippoConfig,
+        order.externalOrderId,
+        order.orderNumber || undefined
+      );
+      
+      if (shippingData) {
+        // Store by external order ID for matching
+        shippingCosts.set(order.externalOrderId, shippingData.cost);
+      }
+    } catch (error) {
+      log.warn('Failed to fetch shipping cost for order', {
+        orderId: order.id,
+        externalOrderId: order.externalOrderId,
+        error: error instanceof Error ? error.message : 'Unknown error',
+      });
+    }
+  }
   
   // Update orders with shipping costs
   for (const order of orders) {

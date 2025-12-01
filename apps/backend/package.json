@@ -16,6 +16,7 @@
     "sync:stripe": "tsx src/sync/syncStripeRunner.ts",
     "import:cogs": "tsx src/sync/importCogsFromCsv.ts",
     "send:summary": "tsx src/reports/sendSummary.ts",
+    "send:all": "node dist/reports/sendAllReports.js",
     "migrate": "tsx src/migrations/run.ts"
   },
   "dependencies": {

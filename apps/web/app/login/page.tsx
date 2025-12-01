@@ -1,13 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { signIn } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
-export default function LoginPage() {
+function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [token, setToken] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -20,18 +21,19 @@ export default function LoginPage() {
 
     try {
       const result = await signIn('credentials', {
-        token,
+        email,
+        password,
         redirect: false,
       });
 
       if (result?.error) {
-        setError('Invalid token');
+        setError('Invalid email or password');
       } else {
         router.push(callbackUrl);
         router.refresh();
       }
     } catch (err) {
-      setError('An error occurred');
+      setError('An error occurred. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -44,16 +46,30 @@ export default function LoginPage() {
         <p className="text-sm text-slate-500 mb-6 text-center">Sales Intelligence Platform</p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label htmlFor="token" className="block text-sm font-medium text-slate-700 mb-2">
-              Access Token
+            <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-2">
+              Email
             </label>
             <input
-              id="token"
-              type="password"
-              value={token}
-              onChange={(e) => setToken(e.target.value)}
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
-              placeholder="Enter your access token"
+              placeholder="Enter your email"
+              required
+            />
+          </div>
+          <div>
+            <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-2">
+              Password
+            </label>
+            <input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full px-3 py-2 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-slate-500"
+              placeholder="Enter your password"
               required
             />
           </div>
@@ -70,6 +86,21 @@ export default function LoginPage() {
         </form>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-slate-50">
+        <div className="w-full max-w-md p-8 bg-white rounded-lg shadow-md">
+          <h1 className="text-2xl font-bold mb-6 text-center">Revenitic Light</h1>
+          <p className="text-sm text-slate-500 mb-6 text-center">Loading...</p>
+        </div>
+      </div>
+    }>
+      <LoginForm />
+    </Suspense>
   );
 }
 

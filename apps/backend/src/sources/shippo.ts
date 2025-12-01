@@ -37,7 +37,61 @@ export interface ShippoOrder {
 const SHIPPO_RATE_LIMIT = 2;
 
 /**
+ * Normalize order ID for matching (handles "copy" variants)
+ * Example: "22343 copy" -> "22343", "22343" -> "22343"
+ */
+function normalizeOrderIdForMatching(orderId: string): string {
+  // Remove "copy" and any whitespace, convert to lowercase for matching
+  return orderId
+    .toLowerCase()
+    .replace(/\s+copy\s*/g, '')
+    .replace(/\s+/g, '')
+    .trim();
+}
+
+/**
+ * Check if a Shippo transaction matches an order ID
+ * Handles "copy" variants like "22343 copy"
+ */
+function transactionMatchesOrderId(
+  transaction: ShippoTransaction,
+  orderId: string,
+  orderNumber?: string
+): boolean {
+  const normalizedOrderId = normalizeOrderIdForMatching(orderId);
+  const normalizedOrderNumber = orderNumber ? normalizeOrderIdForMatching(orderNumber) : null;
+  
+  // Check metadata order_id
+  if (transaction.metadata?.order_id) {
+    const normalizedMetadataId = normalizeOrderIdForMatching(transaction.metadata.order_id);
+    if (normalizedMetadataId === normalizedOrderId) {
+      return true;
+    }
+  }
+  
+  // Check metadata order_number
+  if (normalizedOrderNumber && transaction.metadata?.order_number) {
+    const normalizedMetadataNumber = normalizeOrderIdForMatching(transaction.metadata.order_number);
+    if (normalizedMetadataNumber === normalizedOrderNumber) {
+      return true;
+    }
+  }
+  
+  // Check if transaction object_id or tracking_number contains the order ID
+  // Some Shippo integrations store order ID in these fields
+  if (transaction.object_id) {
+    const normalizedObjectId = normalizeOrderIdForMatching(transaction.object_id);
+    if (normalizedObjectId.includes(normalizedOrderId) || normalizedOrderId.includes(normalizedObjectId)) {
+      return true;
+    }
+  }
+  
+  return false;
+}
+
+/**
  * Search Shippo transactions by order ID or order number
+ * Handles "copy" variants (e.g., "22343 copy" matches "22343")
  */
 export async function findShippoTransactionsByOrderId(
   config: ShippoConfig,
@@ -50,15 +104,9 @@ export async function findShippoTransactionsByOrderId(
   await rateLimiter.wait();
   
   // Shippo API: Search transactions by metadata
-  // We'll search by order_id in metadata
+  // First, try exact match
   const url = new URL('https://api.goshippo.com/transactions/');
   url.searchParams.set('metadata', JSON.stringify({ order_id: orderId }));
-  if (orderNumber) {
-    url.searchParams.set('metadata', JSON.stringify({ 
-      order_id: orderId,
-      order_number: orderNumber 
-    }));
-  }
   
   const response = await withRetry(
     async () => {
@@ -92,12 +140,77 @@ export async function findShippoTransactionsByOrderId(
     next?: string;
   };
   
+  let transactions = data.results || [];
+  
+  // Filter to only matching transactions (handles "copy" variants)
+  transactions = transactions.filter(t => 
+    transactionMatchesOrderId(t, orderId, orderNumber)
+  );
+  
+  // If we didn't find exact matches, try searching with normalized order ID
+  // (in case Shippo stores "22343 copy" but we're searching for "22343")
+  if (transactions.length === 0) {
+    const normalizedOrderId = normalizeOrderIdForMatching(orderId);
+    
+    // Try searching with normalized ID
+    const normalizedUrl = new URL('https://api.goshippo.com/transactions/');
+    normalizedUrl.searchParams.set('metadata', JSON.stringify({ 
+      order_id: normalizedOrderId 
+    }));
+    
+    try {
+      await rateLimiter.wait();
+      const normalizedResponse = await withRetry(
+        async () => {
+          const res = await fetch(normalizedUrl.toString(), {
+            headers: {
+              'Authorization': `ShippoToken ${config.apiKey}`,
+              'Content-Type': 'application/json',
+            },
+          });
+          
+          if (res.status === 429) {
+            const retryAfter = res.headers.get('Retry-After');
+            const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 2000;
+            throw new Error(`Rate limit exceeded. Retry after ${waitTime}ms`);
+          }
+          
+          if (!res.ok) {
+            return null; // Not found, return empty
+          }
+          
+          return res;
+        },
+        2,
+        1000,
+        { platform: 'shippo' }
+      );
+      
+      if (normalizedResponse) {
+        const normalizedData = await normalizedResponse.json() as {
+          results: ShippoTransaction[];
+          next?: string;
+        };
+        
+        // Filter normalized results to ensure they match
+        const normalizedTransactions = (normalizedData.results || []).filter(t =>
+          transactionMatchesOrderId(t, orderId, orderNumber)
+        );
+        
+        transactions = normalizedTransactions;
+      }
+    } catch (error) {
+      log.debug('Normalized search failed, using exact matches only', { error: error instanceof Error ? error.message : 'Unknown' });
+    }
+  }
+  
   log.info('Found Shippo transactions', { 
     orderId, 
-    count: data.results?.length || 0 
+    count: transactions.length,
+    matched: transactions.length > 0
   });
   
-  return data.results || [];
+  return transactions;
 }
 
 /**

@@ -228,6 +228,7 @@ CREATE TABLE IF NOT EXISTS sync_checkpoint (
 );
 
 -- Materialized View: Daily SKU Sales with Profit Calculations
+-- Uses sku_pricing table with lowest price per vendor and date-based 5% reduction for 2020-2024
 CREATE MATERIALIZED VIEW IF NOT EXISTS sku_sales_daily AS
 SELECT
   date_trunc('day', o.placed_at)::date AS day,
@@ -236,30 +237,14 @@ SELECT
   SUM(oi.line_total) AS revenue,
   SUM(
     COALESCE(
-      (
-        SELECT sph.cost_of_goods
-        FROM sku_price_history sph
-        WHERE sph.normalized_sku = oi.normalized_sku
-          AND sph.effective_from <= o.placed_at
-          AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-        ORDER BY sph.effective_from DESC
-        LIMIT 1
-      ),
+      get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at),
       0
     ) * oi.quantity
   ) AS cogs,
   SUM(oi.line_total) -
   SUM(
     COALESCE(
-      (
-        SELECT sph.cost_of_goods
-        FROM sku_price_history sph
-        WHERE sph.normalized_sku = oi.normalized_sku
-          AND sph.effective_from <= o.placed_at
-          AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-        ORDER BY sph.effective_from DESC
-        LIMIT 1
-      ),
+      get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at),
       0
     ) * oi.quantity
   ) AS gross_profit

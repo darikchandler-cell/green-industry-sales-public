@@ -75,9 +75,39 @@ BEGIN
   
   RETURN COALESCE(v_lowest_price, 0);
 END;
-$$ LANGUAGE plpgsql IMMUTABLE;
+$$ LANGUAGE plpgsql STABLE;
 
 -- Index for function performance
 CREATE INDEX IF NOT EXISTS idx_sku_pricing_lookup ON sku_pricing(normalized_sku, effective_from, effective_to) 
 WHERE effective_to IS NULL OR effective_to > NOW();
+
+-- Drop and recreate materialized view to use new pricing table
+DROP MATERIALIZED VIEW IF EXISTS sku_sales_daily;
+
+CREATE MATERIALIZED VIEW sku_sales_daily AS
+SELECT
+  date_trunc('day', o.placed_at)::date AS day,
+  oi.normalized_sku,
+  SUM(oi.quantity) AS units_sold,
+  SUM(oi.line_total) AS revenue,
+  SUM(
+    COALESCE(
+      get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at),
+      0
+    ) * oi.quantity
+  ) AS cogs,
+  SUM(oi.line_total) -
+  SUM(
+    COALESCE(
+      get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at),
+      0
+    ) * oi.quantity
+  ) AS gross_profit
+FROM orders o
+JOIN order_items oi ON oi.order_id = o.id
+GROUP BY day, oi.normalized_sku;
+
+CREATE UNIQUE INDEX idx_sku_sales_daily_unique ON sku_sales_daily(day, normalized_sku);
+CREATE INDEX idx_sku_sales_daily_day ON sku_sales_daily(day);
+CREATE INDEX idx_sku_sales_daily_sku ON sku_sales_daily(normalized_sku);
 

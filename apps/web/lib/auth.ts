@@ -1,35 +1,48 @@
 /**
  * NextAuth Configuration
  * 
- * Simple credentials-based authentication using API_AUTH_TOKEN
+ * Email/password authentication with database users
  */
 
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
+import { getUserByEmail, verifyPassword, updateLastLogin } from './users';
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   providers: [
     Credentials({
       credentials: {
-        token: { label: 'Token', type: 'password' },
+        email: { label: 'Email', type: 'email' },
+        password: { label: 'Password', type: 'password' },
       },
       async authorize(credentials) {
-        const token = credentials?.token as string;
-        const expectedToken = process.env.API_AUTH_TOKEN;
-
-        if (!expectedToken) {
-          throw new Error('API_AUTH_TOKEN not configured');
+        if (!credentials?.email || !credentials?.password) {
+          return null;
         }
 
-        if (token === expectedToken) {
-          return {
-            id: '1',
-            name: 'Admin',
-            email: 'admin@example.com',
-          };
+        const user = await getUserByEmail(credentials.email as string);
+        
+        if (!user) {
+          return null;
         }
 
-        return null;
+        const isValid = await verifyPassword(
+          credentials.password as string,
+          user.passwordHash
+        );
+
+        if (!isValid) {
+          return null;
+        }
+
+        // Update last login
+        await updateLastLogin(user.id);
+
+        return {
+          id: user.id.toString(),
+          name: user.name || user.email,
+          email: user.email,
+        };
       },
     }),
   ],

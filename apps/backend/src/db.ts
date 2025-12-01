@@ -551,3 +551,52 @@ export async function updateSyncLog(
   );
 }
 
+// Pricing Helpers
+export async function upsertSkuPricing(
+  normalizedSku: string,
+  vendor: string,
+  cogsPrice: number,
+  effectiveFrom: Date,
+  effectiveTo: Date | null = null,
+  source: string = 'csv_import'
+): Promise<void> {
+  await query(
+    `INSERT INTO sku_pricing (
+      normalized_sku, vendor, cogs_price, effective_from, effective_to, source
+    ) VALUES ($1, $2, $3, $4, $5, $6)
+    ON CONFLICT (normalized_sku, vendor, effective_from)
+    DO UPDATE SET
+      cogs_price = EXCLUDED.cogs_price,
+      effective_to = EXCLUDED.effective_to,
+      source = EXCLUDED.source`,
+    [normalizedSku, vendor, cogsPrice, effectiveFrom, effectiveTo, source]
+  );
+}
+
+/**
+ * Get lowest COGS for a SKU at a specific order date
+ * Applies 5% reduction for orders from 2020-2024
+ */
+export async function getLowestCogsForSku(
+  normalizedSku: string,
+  orderDate: Date
+): Promise<number> {
+  const result = await queryOne<{ lowest_cogs: number }>(
+    `SELECT get_lowest_cogs_for_sku($1, $2) AS lowest_cogs`,
+    [normalizedSku, orderDate]
+  );
+  
+  return result?.lowest_cogs || 0;
+}
+
+/**
+ * Get COGS for an order item
+ * Uses the order's placed_at date to determine pricing
+ */
+export async function getCogsForOrderItem(
+  normalizedSku: string,
+  orderDate: Date
+): Promise<number> {
+  return getLowestCogsForSku(normalizedSku, orderDate);
+}
+
