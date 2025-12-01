@@ -99,8 +99,10 @@ async function fetchAmazonOrdersPage(
   createdBefore?: Date,
   nextToken?: string
 ): Promise<{ orders: AmazonOrder[]; nextToken?: string }> {
-  // Fix domain - should be sellingpartnerapi.amazon.com, not sellingpartnerapi-{region}.amazon.com
-  const url = new URL(`https://sellingpartnerapi.amazon.com/orders/v0/orders`);
+  // Amazon SP-API uses region-specific endpoints
+  // Format: https://sellingpartnerapi-{region}.amazon.com
+  const region = store.region || 'us-east-1';
+  const url = new URL(`https://sellingpartnerapi-${region}.amazon.com/orders/v0/orders`);
   
   if (nextToken) {
     url.searchParams.set('NextToken', nextToken);
@@ -149,6 +151,7 @@ async function fetchAmazonOrderItems(
   accessToken: string,
   orderId: string
 ): Promise<AmazonOrder['OrderItems']> {
+  const region = store.region || 'us-east-1';
   const url = new URL(
     `https://sellingpartnerapi-${store.region}.amazon.com/orders/v0/orders/${orderId}/orderItems`
   );

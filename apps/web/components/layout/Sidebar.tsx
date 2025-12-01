@@ -39,7 +39,8 @@ export function Sidebar() {
       <div className="lg:hidden fixed top-4 left-4 z-50">
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="p-2 rounded-md bg-card border border-border shadow-md hover:bg-accent transition-colors"
+          className="p-2 rounded-md bg-card border border-border shadow-md hover:bg-accent transition-colors z-50"
+          aria-label="Toggle menu"
         >
           {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
