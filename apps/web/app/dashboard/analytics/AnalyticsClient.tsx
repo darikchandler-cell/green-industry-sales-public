@@ -1,35 +1,418 @@
 'use client';
 
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Badge } from '@/components/ui/badge';
+import { format, subDays, startOfToday } from 'date-fns';
+import type { APIResponse } from '@/lib/types';
+
+interface StoreMetrics {
+  id: number;
+  storeCode: string;
+  storeName: string;
+  platform: string;
+  revenue: number;
+  orders: number;
+  unitsSold: number;
+}
+
+interface CustomerMetrics {
+  topCustomers: Array<{
+    id: number;
+    email: string | null;
+    name: string | null;
+    totalOrders: number;
+    totalRevenue: number;
+    firstOrderDate: Date | null;
+    lastOrderDate: Date | null;
+  }>;
+  stats: {
+    totalCustomers: number;
+    avgLTV: number;
+    avgOrders: number;
+  };
+}
+
+interface GeographicData {
+  byCountry: Array<{
+    country: string;
+    orders: number;
+    revenue: number;
+  }>;
+  byState: Array<{
+    country: string;
+    state: string;
+    orders: number;
+    revenue: number;
+  }>;
+}
+
+interface OrderStatusData {
+  status: string;
+  orders: number;
+  revenue: number;
+}
+
+interface TopSku {
+  sku: string;
+  unitsSold: number;
+  revenue: number;
+  orders: number;
+}
+
+async function fetchStores(from: string, to: string): Promise<StoreMetrics[]> {
+  const response = await fetch(`/api/metrics/stores?from=${from}&to=${to}`);
+  const result: APIResponse<StoreMetrics[]> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch store metrics');
+  }
+  return result.data;
+}
+
+async function fetchCustomers(): Promise<CustomerMetrics> {
+  const response = await fetch('/api/metrics/customers?limit=10');
+  const result: APIResponse<CustomerMetrics> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch customer metrics');
+  }
+  return result.data;
+}
+
+async function fetchGeographic(from: string, to: string): Promise<GeographicData> {
+  const response = await fetch(`/api/metrics/geographic?from=${from}&to=${to}`);
+  const result: APIResponse<GeographicData> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch geographic metrics');
+  }
+  return result.data;
+}
+
+async function fetchOrderStatus(from: string, to: string): Promise<OrderStatusData[]> {
+  const response = await fetch(`/api/metrics/order-status?from=${from}&to=${to}`);
+  const result: APIResponse<OrderStatusData[]> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch order status metrics');
+  }
+  return result.data;
+}
+
+async function fetchTopSkus(from: string, to: string): Promise<TopSku[]> {
+  const response = await fetch(`/api/metrics/top-skus?from=${from}&to=${to}&limit=20`);
+  const result: APIResponse<TopSku[]> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch top SKUs');
+  }
+  return result.data;
+}
+
+const formatCurrency = (value: number) => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+  }).format(value);
+};
 
 export function AnalyticsClient() {
+  const today = startOfToday();
+  const defaultFrom = format(subDays(today, 30), 'yyyy-MM-dd');
+  const defaultTo = format(today, 'yyyy-MM-dd');
+
+  const [dateFrom, setDateFrom] = useState(defaultFrom);
+  const [dateTo, setDateTo] = useState(defaultTo);
+
+  const { data: stores, isLoading: storesLoading } = useQuery({
+    queryKey: ['stores', dateFrom, dateTo],
+    queryFn: () => fetchStores(dateFrom, dateTo),
+  });
+
+  const { data: customers, isLoading: customersLoading } = useQuery({
+    queryKey: ['customers'],
+    queryFn: () => fetchCustomers(),
+  });
+
+  const { data: geographic, isLoading: geographicLoading } = useQuery({
+    queryKey: ['geographic', dateFrom, dateTo],
+    queryFn: () => fetchGeographic(dateFrom, dateTo),
+  });
+
+  const { data: orderStatus, isLoading: orderStatusLoading } = useQuery({
+    queryKey: ['orderStatus', dateFrom, dateTo],
+    queryFn: () => fetchOrderStatus(dateFrom, dateTo),
+  });
+
+  const { data: topSkus, isLoading: topSkusLoading } = useQuery({
+    queryKey: ['topSkus', dateFrom, dateTo],
+    queryFn: () => fetchTopSkus(dateFrom, dateTo),
+  });
+
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">Analytics</h2>
-        <p className="text-muted-foreground">
-          Deep dive into sales performance and trends
+        <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          Sales Analytics
+        </h2>
+        <p className="text-muted-foreground mt-1">
+          Comprehensive sales reports and performance metrics
         </p>
       </div>
 
+      <DateRangePicker
+        from={dateFrom}
+        to={dateTo}
+        onChange={(from, to) => {
+          setDateFrom(from);
+          setDateTo(to);
+        }}
+      />
+
+      {/* Sales by Store */}
       <Card>
         <CardHeader>
-          <CardTitle>Analytics Dashboard</CardTitle>
+          <CardTitle>Sales by Store</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">
-            Advanced analytics features coming soon. This will include:
-          </p>
-          <ul className="list-disc list-inside mt-4 space-y-2 text-muted-foreground">
-            <li>SKU performance drill-down</li>
-            <li>Customer analytics (LTV, frequency, top customers)</li>
-            <li>Time period comparisons</li>
-            <li>Geographic breakdown (by shipping state/country)</li>
-            <li>Order type analysis (regular vs custom)</li>
-          </ul>
+          {storesLoading ? (
+            <div className="space-y-2">
+              {[...Array(3)].map((_, i) => (
+                <Skeleton key={i} className="h-16 w-full" />
+              ))}
+            </div>
+          ) : stores && stores.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-2">Store</th>
+                    <th className="text-left p-2">Platform</th>
+                    <th className="text-right p-2">Orders</th>
+                    <th className="text-right p-2">Units Sold</th>
+                    <th className="text-right p-2">Revenue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {stores.map((store) => (
+                    <tr key={store.id} className="border-b hover:bg-slate-50">
+                      <td className="p-2 font-medium">{store.storeName}</td>
+                      <td className="p-2">
+                        <Badge variant="outline">{store.platform}</Badge>
+                      </td>
+                      <td className="p-2 text-right">{store.orders}</td>
+                      <td className="p-2 text-right">{store.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-right font-semibold">
+                        {formatCurrency(store.revenue)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No store data available</p>
+          )}
         </CardContent>
       </Card>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        {/* Top Customers */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Top Customers</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {customersLoading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : customers && customers.topCustomers.length > 0 ? (
+              <div className="space-y-3">
+                {customers.topCustomers.map((customer) => (
+                  <div
+                    key={customer.id}
+                    className="flex justify-between items-center p-3 rounded-lg border"
+                  >
+                    <div>
+                      <div className="font-medium">
+                        {customer.name || customer.email || 'Unknown'}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {customer.totalOrders} orders
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <div className="font-semibold">{formatCurrency(customer.totalRevenue)}</div>
+                    </div>
+                  </div>
+                ))}
+                <div className="pt-3 border-t text-sm text-muted-foreground">
+                  <div>Total Customers: {customers.stats.totalCustomers}</div>
+                  <div>Avg LTV: {formatCurrency(customers.stats.avgLTV)}</div>
+                  <div>Avg Orders: {customers.stats.avgOrders.toFixed(1)}</div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">No customer data available</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Order Status Breakdown */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Order Status Breakdown</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {orderStatusLoading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : orderStatus && orderStatus.length > 0 ? (
+              <div className="space-y-3">
+                {orderStatus.map((status) => (
+                  <div
+                    key={status.status}
+                    className="flex justify-between items-center p-3 rounded-lg border"
+                  >
+                    <div>
+                      <Badge variant="outline" className="mb-1">
+                        {status.status}
+                      </Badge>
+                      <div className="text-sm text-muted-foreground">{status.orders} orders</div>
+                    </div>
+                    <div className="text-right font-semibold">
+                      {formatCurrency(status.revenue)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">No status data available</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Top SKUs */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Top Selling Products (SKUs)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {topSkusLoading ? (
+            <div className="space-y-2">
+              {[...Array(10)].map((_, i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : topSkus && topSkus.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b">
+                    <th className="text-left p-2">SKU</th>
+                    <th className="text-right p-2">Units Sold</th>
+                    <th className="text-right p-2">Orders</th>
+                    <th className="text-right p-2">Revenue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {topSkus.map((sku, index) => (
+                    <tr key={sku.sku} className="border-b hover:bg-slate-50">
+                      <td className="p-2 font-mono text-sm">{sku.sku}</td>
+                      <td className="p-2 text-right">{sku.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-right">{sku.orders}</td>
+                      <td className="p-2 text-right font-semibold">
+                        {formatCurrency(sku.revenue)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No SKU data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Geographic Breakdown */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Sales by Country</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {geographicLoading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : geographic && geographic.byCountry.length > 0 ? (
+              <div className="space-y-3">
+                {geographic.byCountry.map((country) => (
+                  <div
+                    key={country.country}
+                    className="flex justify-between items-center p-3 rounded-lg border"
+                  >
+                    <div>
+                      <div className="font-medium">{country.country}</div>
+                      <div className="text-sm text-muted-foreground">{country.orders} orders</div>
+                    </div>
+                    <div className="text-right font-semibold">
+                      {formatCurrency(country.revenue)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">No geographic data available</p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Sales by State</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {geographicLoading ? (
+              <div className="space-y-2">
+                {[...Array(5)].map((_, i) => (
+                  <Skeleton key={i} className="h-12 w-full" />
+                ))}
+              </div>
+            ) : geographic && geographic.byState.length > 0 ? (
+              <div className="space-y-3 max-h-96 overflow-y-auto">
+                {geographic.byState.slice(0, 20).map((state, index) => (
+                  <div
+                    key={`${state.country}-${state.state}-${index}`}
+                    className="flex justify-between items-center p-3 rounded-lg border"
+                  >
+                    <div>
+                      <div className="font-medium">
+                        {state.state} {state.country !== 'Unknown' && `(${state.country})`}
+                      </div>
+                      <div className="text-sm text-muted-foreground">{state.orders} orders</div>
+                    </div>
+                    <div className="text-right font-semibold">
+                      {formatCurrency(state.revenue)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground text-center py-8">No state data available</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
-

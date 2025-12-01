@@ -3,11 +3,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { format } from 'date-fns';
+import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
+import { format, subDays, startOfToday } from 'date-fns';
 import type { OrderWithItems, PaginatedResponse, APIResponse } from '@/lib/types';
 
 async function fetchOrders(params: {
@@ -31,12 +31,18 @@ async function fetchOrders(params: {
 }
 
 export function OrdersClient() {
+  const today = startOfToday();
+  const defaultFrom = format(subDays(today, 30), 'yyyy-MM-dd');
+  const defaultTo = format(today, 'yyyy-MM-dd');
+
   const [page, setPage] = useState(0);
+  const [dateFrom, setDateFrom] = useState<string | undefined>(undefined);
+  const [dateTo, setDateTo] = useState<string | undefined>(undefined);
   const limit = 50;
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['orders', page],
-    queryFn: () => fetchOrders({ limit, offset: page * limit }),
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['orders', page, dateFrom, dateTo],
+    queryFn: () => fetchOrders({ from: dateFrom, to: dateTo, limit, offset: page * limit }),
   });
 
   const formatCurrency = (value: number | null) => {
@@ -56,6 +62,16 @@ export function OrdersClient() {
         </p>
       </div>
 
+      <DateRangePicker
+        from={dateFrom || defaultFrom}
+        to={dateTo || defaultTo}
+        onChange={(from, to) => {
+          setDateFrom(from);
+          setDateTo(to);
+          setPage(0); // Reset to first page when date changes
+        }}
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>All Orders</CardTitle>
@@ -66,6 +82,22 @@ export function OrdersClient() {
               {[...Array(5)].map((_, i) => (
                 <Skeleton key={i} className="h-20 w-full" />
               ))}
+            </div>
+          ) : error ? (
+            <div className="text-center py-8">
+              <p className="text-destructive mb-2">Error loading orders</p>
+              <p className="text-sm text-muted-foreground">
+                {error instanceof Error ? error.message : 'Unknown error occurred'}
+              </p>
+            </div>
+          ) : !data || data.items.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-muted-foreground mb-2">No orders found</p>
+              <p className="text-sm text-muted-foreground">
+                {dateFrom || dateTo
+                  ? 'Try adjusting your date range or check back later.'
+                  : 'Orders will appear here once they are synced from your stores.'}
+              </p>
             </div>
           ) : (
             <>
@@ -81,15 +113,19 @@ export function OrdersClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {data?.items.map((order) => (
+                    {data.items.map((order) => (
                       <tr key={order.id} className="border-b hover:bg-slate-50">
-                        <td className="p-2">{order.orderNumber || order.externalOrderId}</td>
+                        <td className="p-2 font-mono text-sm">
+                          {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                        </td>
                         <td className="p-2">{order.customerName || order.customerEmail || '—'}</td>
                         <td className="p-2">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
                         <td className="p-2">
-                          <Badge variant="outline">{order.status}</Badge>
+                          <Badge variant="outline">{order.status || 'unknown'}</Badge>
                         </td>
-                        <td className="p-2 text-right">{formatCurrency(order.totalGross)}</td>
+                        <td className="p-2 text-right font-semibold">
+                          {formatCurrency(order.totalGross)}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -97,7 +133,7 @@ export function OrdersClient() {
               </div>
               <div className="flex items-center justify-between mt-4">
                 <div className="text-sm text-muted-foreground">
-                  Showing {data?.items.length || 0} of {data?.total || 0} orders
+                  Showing {data.items.length} of {data.total} orders
                 </div>
                 <div className="flex gap-2">
                   <Button
