@@ -88,11 +88,23 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       if (user) {
         token.id = user.id;
         token.email = user.email;
         token.name = user.name;
+      }
+      // Refresh user data from database on session update
+      if (trigger === 'update' && token.id) {
+        try {
+          const dbUser = await getUserByEmail(token.email as string);
+          if (dbUser) {
+            token.email = dbUser.email;
+            token.name = dbUser.name || dbUser.email;
+          }
+        } catch (error) {
+          console.error('[Auth] Error refreshing user data:', error);
+        }
       }
       return token;
     },

@@ -1,13 +1,20 @@
 'use client';
 
-import { signOut } from 'next-auth/react';
+import { signOut, useSession, update } from 'next-auth/react';
 import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
-import { useSession } from 'next-auth/react';
+import { useEffect } from 'react';
 
 export function Header() {
   const { data: session } = useSession();
+
+  // Refresh session on mount to get latest user data
+  useEffect(() => {
+    if (session) {
+      update();
+    }
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b border-border">
