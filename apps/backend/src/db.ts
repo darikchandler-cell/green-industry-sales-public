@@ -15,6 +15,24 @@ let sql: ReturnType<typeof neon> | null = null;
 export function initDatabase(connectionString: string): void {
   sql = neon(connectionString);
   logger.info('Database connection initialized');
+  
+  // Test connection and alert on failure
+  testConnection().catch(async (error) => {
+    logger.error('Database connection test failed', error as Error);
+    try {
+      const { sendDatabaseFailureAlert } = await import('./monitoring/alerts.js');
+      await sendDatabaseFailureAlert(error as Error);
+    } catch {
+      // Ignore alert failures
+    }
+  });
+}
+
+async function testConnection(): Promise<void> {
+  if (!sql) {
+    throw new DatabaseError('Database not initialized');
+  }
+  await sql('SELECT 1');
 }
 
 /**

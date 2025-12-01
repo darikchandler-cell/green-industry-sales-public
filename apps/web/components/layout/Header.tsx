@@ -11,7 +11,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-slate-200">
       <div className="flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-        <h1 className="text-xl font-semibold text-slate-900">Sales Dashboard</h1>
+        <h1 className="text-xl font-semibold text-slate-900">Revenitic Light</h1>
         <div className="flex items-center gap-4">
           <span className="text-sm text-slate-600">{session?.user?.email || 'Admin'}</span>
           <Button

@@ -7,6 +7,9 @@
     "dev": "tsx watch src/api/index.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
     "sync:orders": "tsx src/sync/syncRunner.ts",
     "sync:historical": "tsx src/sync/historicalSyncRunner.ts",
     "sync:shippo": "tsx src/sync/syncShippoRunner.ts",
@@ -27,7 +30,12 @@
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
+    "@types/jest": "^29.5.12",
     "@types/node": "^20.10.6",
+    "@typescript-eslint/eslint-plugin": "^6.19.0",
+    "@typescript-eslint/parser": "^6.19.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.2",
     "tsx": "^4.7.0",
     "typescript": "^5.3.3"
   }

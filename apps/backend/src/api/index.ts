@@ -86,9 +86,36 @@ app.get('/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 
+// Request timing middleware
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const startTime = Date.now();
+  
+  res.on('finish', async () => {
+    const duration = Date.now() - startTime;
+    
+    // Track API metrics
+    try {
+      const { trackAPIMetrics } = await import('../monitoring/cloudwatch.js');
+      await trackAPIMetrics(req.path, res.statusCode, duration);
+    } catch {
+      // Ignore CloudWatch failures
+    }
+  });
+  
+  next();
+});
+
 // Error handling
 app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
   logger.error('API error', err, { path: req.path, method: req.method });
+  
+  // Track error metrics
+  try {
+    const { putMetric } = require('../monitoring/cloudwatch.js');
+    putMetric('API.Errors', 1, 'Count', { Endpoint: req.path, StatusCode: String(res.statusCode) });
+  } catch {
+    // Ignore
+  }
   
   if (err instanceof APIError) {
     return res.status(err.statusCode).json({

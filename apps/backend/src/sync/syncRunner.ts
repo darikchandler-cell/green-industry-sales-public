@@ -109,38 +109,36 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     
     log.info('Sync completed', { totalOrders, totalItems, totalErrors, status });
     
-    // Send error email if there were failures
+    // Send alert emails for failures (using new alert system)
     if (!allSuccess && totalErrors > 0) {
       const errorStores = summaries.filter(s => !s.success || s.errors.length > 0);
-      const errorHtml = `
-        <html>
-          <head><style>
-            body { font-family: Arial, sans-serif; background: #1e293b; color: #f1f5f9; padding: 20px; }
-            h1 { color: #ef4444; }
-            .store { background: #334155; padding: 15px; margin: 10px 0; border-radius: 5px; }
-            .error { color: #fca5a5; }
-          </style></head>
-          <body>
-            <h1>Order Sync Errors</h1>
-            <p>Total Orders Processed: ${totalOrders}</p>
-            <p>Total Items Processed: ${totalItems}</p>
-            <p>Total Errors: ${totalErrors}</p>
-            ${errorStores.map(s => `
-              <div class="store">
-                <h3>${s.storeName} (${s.platform})</h3>
-                <p>Orders: ${s.ordersProcessed}, Items: ${s.itemsProcessed}</p>
-                ${s.errors.length > 0 ? `<div class="error"><strong>Errors:</strong><ul>${s.errors.map(e => `<li>${e}</li>`).join('')}</ul></div>` : ''}
-              </div>
-            `).join('')}
-          </body>
-        </html>
-      `;
       
-      await sendEmail(
-        config.alertEmailTo,
-        'Order Sync Errors - Green Industry Sales',
-        errorHtml
-      );
+      // Send individual alerts for each failed store
+      const { sendSyncFailureAlert } = await import('../monitoring/alerts.js');
+      
+      for (const store of errorStores) {
+        await sendSyncFailureAlert(
+          store.storeName,
+          store.platform,
+          store.errors.length,
+          store.ordersProcessed,
+          store.errors
+        );
+      }
+      
+      // If all stores failed, send critical alert
+      if (errorStores.length === summaries.length && totalOrders === 0) {
+        const { sendCriticalAlert } = await import('../monitoring/alerts.js');
+        await sendCriticalAlert(
+          'Complete Sync Failure',
+          'All store syncs failed. No orders were processed. Immediate attention required.',
+          [
+            { label: 'Total Stores', value: summaries.length },
+            { label: 'Failed Stores', value: errorStores.length },
+            { label: 'Total Errors', value: totalErrors },
+          ]
+        );
+      }
     }
     
     return {
@@ -162,32 +160,19 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
       });
     }
     
-    // Send error email
+    // Send critical alert for complete failure
     try {
-      const config = loadConfig();
-      const errorHtml = `
-        <html>
-          <head><style>
-            body { font-family: Arial, sans-serif; background: #1e293b; color: #f1f5f9; padding: 20px; }
-            h1 { color: #ef4444; }
-            .error { color: #fca5a5; background: #7f1d1d; padding: 15px; border-radius: 5px; }
-          </style></head>
-          <body>
-            <h1>Order Sync Failed</h1>
-            <div class="error">
-              <strong>Error:</strong> ${error instanceof Error ? error.message : 'Unknown error'}
-            </div>
-          </body>
-        </html>
-      `;
-      
-      await sendEmail(
-        config.alertEmailTo,
-        'Order Sync Failed - Green Industry Sales',
-        errorHtml
+      const { sendCriticalAlert } = await import('../monitoring/alerts.js');
+      await sendCriticalAlert(
+        'Order Sync System Failure',
+        'The order sync system encountered a fatal error and could not complete.',
+        [
+          { label: 'Error', value: error instanceof Error ? error.message : 'Unknown error' },
+          { label: 'Time', value: new Date().toISOString() },
+        ]
       );
-    } catch (emailError) {
-      log.error('Failed to send error email', emailError as Error);
+    } catch (alertError) {
+      log.error('Failed to send alert', alertError as Error);
     }
     
     return {

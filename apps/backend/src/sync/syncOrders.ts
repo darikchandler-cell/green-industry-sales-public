@@ -82,20 +82,33 @@ async function syncWooStore(
           });
         }
         
-        // Upsert order
+        // Upsert order with retry
         order.storeId = storeRecord.id;
         order.customerId = customerId;
         // Initialize shipping fields (will be updated by Shippo sync)
         order.shippingCostActual = null;
         order.shippingProfit = null;
-        const orderId = await upsertOrder(order);
         
-        // Replace order items
-        await replaceOrderItems(orderId, items);
+        const orderId = await retryWithBackoff(
+          () => upsertOrder(order),
+          { maxRetries: 2, baseDelay: 1000 },
+          { orderId: order.externalOrderId, store: store.code }
+        );
+        
+        // Replace order items with retry
+        await retryWithBackoff(
+          () => replaceOrderItems(orderId, items),
+          { maxRetries: 2, baseDelay: 1000 },
+          { orderId, itemCount: items.length }
+        );
         
         // Update customer stats if customer exists and order has revenue
         if (customerId && order.totalGross) {
-          await updateCustomerStats(customerId, order.placedAt, order.totalGross);
+          await retryWithBackoff(
+            () => updateCustomerStats(customerId, order.placedAt, order.totalGross!),
+            { maxRetries: 2, baseDelay: 500 },
+            { customerId }
+          );
         }
         
         ordersProcessed++;
@@ -108,15 +121,37 @@ async function syncWooStore(
         const errorMsg = `Failed to process order ${order.externalOrderId}: ${error instanceof Error ? error.message : 'Unknown error'}`;
         log.error(errorMsg, error as Error);
         errors.push(errorMsg);
+        
+        // If too many errors, stop processing to prevent cascade
+        if (errors.length > 10) {
+          log.error('Too many errors, stopping sync to prevent cascade', {
+            store: store.code,
+            errors: errors.length,
+          });
+          break;
+        }
       }
     }
     
-    // Update checkpoint
+    // Update checkpoint with retry
     if (ordersProcessed > 0) {
-      await updateSyncCheckpoint(storeRecord.id, latestDate);
+      await retryWithBackoff(
+        () => updateSyncCheckpoint(storeRecord.id, latestDate),
+        { maxRetries: 3, baseDelay: 1000 },
+        { storeId: storeRecord.id }
+      );
     }
     
-    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
+    const durationSeconds = (Date.now() - startTime) / 1000;
+    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length, durationSeconds });
+    
+    // Track metrics in CloudWatch
+    try {
+      const { trackSyncMetrics } = await import('../monitoring/cloudwatch.js');
+      await trackSyncMetrics('woocommerce', store.code, ordersProcessed, itemsProcessed, errors.length, durationSeconds);
+    } catch {
+      // Ignore CloudWatch failures
+    }
     
     return {
       storeCode: store.code,
@@ -129,6 +164,23 @@ async function syncWooStore(
     };
   } catch (error) {
     log.error('Store sync failed', error as Error);
+    
+    // Alert on complete failure
+    try {
+      const { sendCriticalAlert } = await import('../monitoring/alerts.js');
+      await sendCriticalAlert(
+        `WooCommerce Sync Failed: ${store.name}`,
+        `Complete sync failure for ${store.name}. No orders were processed.`,
+        [
+          { label: 'Store', value: store.name },
+          { label: 'Code', value: store.code },
+          { label: 'Error', value: error instanceof Error ? error.message : 'Unknown error' },
+        ]
+      );
+    } catch {
+      // Ignore alert failures
+    }
+    
     throw new SyncError(
       `Failed to sync WooCommerce store ${store.code}: ${error instanceof Error ? error.message : 'Unknown error'}`,
       store.code,
@@ -306,6 +358,7 @@ async function syncWalmartStore(
   config: Config
 ): Promise<SyncSummary> {
   const log = logger.child({ store: store.code, platform: 'walmart' });
+  const circuitBreaker = getCircuitBreaker('walmart');
   
   try {
     let storeRecord = await getStoreByCode('walmart', store.code);
@@ -320,7 +373,14 @@ async function syncWalmartStore(
     const lastSynced = await getSyncCheckpoint(storeRecord.id);
     const since = lastSynced || undefined;
     
-    const ordersData = await fetchWalmartOrders(store, since, undefined);
+    // Use circuit breaker and retry for API calls
+    const ordersData = await circuitBreaker.execute(() =>
+      retryWithBackoff(
+        () => fetchWalmartOrders(store, since, undefined),
+        { maxRetries: 3, baseDelay: 2000 },
+        { store: store.code, platform: 'walmart' }
+      )
+    );
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;

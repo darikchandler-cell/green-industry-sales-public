@@ -66,7 +66,7 @@ export default function DashboardPage() {
       <div>
         <h2 className="text-3xl font-bold tracking-tight">Dashboard</h2>
         <p className="text-muted-foreground">
-          Overview of your sales performance
+          Overview of your sales performance - Revenitic Light
         </p>
       </div>
 

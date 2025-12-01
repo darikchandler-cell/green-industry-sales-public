@@ -3,7 +3,7 @@ import './globals.css'
 import { Providers } from '@/components/providers'
 
 export const metadata: Metadata = {
-  title: 'Green Industry Sales - Sales Intelligence Platform',
+  title: 'Revenitic Light - Sales Intelligence Platform',
   description: 'Multi-channel sales intelligence and analytics',
 }
 
