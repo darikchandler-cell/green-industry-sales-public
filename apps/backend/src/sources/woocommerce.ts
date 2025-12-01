@@ -186,6 +186,9 @@ export async function fetchOrders(
       pricePerUnit: parseFloat(wooItem.price) || 0,
       lineSubtotal: parseFloat(wooItem.subtotal) || null,
       lineTotal: parseFloat(wooItem.total) || null,
+      cogsPerUnit: null, // Will be calculated during sync
+      lineCogs: null, // Will be calculated during sync
+      lineProfit: null, // Will be calculated during sync
       createdAt: new Date(),
     }));
     

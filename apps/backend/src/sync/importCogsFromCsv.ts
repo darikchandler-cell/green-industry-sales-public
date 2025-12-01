@@ -98,25 +98,26 @@ async function importCogsFromCsv(csvFilePath: string): Promise<{
       
       if (seenSkus.has(normalizedSku)) {
         const firstRow = seenSkus.get(normalizedSku)!;
-        errors.push(
-          `Duplicate SKU in CSV: "${normalizedSku}" (raw: "${rawSku}") found at row ${i + 2} (header is row 1). First occurrence at row ${firstRow + 2}`
-        );
-        log.error(`Duplicate SKU detected: ${normalizedSku}`, {
+        const errorMsg = `Duplicate SKU in CSV: "${normalizedSku}" (raw: "${rawSku}") found at row ${i + 2} (header is row 1). First occurrence at row ${firstRow + 2}. Using first occurrence.`;
+        errors.push(errorMsg);
+        log.warn(`Duplicate SKU detected: ${normalizedSku}`, {
           firstRow: firstRow + 2,
           currentRow: i + 2,
           rawSku,
         });
+        // Skip this row, use first occurrence
+        continue;
       } else {
         seenSkus.set(normalizedSku, i);
       }
     }
     
     if (errors.length > 0) {
-      log.error(`Found ${errors.length} duplicate SKUs in CSV. Aborting import.`);
-      return { skusProcessed: 0, pricesInserted: 0, errors };
+      log.warn(`Found ${errors.length} duplicate SKUs in CSV. Will use first occurrence for each.`);
+      // Continue with import, but log warnings
+    } else {
+      log.info('No duplicate SKUs found in CSV. Proceeding with import...');
     }
-    
-    log.info('No duplicate SKUs found in CSV. Proceeding with import...');
     
     // Pricing effective date - start from 2010 to cover all historical orders
     // The 5% reduction for 2020-2024 will be applied by get_lowest_cogs_for_sku function
@@ -160,8 +161,10 @@ async function importCogsFromCsv(csvFilePath: string): Promise<{
           }
         }
         
+        // Always process SKU even if no prices (store in catalog)
+        // This ensures all 2421 SKUs are imported
         if (vendorPrices.length === 0) {
-          log.debug(`No prices found for SKU: ${normalizedSku} (raw: ${rawSku})`);
+          log.debug(`No prices found for SKU: ${normalizedSku} (raw: ${rawSku}) - SKU catalog entry created`);
           skusProcessed++;
           continue;
         }

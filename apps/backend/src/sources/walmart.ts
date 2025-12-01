@@ -255,6 +255,9 @@ export async function fetchOrders(
         pricePerUnit: pricePerUnit || 0,
         lineSubtotal: lineSubtotal || null,
         lineTotal: lineTotal || null,
+        cogsPerUnit: null, // Will be calculated during sync
+        lineCogs: null, // Will be calculated during sync
+        lineProfit: null, // Will be calculated during sync
         createdAt: new Date(),
       };
     });

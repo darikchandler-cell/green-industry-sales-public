@@ -214,6 +214,9 @@ export async function fetchOrders(
       pricePerUnit: parseFloat(shopifyItem.price) || 0,
       lineSubtotal: parseFloat(shopifyItem.subtotal_price) || null,
       lineTotal: parseFloat(shopifyItem.subtotal_price) - parseFloat(shopifyItem.total_discount || '0') || null,
+      cogsPerUnit: null, // Will be calculated during sync
+      lineCogs: null, // Will be calculated during sync
+      lineProfit: null, // Will be calculated during sync
       createdAt: new Date(),
     }));
     

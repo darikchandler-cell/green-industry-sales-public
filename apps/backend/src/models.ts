@@ -99,6 +99,9 @@ export interface OrderItem {
   pricePerUnit: number;
   lineSubtotal: number | null;
   lineTotal: number | null;
+  cogsPerUnit: number | null;
+  lineCogs: number | null;
+  lineProfit: number | null;
   createdAt: Date;
 }
 

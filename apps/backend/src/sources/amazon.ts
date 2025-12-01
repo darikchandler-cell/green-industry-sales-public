@@ -291,6 +291,9 @@ export async function fetchOrders(
       lineTotal: (parseFloat(amazonItem.ItemPrice?.Amount || '0') + 
                   parseFloat(amazonItem.ShippingPrice?.Amount || '0') +
                   parseFloat(amazonItem.ItemTax?.Amount || '0')) * (amazonItem.QuantityOrdered || 0) || null,
+      cogsPerUnit: null, // Will be calculated during sync
+      lineCogs: null, // Will be calculated during sync
+      lineProfit: null, // Will be calculated during sync
       createdAt: new Date(),
     }));
     

@@ -72,7 +72,12 @@ function authenticate(req: Request, res: Response, next: NextFunction): void {
   next();
 }
 
-// Apply auth to all routes
+// Health check (no auth required) - must be before auth middleware
+app.get('/health', (req: Request, res: Response) => {
+  res.json({ status: 'ok', timestamp: new Date().toISOString() });
+});
+
+// Apply auth to all other routes
 app.use(authenticate);
 
 // Routes
@@ -80,11 +85,6 @@ app.use('/metrics', metricsRoutes);
 app.use('/sku', skuRoutes);
 app.use('/orders', ordersRoutes);
 app.use('/customers', customersRoutes);
-
-// Health check (no auth required)
-app.get('/health', (req: Request, res: Response) => {
-  res.json({ status: 'ok', timestamp: new Date().toISOString() });
-});
 
 // Request timing middleware
 app.use((req: Request, res: Response, next: NextFunction) => {

@@ -1,8 +1,10 @@
 /**
- * Alert Email Builder
+ * Alert Email Builder (MJML)
  * 
- * Creates beautiful Tailwind-style HTML emails for system alerts
+ * Creates beautiful MJML-based HTML emails for system alerts
  */
+
+import { mjmlToHtml, buildStoreUrlsFooter, type StoreInfo } from './mjmlBuilder.js';
 
 export interface AlertData {
   severity: 'critical' | 'warning' | 'info';
@@ -15,6 +17,7 @@ export interface AlertData {
   timestamp: Date;
   actionUrl?: string;
   actionText?: string;
+  stores?: StoreInfo[];
 }
 
 export function buildAlertEmail(alert: AlertData): { html: string; text: string } {
@@ -46,171 +49,94 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
     timeStyle: 'short',
   });
 
-  const html = `
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${alert.title}</title>
-  <style>
-    /* Tailwind-inspired utility classes */
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      line-height: 1.6;
-      color: #1f2937;
-      background-color: #f9fafb;
-    }
-    .container {
-      max-width: 600px;
-      margin: 0 auto;
-      background-color: #ffffff;
-    }
-    .header {
-      background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-      padding: 32px 24px;
-      text-align: center;
-    }
-    .header h1 {
-      color: #ffffff;
-      font-size: 24px;
-      font-weight: 600;
-      margin-bottom: 8px;
-    }
-    .header .subtitle {
-      color: #cbd5e1;
-      font-size: 14px;
-    }
-    .alert-banner {
-      background-color: ${colors.bg};
-      border-left: 4px solid ${colors.border};
-      padding: 20px 24px;
-      margin: 0;
-    }
-    .alert-banner .icon {
-      font-size: 32px;
-      margin-bottom: 12px;
-    }
-    .alert-banner .title {
-      color: #ffffff;
-      font-size: 20px;
-      font-weight: 600;
-      margin-bottom: 8px;
-    }
-    .alert-banner .message {
-      color: ${colors.text};
-      font-size: 15px;
-      line-height: 1.6;
-    }
-    .content {
-      padding: 24px;
-    }
-    .details-grid {
-      display: grid;
-      gap: 16px;
-      margin: 24px 0;
-    }
-    .detail-item {
-      background-color: #f9fafb;
-      border: 1px solid #e5e7eb;
-      border-radius: 8px;
-      padding: 16px;
-    }
-    .detail-label {
-      font-size: 12px;
-      font-weight: 600;
-      color: #6b7280;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      margin-bottom: 4px;
-    }
-    .detail-value {
-      font-size: 16px;
-      color: #1f2937;
-      font-weight: 500;
-    }
-    .action-button {
-      display: inline-block;
-      background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
-      color: #ffffff;
-      text-decoration: none;
-      padding: 12px 24px;
-      border-radius: 6px;
-      font-weight: 600;
-      font-size: 14px;
-      margin-top: 16px;
-      text-align: center;
-    }
-    .footer {
-      background-color: #f9fafb;
-      border-top: 1px solid #e5e7eb;
-      padding: 24px;
-      text-align: center;
-      font-size: 12px;
-      color: #6b7280;
-    }
-    .timestamp {
-      color: #9ca3af;
-      font-size: 13px;
-      margin-top: 16px;
-      padding-top: 16px;
-      border-top: 1px solid #e5e7eb;
-    }
-  </style>
-</head>
-<body>
-  <div class="container">
-    <!-- Header -->
-    <div class="header">
-      <h1>Green Industry Sales</h1>
-      <div class="subtitle">System Alert</div>
-    </div>
-
-    <!-- Alert Banner -->
-    <div class="alert-banner">
-      <div class="icon">${colors.icon}</div>
-      <div class="title">${alert.title}</div>
-      <div class="message">${alert.message}</div>
-    </div>
-
-    <!-- Content -->
-    <div class="content">
-      ${alert.details && alert.details.length > 0 ? `
-      <div class="details-grid">
+  const detailsSection = alert.details && alert.details.length > 0 ? `
+    <mj-section background-color="#1e293b" padding="20px">
+      <mj-column>
         ${alert.details.map(detail => `
-        <div class="detail-item">
-          <div class="detail-label">${detail.label}</div>
-          <div class="detail-value">${detail.value}</div>
-        </div>
+          <mj-text padding="10px 0" font-size="14px">
+            <span style="color: #94a3b8; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px;">${detail.label}:</span>
+            <span style="color: #f1f5f9; font-weight: 500; margin-left: 8px;">${detail.value}</span>
+          </mj-text>
         `).join('')}
-      </div>
-      ` : ''}
+      </mj-column>
+    </mj-section>
+  ` : '';
 
-      ${alert.actionUrl && alert.actionText ? `
-      <div style="text-align: center;">
-        <a href="${alert.actionUrl}" class="action-button">${alert.actionText}</a>
-      </div>
-      ` : ''}
+  const actionButton = alert.actionUrl && alert.actionText ? `
+    <mj-section background-color="#1e293b" padding="20px">
+      <mj-column>
+        <mj-button background-color="#3b82f6" color="#ffffff" href="${alert.actionUrl}" font-size="14px" font-weight="600" border-radius="6px" padding="12px 24px">
+          ${alert.actionText}
+        </mj-button>
+      </mj-column>
+    </mj-section>
+  ` : '';
 
-      <div class="timestamp">
-        Alert generated: ${timestamp} UTC
-      </div>
-    </div>
+  const storeUrlsFooter = buildStoreUrlsFooter(alert.stores || []);
 
-    <!-- Footer -->
-    <div class="footer">
-      <p>This is an automated alert from the Green Industry Sales Platform.</p>
-      <p style="margin-top: 8px;">If you believe this is an error, please contact the development team.</p>
-    </div>
-  </div>
-</body>
-</html>
+  const mjml = `
+    <mjml>
+      <mj-head>
+        <mj-title>${alert.title} - Green Industry Sales</mj-title>
+      </mj-head>
+      <mj-body background-color="#0f172a">
+        <!-- Header -->
+        <mj-section background-color="#1e293b" padding="32px 24px">
+          <mj-column>
+            <mj-text align="center" font-size="24px" font-weight="600" color="#ffffff" padding-bottom="8px">
+              Green Industry Sales
+            </mj-text>
+            <mj-text align="center" font-size="14px" color="#cbd5e1">
+              System Alert
+            </mj-text>
+          </mj-column>
+        </mj-section>
+
+        <!-- Alert Banner -->
+        <mj-section background-color="${colors.bg}" padding="20px 24px">
+          <mj-column>
+            <mj-text align="center" font-size="32px" padding-bottom="12px">
+              ${colors.icon}
+            </mj-text>
+            <mj-text align="center" font-size="20px" font-weight="600" color="#ffffff" padding-bottom="8px">
+              ${alert.title}
+            </mj-text>
+            <mj-text align="center" font-size="15px" color="${colors.text}" line-height="1.6">
+              ${alert.message}
+            </mj-text>
+          </mj-column>
+        </mj-section>
+
+        ${detailsSection}
+
+        ${actionButton}
+
+        <!-- Timestamp -->
+        <mj-section background-color="#1e293b" padding="20px">
+          <mj-column>
+            <mj-divider border-color="#334155" border-width="1px" padding="16px 0" />
+            <mj-text align="center" font-size="13px" color="#9ca3af">
+              Alert generated: ${timestamp} UTC
+            </mj-text>
+          </mj-column>
+        </mj-section>
+
+        ${storeUrlsFooter}
+
+        <!-- Footer -->
+        <mj-section background-color="#0f172a" padding="24px">
+          <mj-column>
+            <mj-text align="center" font-size="12px" color="#64748b" line-height="1.6">
+              <p>This is an automated alert from the Green Industry Sales Platform.</p>
+              <p style="margin-top: 8px;">If you believe this is an error, please contact the development team.</p>
+            </mj-text>
+          </mj-column>
+        </mj-section>
+      </mj-body>
+    </mjml>
   `.trim();
+
+  const html = mjmlToHtml(mjml);
 
   const text = `
 ${colors.icon} ${alert.title}
@@ -228,4 +154,3 @@ This is an automated alert from the Green Industry Sales Platform.
 
   return { html, text };
 }
-
