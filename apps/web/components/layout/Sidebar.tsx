@@ -94,31 +94,6 @@ export function Sidebar() {
           </nav>
         </div>
       </aside>
-
-      {/* Bottom navigation for mobile */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-border z-50 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-        <div className="grid grid-cols-5 h-16">
-          {navigation.map((item) => {
-            const Icon = item.icon;
-            const isActive = pathname === item.href;
-            return (
-              <Link
-                key={item.name}
-                href={item.href}
-                className={cn(
-                  'flex flex-col items-center justify-center text-xs font-medium transition-colors',
-                  isActive 
-                    ? 'text-primary' 
-                    : 'text-muted-foreground'
-                )}
-              >
-                <Icon className="h-5 w-5 mb-1" />
-                <span className="hidden sm:inline">{item.name}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
     </>
   );
 }
