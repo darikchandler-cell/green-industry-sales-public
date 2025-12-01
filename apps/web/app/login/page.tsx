@@ -29,8 +29,8 @@ function LoginForm() {
       if (result?.error) {
         setError('Invalid email or password');
       } else {
-        router.push(callbackUrl);
-        router.refresh();
+        // Use window.location for full page reload to ensure session cookie is read
+        window.location.href = callbackUrl;
       }
     } catch (err) {
       setError('An error occurred. Please try again.');
