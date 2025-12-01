@@ -81,15 +81,26 @@ async function getWalmartToken(
     throw new Error(`Walmart token error (${response.status}): ${errorText}`);
   }
   
-  // Check if response is JSON before parsing
-  const contentType = response.headers.get('content-type');
-  if (!contentType || !contentType.includes('application/json')) {
-    const text = await response.text();
-    throw new Error(`Walmart token error: Expected JSON but got ${contentType}. Response: ${text.substring(0, 200)}`);
+  // Walmart API returns XML, not JSON
+  const contentType = response.headers.get('content-type') || '';
+  const responseText = await response.text();
+  
+  if (contentType.includes('application/xml') || contentType.includes('text/xml') || responseText.trim().startsWith('<')) {
+    // Parse XML response
+    const accessTokenMatch = responseText.match(/<accessToken>([^<]+)<\/accessToken>/);
+    if (accessTokenMatch && accessTokenMatch[1]) {
+      return accessTokenMatch[1];
+    }
+    throw new Error(`Walmart token error: Could not extract accessToken from XML response: ${responseText.substring(0, 200)}`);
   }
   
-  const data = await response.json() as WalmartTokenResponse;
-  return data.access_token;
+  // Try JSON as fallback
+  try {
+    const data = await JSON.parse(responseText) as WalmartTokenResponse;
+    return data.access_token;
+  } catch {
+    throw new Error(`Walmart token error: Could not parse response as JSON or XML: ${responseText.substring(0, 200)}`);
+  }
 }
 
 /**

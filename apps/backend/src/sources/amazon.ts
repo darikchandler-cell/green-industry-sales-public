@@ -153,7 +153,7 @@ async function fetchAmazonOrderItems(
 ): Promise<AmazonOrder['OrderItems']> {
   const region = store.region || 'us-east-1';
   const url = new URL(
-    `https://sellingpartnerapi-${store.region}.amazon.com/orders/v0/orders/${orderId}/orderItems`
+    `https://sellingpartnerapi-${region}.amazon.com/orders/v0/orders/${orderId}/orderItems`
   );
   
   const response = await fetch(url.toString(), {
