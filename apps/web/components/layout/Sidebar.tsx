@@ -11,6 +11,7 @@ import {
   BarChart3,
   FileText,
   MessageSquare,
+  Link2,
   Menu,
   X,
   Key,
