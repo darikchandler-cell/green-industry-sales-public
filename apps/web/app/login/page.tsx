@@ -42,8 +42,10 @@ function LoginForm() {
         setError('Invalid email or password');
         setLoading(false);
       } else if (result?.ok) {
-        // Successful login - redirect to dashboard
-        window.location.href = callbackUrl;
+        // Successful login - wait a moment for session cookie to be set, then redirect
+        setTimeout(() => {
+          window.location.href = callbackUrl;
+        }, 100);
       } else {
         setError('An unexpected error occurred');
         setLoading(false);

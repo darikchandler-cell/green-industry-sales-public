@@ -18,6 +18,7 @@ if (!authSecret) {
 export const { handlers, signIn, signOut, auth } = NextAuth({
   secret: authSecret,
   trustHost: true, // Required for Vercel deployments
+  basePath: '/api/auth', // Explicit base path
   providers: [
     Credentials({
       credentials: {
@@ -83,12 +84,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   cookies: {
     sessionToken: {
-      name: `next-auth.session-token`,
+      name: `authjs.session-token`,
       options: {
         httpOnly: true,
         sameSite: 'lax',
         path: '/',
-        secure: process.env.NODE_ENV === 'production',
+        secure: true, // Always secure in production (Vercel uses HTTPS)
       },
     },
   },
