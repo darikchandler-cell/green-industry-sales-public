@@ -170,9 +170,10 @@ export function CredentialsClient() {
     isActive: true,
   });
 
-  const { data: credentials, isLoading } = useQuery({
+  const { data: credentials, isLoading, error: credentialsError } = useQuery({
     queryKey: ['credentials'],
     queryFn: fetchCredentials,
+    retry: 2,
   });
 
   // Test connections when credentials load
@@ -197,6 +198,7 @@ export function CredentialsClient() {
         }
       });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [credentials]);
 
   const { data: viewingCredential } = useQuery({
@@ -523,6 +525,23 @@ export function CredentialsClient() {
     return (
       <div className="flex items-center justify-center h-64">
         <div className="text-muted-foreground">Loading credentials...</div>
+      </div>
+    );
+  }
+
+  if (credentialsError) {
+    return (
+      <div className="flex flex-col items-center justify-center h-64 space-y-4">
+        <div className="text-destructive font-medium">Failed to load credentials</div>
+        <div className="text-sm text-muted-foreground">
+          {credentialsError instanceof Error ? credentialsError.message : 'Unknown error'}
+        </div>
+        <button
+          onClick={() => queryClient.invalidateQueries({ queryKey: ['credentials'] })}
+          className="px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90"
+        >
+          Retry
+        </button>
       </div>
     );
   }
