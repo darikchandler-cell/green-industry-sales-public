@@ -41,10 +41,23 @@ After setup, deploy the backup Lambda:
 ./scripts/deploy-backup-lambda.sh
 ```
 
-**Note**: The backup Lambda requires `pg_dump` which is not available in standard Node.js Lambda runtime. Options:
-- Use a Lambda Layer with PostgreSQL client tools
-- Use a container image Lambda
-- Rely on Neon's built-in PITR (automatic, 7-30 days depending on plan)
+**Note**: The backup Lambda requires `pg_dump` which is not available in standard Node.js Lambda runtime.
+
+**Solutions:**
+1. **Create Lambda Layer** (Recommended):
+   ```bash
+   ./scripts/create-pg-layer.sh
+   ./scripts/update-backup-lambda-layer.sh
+   ```
+
+2. **Use SQL-based backup** (Alternative, no pg_dump needed):
+   - Use `apps/backend/src/backup/sqlBackup.ts` instead
+   - Works with standard Lambda runtime
+   - See `docs/BACKUP_BLOCKER_EXPLANATION.md` for details
+
+3. **Rely on Neon PITR** (Simplest):
+   - Neon's built-in Point-in-Time Recovery (automatic, 7-30 days)
+   - No Lambda function needed
 
 ## AWS Resources Setup
 

@@ -32,16 +32,24 @@ function LoginForm() {
     setLoading(true);
 
     try {
-      // With redirect: true, signIn will handle the redirect automatically
-      // If there's an error, it will redirect back to login with an error parameter
-      await signIn('credentials', {
+      const result = await signIn('credentials', {
         email,
         password,
-        redirect: true,
-        callbackUrl,
+        redirect: false,
       });
-      // This code should not be reached if redirect is true
+
+      if (result?.error) {
+        setError('Invalid email or password');
+        setLoading(false);
+      } else if (result?.ok) {
+        // Successful login - redirect to dashboard
+        window.location.href = callbackUrl;
+      } else {
+        setError('An unexpected error occurred');
+        setLoading(false);
+      }
     } catch (err) {
+      console.error('Login error:', err);
       setError('An error occurred. Please try again.');
       setLoading(false);
     }
