@@ -9,6 +9,7 @@ import {
   CreditCard,
   Users,
   BarChart3,
+  FileText,
   Menu,
   X,
 } from 'lucide-react';
@@ -20,6 +21,7 @@ const navigation = [
   { name: 'Custom Orders', href: '/dashboard/custom-orders', icon: CreditCard },
   { name: 'Customers', href: '/dashboard/customers', icon: Users },
   { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
+  { name: 'Reports', href: '/dashboard/reports', icon: FileText },
 ];
 
 export function Sidebar() {

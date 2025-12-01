@@ -1,0 +1,646 @@
+'use client';
+
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { format, subDays, startOfToday } from 'date-fns';
+import { 
+  TrendingDown, 
+  TrendingUp, 
+  CheckCircle, 
+  XCircle, 
+  Clock,
+  Users,
+  Store,
+  Package,
+  AlertCircle
+} from 'lucide-react';
+import type { APIResponse } from '@/lib/types';
+
+interface RefundData {
+  summary: {
+    totalOrders: number;
+    successfulOrders: number;
+    successfulRevenue: number;
+    refundedOrders: number;
+    refundedRevenue: number;
+    pendingOrders: number;
+    pendingRevenue: number;
+    refundRate: number;
+    fulfillmentRate: number;
+  };
+  byStatus: Array<{
+    status: string;
+    orders: number;
+    revenue: number;
+  }>;
+}
+
+interface CustomerSegmentation {
+  segments: Array<{
+    segment: string;
+    customerCount: number;
+    totalRevenue: number;
+    avgRevenue: number;
+    totalOrders: number;
+  }>;
+  acquisition: Array<{
+    month: string;
+    newCustomers: number;
+    firstOrderRevenue: number;
+  }>;
+  ltvDistribution: Array<{
+    range: string;
+    customerCount: number;
+    totalRevenue: number;
+  }>;
+}
+
+interface PlatformComparison {
+  byPlatform: Array<{
+    platform: string;
+    stores: number;
+    revenue: number;
+    orders: number;
+    unitsSold: number;
+    avgOrderValue: number;
+  }>;
+  byStore: Array<{
+    storeId: number;
+    storeCode: string;
+    storeName: string;
+    platform: string;
+    revenue: number;
+    orders: number;
+    unitsSold: number;
+    grossProfit: number;
+    marginPercent: number;
+    avgOrderValue: number;
+  }>;
+}
+
+interface CatalogData {
+  catalog: Array<{
+    sku: string;
+    title: string | null;
+    category: string | null;
+    totalRevenue: number;
+    totalUnits: number;
+    totalOrders: number;
+    firstSale: Date | null;
+    lastSale: Date | null;
+    currentCogs: number | null;
+    currentListPrice: number | null;
+  }>;
+  byCategory: Array<{
+    category: string;
+    skuCount: number;
+    totalRevenue: number;
+    totalUnits: number;
+  }>;
+  inactiveSkus: Array<{
+    sku: string;
+    title: string | null;
+    category: string | null;
+  }>;
+}
+
+interface SyncStatus {
+  health: {
+    totalSyncs: number;
+    successfulSyncs: number;
+    failedSyncs: number;
+    successRate: number;
+    avgDurationSeconds: number;
+  };
+  recentSyncs: Array<{
+    id: number;
+    runType: string;
+    startedAt: Date;
+    finishedAt: Date | null;
+    status: string;
+    duration: number | null;
+    details: any;
+  }>;
+  checkpoints: Array<{
+    storeId: number;
+    storeCode: string;
+    storeName: string;
+    platform: string;
+    lastSyncedAt: Date;
+    hoursSinceSync: number;
+  }>;
+}
+
+async function fetchRefunds(from: string, to: string): Promise<RefundData> {
+  const response = await fetch(`/api/metrics/refunds?from=${from}&to=${to}`);
+  const result: APIResponse<RefundData> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch refund analysis');
+  }
+  return result.data;
+}
+
+async function fetchCustomerSegmentation(from?: string, to?: string): Promise<CustomerSegmentation> {
+  const params = new URLSearchParams();
+  if (from) params.set('from', from);
+  if (to) params.set('to', to);
+  const response = await fetch(`/api/metrics/customer-segmentation?${params}`);
+  const result: APIResponse<CustomerSegmentation> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch customer segmentation');
+  }
+  return result.data;
+}
+
+async function fetchPlatformComparison(from: string, to: string): Promise<PlatformComparison> {
+  const response = await fetch(`/api/metrics/platform-comparison?from=${from}&to=${to}`);
+  const result: APIResponse<PlatformComparison> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch platform comparison');
+  }
+  return result.data;
+}
+
+async function fetchCatalog(): Promise<CatalogData> {
+  const response = await fetch('/api/metrics/catalog?limit=50');
+  const result: APIResponse<CatalogData> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch catalog');
+  }
+  return result.data;
+}
+
+async function fetchSyncStatus(): Promise<SyncStatus> {
+  const response = await fetch('/api/metrics/sync-status');
+  const result: APIResponse<SyncStatus> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch sync status');
+  }
+  return result.data;
+}
+
+const formatCurrency = (value: number) => {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(value);
+};
+
+export function ReportsClient() {
+  const today = startOfToday();
+  const defaultFrom = format(subDays(today, 30), 'yyyy-MM-dd');
+  const defaultTo = format(today, 'yyyy-MM-dd');
+
+  const [dateFrom, setDateFrom] = useState(defaultFrom);
+  const [dateTo, setDateTo] = useState(defaultTo);
+
+  const { data: refunds, isLoading: refundsLoading } = useQuery({
+    queryKey: ['refunds', dateFrom, dateTo],
+    queryFn: () => fetchRefunds(dateFrom, dateTo),
+  });
+
+  const { data: segmentation, isLoading: segmentationLoading } = useQuery({
+    queryKey: ['segmentation', dateFrom, dateTo],
+    queryFn: () => fetchCustomerSegmentation(dateFrom, dateTo),
+  });
+
+  const { data: platformComparison, isLoading: platformLoading } = useQuery({
+    queryKey: ['platformComparison', dateFrom, dateTo],
+    queryFn: () => fetchPlatformComparison(dateFrom, dateTo),
+  });
+
+  const { data: catalog, isLoading: catalogLoading } = useQuery({
+    queryKey: ['catalog'],
+    queryFn: () => fetchCatalog(),
+  });
+
+  const { data: syncStatus, isLoading: syncLoading } = useQuery({
+    queryKey: ['syncStatus'],
+    queryFn: () => fetchSyncStatus(),
+    refetchInterval: 30000, // Refresh every 30 seconds
+  });
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          Business Reports
+        </h2>
+        <p className="text-muted-foreground mt-1">
+          Comprehensive operational and financial reports
+        </p>
+      </div>
+
+      <DateRangePicker
+        from={dateFrom}
+        to={dateTo}
+        onChange={(from, to) => {
+          setDateFrom(from);
+          setDateTo(to);
+        }}
+      />
+
+      {/* Refund & Fulfillment Analysis */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <TrendingDown className="h-5 w-5" />
+            Refund & Order Fulfillment Analysis
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {refundsLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : refunds ? (
+            <div className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-4">
+                <div className="p-4 rounded-lg border bg-emerald-500/10 border-emerald-500/20">
+                  <div className="text-sm text-muted-foreground">Fulfillment Rate</div>
+                  <div className="text-2xl font-bold text-emerald-600">
+                    {refunds.summary.fulfillmentRate.toFixed(1)}%
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {refunds.summary.successfulOrders} / {refunds.summary.totalOrders} orders
+                  </div>
+                </div>
+                <div className="p-4 rounded-lg border bg-red-500/10 border-red-500/20">
+                  <div className="text-sm text-muted-foreground">Refund Rate</div>
+                  <div className="text-2xl font-bold text-red-600">
+                    {refunds.summary.refundRate.toFixed(1)}%
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {refunds.summary.refundedOrders} refunded
+                  </div>
+                </div>
+                <div className="p-4 rounded-lg border bg-blue-500/10 border-blue-500/20">
+                  <div className="text-sm text-muted-foreground">Successful Revenue</div>
+                  <div className="text-xl font-bold">{formatCurrency(refunds.summary.successfulRevenue)}</div>
+                </div>
+                <div className="p-4 rounded-lg border bg-orange-500/10 border-orange-500/20">
+                  <div className="text-sm text-muted-foreground">Refunded Revenue</div>
+                  <div className="text-xl font-bold text-red-600">
+                    {formatCurrency(refunds.summary.refundedRevenue)}
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3">Status Breakdown</h4>
+                <div className="space-y-2">
+                  {refunds.byStatus.map((status) => (
+                    <div
+                      key={status.status}
+                      className="flex justify-between items-center p-3 rounded-lg border"
+                    >
+                      <div>
+                        <Badge variant="outline" className="mb-1">
+                          {status.status}
+                        </Badge>
+                        <div className="text-sm text-muted-foreground">{status.orders} orders</div>
+                      </div>
+                      <div className="text-right font-semibold">
+                        {formatCurrency(status.revenue)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No refund data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Customer Segmentation */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Users className="h-5 w-5" />
+            Customer Segmentation
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {segmentationLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : segmentation ? (
+            <div className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-4">
+                {segmentation.segments.map((segment) => (
+                  <div key={segment.segment} className="p-4 rounded-lg border">
+                    <div className="text-sm font-medium mb-2">{segment.segment}</div>
+                    <div className="text-2xl font-bold">{segment.customerCount}</div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {formatCurrency(segment.avgRevenue)} avg LTV
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {formatCurrency(segment.totalRevenue)} total
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3">LTV Distribution</h4>
+                <div className="grid gap-2 md:grid-cols-3">
+                  {segmentation.ltvDistribution.map((ltv) => (
+                    <div key={ltv.range} className="p-3 rounded-lg border">
+                      <div className="font-medium">{ltv.range}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {ltv.customerCount} customers
+                      </div>
+                      <div className="text-sm font-semibold mt-1">
+                        {formatCurrency(ltv.totalRevenue)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No segmentation data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Platform Comparison */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Store className="h-5 w-5" />
+            Platform & Store Performance
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {platformLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : platformComparison ? (
+            <div className="space-y-6">
+              <div>
+                <h4 className="font-semibold mb-3">By Platform</h4>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left p-2">Platform</th>
+                        <th className="text-right p-2">Stores</th>
+                        <th className="text-right p-2">Revenue</th>
+                        <th className="text-right p-2">Orders</th>
+                        <th className="text-right p-2">Avg Order Value</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {platformComparison.byPlatform.map((platform) => (
+                        <tr key={platform.platform} className="border-b hover:bg-slate-50">
+                          <td className="p-2 font-medium">{platform.platform}</td>
+                          <td className="p-2 text-right">{platform.stores}</td>
+                          <td className="p-2 text-right font-semibold">
+                            {formatCurrency(platform.revenue)}
+                          </td>
+                          <td className="p-2 text-right">{platform.orders}</td>
+                          <td className="p-2 text-right">
+                            {formatCurrency(platform.avgOrderValue)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3">By Store (Top 10)</h4>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
+                      <tr className="border-b">
+                        <th className="text-left p-2">Store</th>
+                        <th className="text-left p-2">Platform</th>
+                        <th className="text-right p-2">Revenue</th>
+                        <th className="text-right p-2">Profit</th>
+                        <th className="text-right p-2">Margin %</th>
+                        <th className="text-right p-2">AOV</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {platformComparison.byStore.slice(0, 10).map((store) => (
+                        <tr key={store.storeId} className="border-b hover:bg-slate-50">
+                          <td className="p-2 font-medium">{store.storeName}</td>
+                          <td className="p-2">
+                            <Badge variant="outline">{store.platform}</Badge>
+                          </td>
+                          <td className="p-2 text-right font-semibold">
+                            {formatCurrency(store.revenue)}
+                          </td>
+                          <td className="p-2 text-right text-emerald-600">
+                            {formatCurrency(store.grossProfit)}
+                          </td>
+                          <td className="p-2 text-right">
+                            <Badge
+                              variant={store.marginPercent >= 30 ? 'default' : 'outline'}
+                              className={store.marginPercent >= 30 ? 'bg-emerald-500' : ''}
+                            >
+                              {store.marginPercent.toFixed(1)}%
+                            </Badge>
+                          </td>
+                          <td className="p-2 text-right">
+                            {formatCurrency(store.avgOrderValue)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No platform data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Catalog Analysis */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5" />
+            Product Catalog Analysis
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {catalogLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : catalog ? (
+            <div className="space-y-6">
+              <div>
+                <h4 className="font-semibold mb-3">By Category</h4>
+                <div className="grid gap-2 md:grid-cols-3">
+                  {catalog.byCategory.map((category) => (
+                    <div key={category.category} className="p-3 rounded-lg border">
+                      <div className="font-medium">{category.category}</div>
+                      <div className="text-sm text-muted-foreground">
+                        {category.skuCount} SKUs
+                      </div>
+                      <div className="text-sm font-semibold mt-1">
+                        {formatCurrency(category.totalRevenue)}
+                      </div>
+                      <div className="text-xs text-muted-foreground">
+                        {category.totalUnits.toLocaleString()} units
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {catalog.inactiveSkus.length > 0 && (
+                <div>
+                  <h4 className="font-semibold mb-3">Inactive SKUs (No Sales)</h4>
+                  <div className="text-sm text-muted-foreground">
+                    {catalog.inactiveSkus.length} SKUs with no sales history
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No catalog data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Sync Status Monitoring */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertCircle className="h-5 w-5" />
+            Sync Status & Health Monitoring
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {syncLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : syncStatus ? (
+            <div className="space-y-6">
+              <div className="grid gap-4 md:grid-cols-4">
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm text-muted-foreground">Success Rate</div>
+                  <div className="text-2xl font-bold text-emerald-600">
+                    {syncStatus.health.successRate.toFixed(1)}%
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {syncStatus.health.successfulSyncs} / {syncStatus.health.totalSyncs} syncs
+                  </div>
+                </div>
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm text-muted-foreground">Failed Syncs</div>
+                  <div className="text-2xl font-bold text-red-600">
+                    {syncStatus.health.failedSyncs}
+                  </div>
+                </div>
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm text-muted-foreground">Avg Duration</div>
+                  <div className="text-2xl font-bold">
+                    {Math.round(syncStatus.health.avgDurationSeconds)}s
+                  </div>
+                </div>
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm text-muted-foreground">Active Stores</div>
+                  <div className="text-2xl font-bold">{syncStatus.checkpoints.length}</div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3">Store Sync Status</h4>
+                <div className="space-y-2">
+                  {syncStatus.checkpoints.map((checkpoint) => {
+                    const isStale = checkpoint.hoursSinceSync > 24;
+                    return (
+                      <div
+                        key={checkpoint.storeId}
+                        className={`flex justify-between items-center p-3 rounded-lg border ${
+                          isStale ? 'border-orange-500/50 bg-orange-500/10' : ''
+                        }`}
+                      >
+                        <div>
+                          <div className="font-medium">{checkpoint.storeName}</div>
+                          <div className="text-sm text-muted-foreground">
+                            <Badge variant="outline" className="mr-2">
+                              {checkpoint.platform}
+                            </Badge>
+                            Last synced: {format(new Date(checkpoint.lastSyncedAt), 'MMM dd, yyyy HH:mm')}
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          {isStale ? (
+                            <Badge variant="destructive">
+                              {checkpoint.hoursSinceSync}h ago
+                            </Badge>
+                          ) : (
+                            <Badge variant="default" className="bg-emerald-500">
+                              <CheckCircle className="h-3 w-3 mr-1" />
+                              Active
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h4 className="font-semibold mb-3">Recent Sync Logs</h4>
+                <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {syncStatus.recentSyncs.map((sync) => (
+                    <div
+                      key={sync.id}
+                      className="flex justify-between items-center p-2 rounded border text-sm"
+                    >
+                      <div>
+                        <div className="font-medium">{sync.runType}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {format(new Date(sync.startedAt), 'MMM dd, HH:mm')}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {sync.status === 'success' ? (
+                          <Badge variant="default" className="bg-emerald-500">
+                            <CheckCircle className="h-3 w-3 mr-1" />
+                            Success
+                          </Badge>
+                        ) : sync.status === 'failed' ? (
+                          <Badge variant="destructive">
+                            <XCircle className="h-3 w-3 mr-1" />
+                            Failed
+                          </Badge>
+                        ) : (
+                          <Badge variant="outline">
+                            <Clock className="h-3 w-3 mr-1" />
+                            {sync.status}
+                          </Badge>
+                        )}
+                        {sync.duration && (
+                          <span className="text-xs text-muted-foreground">
+                            {sync.duration}s
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No sync data available</p>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
