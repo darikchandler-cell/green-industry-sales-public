@@ -133,9 +133,11 @@ async function fetchWalmartOrdersPage(
   
   const response = await fetch(url.toString(), {
     headers: {
-      'Authorization': `Bearer ${accessToken}`,
+      'WM_SEC.ACCESS_TOKEN': accessToken, // Walmart uses WM_SEC.ACCESS_TOKEN, not Authorization Bearer
       'WM_SVC.NAME': 'Walmart Marketplace',
+      'WM_QOS.CORRELATION_ID': `walmart-${Date.now()}`,
       'Accept': 'application/json',
+      'Content-Type': 'application/json',
     },
   });
   

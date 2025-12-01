@@ -101,8 +101,12 @@ async function fetchAmazonOrdersPage(
 ): Promise<{ orders: AmazonOrder[]; nextToken?: string }> {
   // Amazon SP-API uses region-specific endpoints
   // Format: https://sellingpartnerapi-{region}.amazon.com
+  // Note: The region should match your AWS region (e.g., us-east-1, eu-west-1, etc.)
   const region = store.region || 'us-east-1';
-  const url = new URL(`https://sellingpartnerapi-${region}.amazon.com/orders/v0/orders`);
+  // Amazon SP-API endpoint format is: https://sellingpartnerapi-{region}.amazon.com
+  // If DNS fails, try without region prefix: https://sellingpartnerapi.amazon.com
+  const baseUrl = `https://sellingpartnerapi-${region}.amazon.com`;
+  const url = new URL(`${baseUrl}/orders/v0/orders`);
   
   if (nextToken) {
     url.searchParams.set('NextToken', nextToken);
@@ -152,8 +156,9 @@ async function fetchAmazonOrderItems(
   orderId: string
 ): Promise<AmazonOrder['OrderItems']> {
   const region = store.region || 'us-east-1';
+  const baseUrl = `https://sellingpartnerapi-${region}.amazon.com`;
   const url = new URL(
-    `https://sellingpartnerapi-${region}.amazon.com/orders/v0/orders/${orderId}/orderItems`
+    `${baseUrl}/orders/v0/orders/${orderId}/orderItems`
   );
   
   const response = await fetch(url.toString(), {

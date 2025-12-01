@@ -21,15 +21,19 @@ const AUTH_TAG_LENGTH = 16; // 128 bits
  * Falls back to a default key if not set (for development only)
  */
 async function getEncryptionKey(): Promise<Buffer> {
+  // In Next.js, environment variables are available via process.env
+  // For server-side code (API routes), CREDENTIALS_ENCRYPTION_KEY should be set
+  // For client-side code, we should never decrypt - that happens on the server
   const keyString = process.env.CREDENTIALS_ENCRYPTION_KEY;
   
   if (!keyString) {
     // In production, this should always be set
     // For development, we'll derive from a default (NOT SECURE FOR PRODUCTION)
     if (process.env.NODE_ENV === 'production') {
-      throw new Error('CREDENTIALS_ENCRYPTION_KEY environment variable is required in production');
+      throw new Error('CREDENTIALS_ENCRYPTION_KEY environment variable is required in production. Please set it in your Vercel environment variables or .env.local file.');
     }
     // Development fallback - DO NOT USE IN PRODUCTION
+    console.warn('WARNING: CREDENTIALS_ENCRYPTION_KEY not set, using development fallback');
     const defaultKey = 'dev-key-change-in-production-' + (process.env.NEON_DATABASE_URL || 'default');
     return (await scryptAsync(defaultKey, 'salt', KEY_LENGTH)) as Buffer;
   }
@@ -43,7 +47,8 @@ async function getEncryptionKey(): Promise<Buffer> {
     }
   }
   
-  // Derive key from string using scrypt
+  // Derive key from string using scrypt with the same salt as backend
+  // IMPORTANT: This must match the backend encryption.ts salt exactly
   return (await scryptAsync(keyString, 'credentials-salt', KEY_LENGTH)) as Buffer;
 }
 
