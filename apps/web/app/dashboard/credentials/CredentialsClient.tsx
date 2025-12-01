@@ -174,13 +174,17 @@ export function CredentialsClient() {
     queryKey: ['credentials'],
     queryFn: fetchCredentials,
     retry: 2,
-    onSuccess: (data) => {
-      console.log('Credentials loaded:', data?.length || 0, 'items');
-    },
-    onError: (error) => {
-      console.error('Credentials fetch error:', error);
-    },
   });
+
+  // Debug logging
+  useEffect(() => {
+    if (credentials) {
+      console.log('Credentials loaded:', credentials.length, 'items');
+    }
+    if (credentialsError) {
+      console.error('Credentials fetch error:', credentialsError);
+    }
+  }, [credentials, credentialsError]);
 
   // Test connections when credentials load
   useEffect(() => {
