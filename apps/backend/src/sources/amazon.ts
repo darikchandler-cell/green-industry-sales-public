@@ -99,7 +99,8 @@ async function fetchAmazonOrdersPage(
   createdBefore?: Date,
   nextToken?: string
 ): Promise<{ orders: AmazonOrder[]; nextToken?: string }> {
-  const url = new URL(`https://sellingpartnerapi-${store.region}.amazon.com/orders/v0/orders`);
+  // Fix domain - should be sellingpartnerapi.amazon.com, not sellingpartnerapi-{region}.amazon.com
+  const url = new URL(`https://sellingpartnerapi.amazon.com/orders/v0/orders`);
   
   if (nextToken) {
     url.searchParams.set('NextToken', nextToken);

@@ -81,7 +81,12 @@ async function fetchShopifyPage(
   since?: Date,
   until?: Date
 ): Promise<{ orders: ShopifyOrder[]; nextPageInfo?: string }> {
-  const url = new URL(`https://${store.shop}.myshopify.com/admin/api/2024-01/${endpoint}.json`);
+  // Ensure shop domain doesn't already have .myshopify.com
+  let shopDomain = store.shop;
+  if (shopDomain.includes('.myshopify.com')) {
+    shopDomain = shopDomain.replace('.myshopify.com', '');
+  }
+  const url = new URL(`https://${shopDomain}.myshopify.com/admin/api/2024-01/${endpoint}.json`);
   
   if (pageInfo) {
     url.searchParams.set('page_info', pageInfo);
