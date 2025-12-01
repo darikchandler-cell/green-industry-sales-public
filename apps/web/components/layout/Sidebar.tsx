@@ -10,6 +10,7 @@ import {
   Users,
   BarChart3,
   FileText,
+  MessageSquare,
   Menu,
   X,
   Key,
@@ -23,6 +24,7 @@ const navigation = [
   { name: 'Customers', href: '/dashboard/customers', icon: Users },
   { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
   { name: 'Reports', href: '/dashboard/reports', icon: FileText },
+  { name: 'AI Chat', href: '/dashboard/ai-chat', icon: MessageSquare },
   { name: 'Credentials', href: '/dashboard/credentials', icon: Key },
 ];
 
