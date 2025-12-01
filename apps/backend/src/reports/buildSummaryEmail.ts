@@ -406,12 +406,12 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
 
           <!-- Top Stores Section -->
           <tr>
-            <td style="padding: 0 40px 40px 40px;">
+            <td class="table-section" style="padding: 0 40px 40px 40px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: transparent; border: 1px solid #e2e8f0; border-radius: 12px; padding: 32px;">
                 <tr>
                   <td>
-                    <h2 style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Top Stores</h2>
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
+                    <h2 class="table-title" style="margin: 0 0 24px 0; font-size: 20px; font-weight: 700; color: #1e293b; letter-spacing: -0.3px;">Top Stores</h2>
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="sku-table" style="border-collapse: collapse;">
                       <thead>
                         <tr>
                           <th style="text-align: left; padding: 12px 0; font-size: 11px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #e2e8f0;">STORE</th>
