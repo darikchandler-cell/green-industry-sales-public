@@ -4,7 +4,7 @@ import { Providers } from '@/components/providers'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 
 export const metadata: Metadata = {
-  title: 'Revenitic Light - Sales Intelligence Platform',
+  title: 'Revnitic Light - Sales Intelligence Platform',
   description: 'Multi-channel sales intelligence and analytics',
 }
 
