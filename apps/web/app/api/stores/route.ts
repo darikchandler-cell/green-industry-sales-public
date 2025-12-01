@@ -3,11 +3,15 @@
  * GET /api/stores - Get all stores
  */
 
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
+import { protectAPI } from '../middleware';
 import type { Store } from '@/lib/types';
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  // Protect API route
+  const authResponse = await protectAPI(request);
+  if (authResponse) return authResponse;
   try {
     const stores = await query<Store>(
       `SELECT 

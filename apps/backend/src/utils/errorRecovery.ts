@@ -52,9 +52,9 @@ export async function retryWithBackoff<T>(
       
       // If this was the last attempt, throw
       if (attempt >= finalConfig.maxRetries) {
-        log.error('Max retries exceeded', {
-          attempts: attempt + 1,
-          error: errorMsg,
+        log.error('Max retries exceeded', lastError as Error, {
+          attemptNumber: attempt + 1,
+          errorMessage: errorMsg,
         });
         throw error;
       }
@@ -188,8 +188,8 @@ export class CircuitBreaker {
       // Open circuit if threshold exceeded
       if (this.failures >= this.threshold) {
         this.state = 'open';
-        log.error('Circuit breaker opened', {
-          failures: this.failures,
+        log.error('Circuit breaker opened', error as Error, {
+          failureCount: this.failures,
           threshold: this.threshold,
         });
       }

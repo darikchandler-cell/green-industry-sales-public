@@ -5,12 +5,17 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { queryOne } from '@/lib/db';
+import { protectAPI } from '../../middleware';
 import type { CustomOrder } from '@/lib/types';
 
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
+  // Protect API route
+  const authResponse = await protectAPI(request);
+  if (authResponse) return authResponse;
+
   try {
     const orderId = parseInt(params.id);
 
