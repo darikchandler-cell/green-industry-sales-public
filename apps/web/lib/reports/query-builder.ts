@@ -36,7 +36,7 @@ export function buildQuery(config: ReportConfig): BuiltQuery {
   const joinClauses = buildJoinClauses(config.dataSource.joins || []);
 
   // Build WHERE clause
-  const { whereClause, whereParams } = buildWhereClause(config.filters, paramIndex);
+  const { whereClause, params: whereParams } = buildWhereClause(config.filters, paramIndex);
   params.push(...whereParams);
   paramIndex += whereParams.length;
 

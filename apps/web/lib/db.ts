@@ -131,9 +131,10 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
       await sleep(100);
     }
     // After waiting, check if connection is ready
-    // Re-read both values to avoid TypeScript narrowing issues
+    // Break type narrowing by reading state through a function call
+    const checkState = (): 'uninitialized' | 'initializing' | 'ready' | 'error' => connectionState;
+    const currentState = checkState();
     const currentSql = sql;
-    const currentState: 'uninitialized' | 'initializing' | 'ready' | 'error' = connectionState;
     if (currentSql && currentState === 'ready') {
       return currentSql;
     }
