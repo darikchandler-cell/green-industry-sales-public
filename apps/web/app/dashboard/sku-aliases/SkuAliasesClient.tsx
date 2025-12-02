@@ -11,6 +11,7 @@ import { Plus, Search, Trash2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import type { APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface SkuAlias {
   id: number;
@@ -68,6 +69,10 @@ export function SkuAliasesClient() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [newRawSku, setNewRawSku] = useState('');
   const [newNormalizedSku, setNewNormalizedSku] = useState('');
+  const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean; aliasId: number | null }>({
+    open: false,
+    aliasId: null,
+  });
   const limit = 50;
   const queryClient = useQueryClient();
 
@@ -231,9 +236,10 @@ export function SkuAliasesClient() {
                             variant="ghost"
                             size="sm"
                             onClick={() => {
-                              if (confirm('Are you sure you want to delete this alias?')) {
-                                deleteMutation.mutate(alias.id);
-                              }
+                              setDeleteConfirm({
+                                open: true,
+                                aliasId: alias.id,
+                              });
                             }}
                             disabled={deleteMutation.isPending}
                           >
@@ -276,6 +282,21 @@ export function SkuAliasesClient() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={deleteConfirm.open}
+        onOpenChange={(open) => setDeleteConfirm({ ...deleteConfirm, open })}
+        onConfirm={() => {
+          if (deleteConfirm.aliasId) {
+            deleteMutation.mutate(deleteConfirm.aliasId);
+          }
+        }}
+        title="Delete SKU Alias"
+        description="Are you sure you want to delete this alias? This action cannot be undone."
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="destructive"
+      />
     </div>
   );
 }

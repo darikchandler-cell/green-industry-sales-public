@@ -21,6 +21,7 @@ import {
   Circle,
   AlertCircle,
 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 
 interface Credential {
   id: number;
@@ -155,6 +156,11 @@ export function CredentialsClient() {
   const [viewingId, setViewingId] = useState<number | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [connectionStatuses, setConnectionStatuses] = useState<Record<number, ConnectionStatus>>({});
+  const [deleteConfirm, setDeleteConfirm] = useState<{ open: boolean; credentialId: number | null; credentialName: string }>({
+    open: false,
+    credentialId: null,
+    credentialName: '',
+  });
   const formRef = useRef<HTMLDivElement>(null);
   const [formData, setFormData] = useState<{
     providerType: string;
@@ -510,6 +516,13 @@ export function CredentialsClient() {
           </>
         );
       case 'amazon':
+        // Get region and marketplaceIds from metadata, with defaults for North America
+        const currentRegion = (formData.metadata?.region as string) || 'us-east-1';
+        const currentMarketplaceIds = (formData.metadata?.marketplaceIds as string[]) || ['ATVPDKIKX0DER'];
+        const marketplaceIdsString = Array.isArray(currentMarketplaceIds) 
+          ? currentMarketplaceIds.join(', ') 
+          : (typeof currentMarketplaceIds === 'string' ? currentMarketplaceIds : 'ATVPDKIKX0DER');
+        
         return (
           <>
             <div>
@@ -555,7 +568,53 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Seller ID</label>
+              <label className="block text-sm font-medium mb-1">Region</label>
+              <select
+                value={currentRegion}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    metadata: { ...formData.metadata, region: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+              >
+                <option value="us-east-1">US East (N. Virginia) - us-east-1</option>
+                <option value="us-west-2">US West (Oregon) - us-west-2</option>
+                <option value="eu-west-1">Europe (Ireland) - eu-west-1</option>
+                <option value="eu-central-1">Europe (Frankfurt) - eu-central-1</option>
+                <option value="ap-southeast-1">Asia Pacific (Singapore) - ap-southeast-1</option>
+                <option value="ap-northeast-1">Asia Pacific (Tokyo) - ap-northeast-1</option>
+              </select>
+              <p className="text-xs text-muted-foreground mt-1">
+                Select the AWS region for your Amazon SP-API endpoint. North America stores typically use us-east-1.
+              </p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Marketplace IDs</label>
+              <input
+                type="text"
+                value={marketplaceIdsString}
+                onChange={(e) => {
+                  // Parse comma-separated values and trim whitespace
+                  const ids = e.target.value
+                    .split(',')
+                    .map(id => id.trim())
+                    .filter(id => id.length > 0);
+                  setFormData({
+                    ...formData,
+                    metadata: { ...formData.metadata, marketplaceIds: ids },
+                  });
+                }}
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="ATVPDKIKX0DER"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Comma-separated marketplace IDs. US: ATVPDKIKX0DER, Canada: A2EUQ1WTGCTBG2, Mexico: A1AM78C64UM0Y8
+              </p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Seller ID (Optional)</label>
               <input
                 type="text"
                 value={(formData.metadata?.sellerId as string) || ''}
@@ -889,9 +948,11 @@ export function CredentialsClient() {
                       </button>
                       <button
                         onClick={() => {
-                          if (confirm(`Are you sure you want to delete "${cred.name}"?`)) {
-                            deleteMutation.mutate(cred.id);
-                          }
+                          setDeleteConfirm({
+                            open: true,
+                            credentialId: cred.id,
+                            credentialName: cred.name,
+                          });
                         }}
                         className="p-2 text-destructive hover:text-destructive/80 transition-colors"
                         title="Delete"
@@ -964,6 +1025,21 @@ export function CredentialsClient() {
           <p>Credentials found but unable to group by provider type.</p>
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteConfirm.open}
+        onOpenChange={(open) => setDeleteConfirm({ ...deleteConfirm, open })}
+        onConfirm={() => {
+          if (deleteConfirm.credentialId) {
+            deleteMutation.mutate(deleteConfirm.credentialId);
+          }
+        }}
+        title="Delete Credential"
+        description={`Are you sure you want to delete "${deleteConfirm.credentialName}"? This action cannot be undone.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="destructive"
+      />
     </div>
   );
 }
