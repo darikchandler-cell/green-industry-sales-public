@@ -10,6 +10,7 @@ import { ExportButton } from '@/components/dashboard/ExportButton';
 import Link from 'next/link';
 import { format, subDays, startOfToday } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
+import { CopyableText } from '@/components/ui/copyable-text';
 
 interface StoreMetrics {
   id: number;
@@ -297,7 +298,9 @@ export function AnalyticsClient() {
                       <td className="p-2 text-right text-foreground">{store.orders}</td>
                       <td className="p-2 text-right text-foreground">{store.unitsSold.toLocaleString()}</td>
                       <td className="p-2 text-right font-semibold text-foreground">
-                        {formatCurrency(store.revenue)}
+                        <CopyableText value={store.revenue} copyRawValue>
+                          {formatCurrency(store.revenue)}
+                        </CopyableText>
                       </td>
                     </tr>
                   ))}

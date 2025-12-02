@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
       normalized_sku: string;
       title: string | null;
       category: string | null;
+      brand: string | null;
       total_revenue: string;
       total_units: string;
       total_orders: string;
@@ -37,6 +38,7 @@ export async function GET(request: NextRequest) {
         sc.normalized_sku,
         sc.title,
         sc.category,
+        sc.brand,
         COALESCE(SUM(oi.line_total), 0) as total_revenue,
         COALESCE(SUM(oi.quantity), 0) as total_units,
         COUNT(DISTINCT o.id) as total_orders,
@@ -63,7 +65,7 @@ export async function GET(request: NextRequest) {
       FROM sku_catalog sc
       LEFT JOIN order_items oi ON oi.normalized_sku = sc.normalized_sku
       LEFT JOIN orders o ON o.id = oi.order_id
-      GROUP BY sc.normalized_sku, sc.title, sc.category
+      GROUP BY sc.normalized_sku, sc.title, sc.category, sc.brand
       ORDER BY total_revenue DESC
       LIMIT $1`,
       [params.limit]
