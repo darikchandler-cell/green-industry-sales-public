@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Send, Code, Eye, EyeOff, Loader2, Bot, User } from 'lucide-react';
+import { Send, Code, Eye, EyeOff, Loader2, Bot, User, History, MessageSquare, Plus, Trash2 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -36,11 +36,23 @@ const SUGGESTED_QUESTIONS = [
   'Which store is performing best?',
 ];
 
+interface Conversation {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+}
+
 export function AiChatClient() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showSQL, setShowSQL] = useState(false);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
+  const [isLoadingConversations, setIsLoadingConversations] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -51,6 +63,77 @@ export function AiChatClient() {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Load conversations on mount
+  useEffect(() => {
+    loadConversations();
+  }, []);
+
+  const loadConversations = async () => {
+    setIsLoadingConversations(true);
+    try {
+      const response = await fetch('/api/ai/conversations');
+      if (!response.ok) {
+        // If tables don't exist, that's okay - just don't show conversations
+        if (response.status === 500) {
+          console.log('Conversation history not available - run migration to enable');
+          setConversations([]);
+          return;
+        }
+        throw new Error(`Failed to load conversations: ${response.statusText}`);
+      }
+      const data = await response.json();
+      if (data.success) {
+        setConversations(data.data);
+      }
+    } catch (error) {
+      // Silently fail - conversation history is optional
+      console.log('Conversation history not available:', error instanceof Error ? error.message : 'Unknown error');
+      setConversations([]);
+    } finally {
+      setIsLoadingConversations(false);
+    }
+  };
+
+  const loadConversation = async (conversationId: string) => {
+    setIsLoading(true);
+    try {
+      const response = await fetch(`/api/ai/conversations/${conversationId}`);
+      if (!response.ok) {
+        throw new Error(`Failed to load conversation: ${response.statusText}`);
+      }
+      const data = await response.json();
+      if (data.success) {
+        setMessages(
+          data.data.messages.map((msg: any) => ({
+            id: msg.id,
+            role: msg.role,
+            question: msg.question,
+            response: msg.response,
+            sql: msg.sql,
+            result: msg.result,
+            error: msg.error,
+            timestamp: new Date(msg.timestamp),
+          }))
+        );
+        setCurrentConversationId(conversationId);
+        setShowHistory(false);
+      }
+    } catch (error) {
+      console.error('Error loading conversation:', error);
+      // Show error but don't break the UI
+      alert('Failed to load conversation. It may have been deleted or the migration may not have been run.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const startNewConversation = () => {
+    setMessages([]);
+    setCurrentConversationId(null);
+    setShowHistory(false);
+    inputRef.current?.focus();
+  };
 
   const handleSend = async () => {
     if (!input.trim() || isLoading) return;
@@ -72,7 +155,10 @@ export function AiChatClient() {
       const response = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ question }),
+        body: JSON.stringify({ 
+          question,
+          conversationId: currentConversationId || undefined,
+        }),
       });
 
       const data = await response.json();
@@ -88,6 +174,16 @@ export function AiChatClient() {
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
+
+      // Update conversation ID if this is a new conversation
+      if (data.success && data.data.conversationId && !currentConversationId) {
+        setCurrentConversationId(data.data.conversationId);
+        // Reload conversations to show the new one
+        loadConversations();
+      } else if (data.success && data.data.conversationId) {
+        // Reload conversations to update the updated_at timestamp
+        loadConversations();
+      }
     } catch (error) {
       const errorMessage: Message = {
         id: (Date.now() + 1).toString(),
@@ -119,20 +215,97 @@ export function AiChatClient() {
         </p>
       </div>
 
-      <Card className="flex-1 flex flex-col overflow-hidden">
-        <CardHeader className="flex flex-row items-center justify-between border-b">
-          <CardTitle>Chat with Your Database</CardTitle>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowSQL(!showSQL)}
-            >
-              {showSQL ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
-              {showSQL ? 'Hide' : 'Show'} SQL
-            </Button>
-          </div>
-        </CardHeader>
+      <div className="flex gap-4 flex-1 overflow-hidden">
+        {/* Conversation History Sidebar */}
+        <Card className="w-64 flex-shrink-0 flex flex-col overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between border-b pb-3">
+            <CardTitle className="text-sm">Conversations</CardTitle>
+            <div className="flex gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={startNewConversation}
+                className="h-7 w-7 p-0"
+                title="New Conversation"
+              >
+                <Plus className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={loadConversations}
+                className="h-7 w-7 p-0"
+                title="Refresh"
+                disabled={isLoadingConversations}
+              >
+                <Loader2 className={`h-4 w-4 ${isLoadingConversations ? 'animate-spin' : ''}`} />
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="flex-1 overflow-y-auto p-0">
+            {isLoadingConversations ? (
+              <div className="p-4 space-y-2">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            ) : conversations.length === 0 ? (
+              <div className="p-4 text-center text-sm text-muted-foreground">
+                <MessageSquare className="h-8 w-8 mx-auto mb-2 opacity-50" />
+                <p>No conversations yet</p>
+                <p className="text-xs mt-1">Start chatting to create one</p>
+              </div>
+            ) : (
+              <div className="p-2 space-y-1">
+                {conversations.map((conv) => (
+                  <button
+                    key={conv.id}
+                    onClick={() => loadConversation(conv.id)}
+                    className={`w-full text-left p-3 rounded-lg transition-colors ${
+                      currentConversationId === conv.id
+                        ? 'bg-primary text-primary-foreground'
+                        : 'hover:bg-muted'
+                    }`}
+                  >
+                    <div className="font-medium text-sm truncate">{conv.title}</div>
+                    <div className={`text-xs mt-1 ${
+                      currentConversationId === conv.id
+                        ? 'text-primary-foreground/80'
+                        : 'text-muted-foreground'
+                    }`}>
+                      {conv.messageCount} message{conv.messageCount !== 1 ? 's' : ''}
+                    </div>
+                    <div className={`text-xs mt-1 ${
+                      currentConversationId === conv.id
+                        ? 'text-primary-foreground/60'
+                        : 'text-muted-foreground/60'
+                    }`}>
+                      {new Date(conv.updatedAt).toLocaleDateString()}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Main Chat Area */}
+        <Card className="flex-1 flex flex-col overflow-hidden">
+          <CardHeader className="flex flex-row items-center justify-between border-b">
+            <CardTitle>
+              {currentConversationId ? 'Chat with Your Database' : 'New Conversation'}
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowSQL(!showSQL)}
+              >
+                {showSQL ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
+                {showSQL ? 'Hide' : 'Show'} SQL
+              </Button>
+            </div>
+          </CardHeader>
         <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -308,6 +481,7 @@ export function AiChatClient() {
           </div>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

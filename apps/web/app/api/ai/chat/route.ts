@@ -75,12 +75,22 @@ export async function POST(request: NextRequest) {
     const session = await auth();
     const userId = session?.user?.id ? parseInt(session.user.id as string) : null;
 
-    // Save conversation and messages to database
+    // Save conversation and messages to database (optional - don't fail if tables don't exist)
     let savedConversationId: number | null = null;
     let savedConversationUuid: string | undefined = conversationUuid;
     
     if (userId) {
       try {
+        // Check if conversation tables exist by trying a simple query
+        // If tables don't exist, skip saving (migration not run yet)
+        try {
+          await query('SELECT 1 FROM ai_conversations LIMIT 1');
+        } catch (tableError) {
+          // Tables don't exist yet - skip saving conversations
+          // This is fine, the chat will still work without conversation history
+          console.log('Conversation tables not found - skipping save. Run migration to enable conversation history.');
+        }
+
         // Get or create conversation
         const existingConversationId = conversationUuid
           ? await queryOne<{ id: number }>(
@@ -129,8 +139,14 @@ export async function POST(request: NextRequest) {
           );
         }
       } catch (error) {
-        // Log error but don't fail the request
-        console.error('Error saving conversation:', error);
+        // Log error but don't fail the request - conversation saving is optional
+        // The chat functionality should work even if saving fails
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+        if (errorMessage.includes('does not exist') || errorMessage.includes('relation') || errorMessage.includes('table')) {
+          console.log('Conversation tables not found - chat will work without history. Run migration to enable.');
+        } else {
+          console.error('Error saving conversation (non-fatal):', errorMessage);
+        }
       }
     }
 
