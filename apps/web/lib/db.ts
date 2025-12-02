@@ -3,6 +3,12 @@
  * 
  * Provides parameterized query interface and helper functions.
  * ALL SQL is parameterized to prevent injection attacks.
+ * 
+ * Features:
+ * - Connection retry logic with exponential backoff
+ * - Health check functionality
+ * - Enhanced error diagnostics
+ * - Serverless-optimized connection handling
  */
 
 import { neon } from '@neondatabase/serverless';
@@ -16,88 +22,370 @@ if (typeof globalThis.fetch === 'undefined') {
 }
 
 let sql: ReturnType<typeof neon> | null = null;
+let connectionState: 'uninitialized' | 'initializing' | 'ready' | 'error' = 'uninitialized';
+let lastConnectionError: Error | null = null;
+
+// Retry configuration
+const MAX_RETRIES = 3;
+const INITIAL_RETRY_DELAY = 100; // milliseconds
+const MAX_RETRY_DELAY = 2000; // milliseconds
+
+/**
+ * Sleep utility for retry delays
+ */
+function sleep(ms: number): Promise<void> {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
+ * Calculate exponential backoff delay
+ */
+function getRetryDelay(attempt: number): number {
+  const delay = INITIAL_RETRY_DELAY * Math.pow(2, attempt);
+  return Math.min(delay, MAX_RETRY_DELAY);
+}
+
+/**
+ * Check if an error is retryable (transient network/connection error)
+ */
+function isRetryableError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  
+  const message = error.message.toLowerCase();
+  const retryablePatterns = [
+    'econnrefused',
+    'etimedout',
+    'timeout',
+    'network',
+    'connection',
+    'fetch failed',
+    'econnreset',
+    'enotfound',
+  ];
+  
+  return retryablePatterns.some(pattern => message.includes(pattern));
+}
+
+/**
+ * Validate and get connection string with detailed error messages
+ */
+function getConnectionString(): string {
+  const connectionString = process.env.NEON_DATABASE_URL;
+  
+  if (!connectionString) {
+    const diagnostics = {
+      nodeEnv: process.env.NODE_ENV,
+      vercel: !!process.env.VERCEL,
+      hasEnvVars: Object.keys(process.env).length > 0,
+      // Check for common alternative names
+      hasDatabaseUrl: !!process.env.DATABASE_URL,
+      hasPostgresUrl: !!process.env.POSTGRES_URL,
+    };
+    
+    logger.error('Database connection failed: Missing NEON_DATABASE_URL', undefined, {
+      context: 'database',
+      diagnostics,
+    });
+    
+    const error = new Error(
+      'NEON_DATABASE_URL environment variable is required. ' +
+      'Please check your environment configuration (Vercel settings or .env.local file).'
+    );
+    (error as any).code = 'MISSING_ENV_VAR';
+    (error as any).diagnostics = diagnostics;
+    throw error;
+  }
+  
+  // Validate connection string format
+  if (!connectionString.startsWith('postgresql://') && !connectionString.startsWith('postgres://')) {
+    const error = new Error(
+      `Invalid NEON_DATABASE_URL format. Must start with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://. ` +
+      `Received: ${connectionString.substring(0, 20)}...`
+    );
+    (error as any).code = 'INVALID_CONNECTION_STRING';
+    logger.error('Database connection failed: Invalid connection string format', error, {
+      context: 'database',
+      hasConnectionString: true,
+      connectionStringLength: connectionString.length,
+      connectionStringPrefix: connectionString.substring(0, 20),
+    });
+    throw error;
+  }
+  
+  return connectionString;
+}
+
+/**
+ * Initialize database connection with retry logic
+ */
+async function initializeConnection(): Promise<ReturnType<typeof neon>> {
+  if (connectionState === 'ready' && sql) {
+    return sql;
+  }
+  
+  if (connectionState === 'initializing') {
+    // Wait for ongoing initialization (with timeout)
+    const maxWait = 5000; // 5 seconds
+    const startTime = Date.now();
+    while (connectionState === 'initializing' && Date.now() - startTime < maxWait) {
+      await sleep(100);
+    }
+    if (connectionState === 'ready' && sql) {
+      return sql;
+    }
+  }
+  
+  connectionState = 'initializing';
+  lastConnectionError = null;
+  
+  const connectionString = getConnectionString();
+  
+  let lastError: Error | null = null;
+  
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      sql = neon(connectionString, {
+        // Configure for serverless environments
+        fetchConnectionCache: true,
+      });
+      
+      // Test the connection with a simple query
+      await sql('SELECT 1 as test');
+      
+      connectionState = 'ready';
+      lastConnectionError = null;
+      
+      logger.info('Database connection initialized successfully', {
+        context: 'database',
+        attempt: attempt + 1,
+        connectionStringPresent: true,
+      });
+      
+      return sql;
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      lastConnectionError = lastError;
+      
+      const isRetryable = isRetryableError(error);
+      const isLastAttempt = attempt === MAX_RETRIES - 1;
+      
+      logger.warn('Database connection attempt failed', lastError, {
+        context: 'database',
+        attempt: attempt + 1,
+        maxRetries: MAX_RETRIES,
+        isRetryable,
+        willRetry: isRetryable && !isLastAttempt,
+      });
+      
+      if (!isRetryable || isLastAttempt) {
+        break;
+      }
+      
+      // Wait before retry with exponential backoff
+      const delay = getRetryDelay(attempt);
+      await sleep(delay);
+    }
+  }
+  
+  connectionState = 'error';
+  
+  // Create enhanced error with diagnostics
+  const errorMessage = lastError?.message || 'Unknown connection error';
+  const enhancedError = new Error(
+    `Failed to initialize database connection after ${MAX_RETRIES} attempts: ${errorMessage}`
+  );
+  
+  if (lastError) {
+    (enhancedError as any).originalError = lastError;
+    (enhancedError as any).stack = lastError.stack;
+  }
+  
+  (enhancedError as any).code = 'CONNECTION_FAILED';
+  (enhancedError as any).diagnostics = {
+    attempts: MAX_RETRIES,
+    connectionStringPresent: !!connectionString,
+    connectionStringLength: connectionString?.length || 0,
+    nodeEnv: process.env.NODE_ENV,
+    vercel: !!process.env.VERCEL,
+  };
+  
+  logger.error('Database connection initialization failed', enhancedError, {
+    context: 'database',
+    attempts: MAX_RETRIES,
+  });
+  
+  throw enhancedError;
+}
 
 /**
  * Get or initialize the database connection
  * Uses singleton pattern optimized for Next.js serverless functions
  */
 function getDatabase(): ReturnType<typeof neon> {
-  if (!sql) {
-    const connectionString = process.env.NEON_DATABASE_URL;
-    if (!connectionString) {
-      const error = new Error('NEON_DATABASE_URL environment variable is required');
-      logger.error('Database connection failed: Missing NEON_DATABASE_URL', error, {
-        context: 'database',
-      });
-      throw error;
-    }
-    
-    // Validate connection string format
-    if (!connectionString.startsWith('postgresql://') && !connectionString.startsWith('postgres://')) {
-      const error = new Error('Invalid NEON_DATABASE_URL format. Must start with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://');
-      logger.error('Database connection failed: Invalid connection string format', error, {
-        context: 'database',
-        hasConnectionString: !!connectionString,
-        connectionStringLength: connectionString.length,
-      });
-      throw error;
-    }
-    
-    try {
-      sql = neon(connectionString);
-      logger.info('Database connection initialized', { 
-        context: 'database',
-        connectionStringPresent: true,
-      });
-    } catch (error) {
-      logger.error('Failed to create Neon client', error instanceof Error ? error : undefined, {
-        context: 'database',
-      });
-      throw error;
-    }
+  if (!sql || connectionState !== 'ready') {
+    // For synchronous access, we'll initialize on first query
+    // This maintains backward compatibility
+    throw new Error(
+      'Database not initialized. Use ensureDatabaseConnection() before querying, ' +
+      'or call query() which will initialize automatically.'
+    );
   }
   return sql;
 }
 
+/**
+ * Ensure database connection is ready (with retry logic)
+ * Call this before executing queries for better error handling
+ */
+export async function ensureDatabaseConnection(): Promise<ReturnType<typeof neon>> {
+  return await initializeConnection();
+}
+
+/**
+ * Get database connection (synchronous, throws if not ready)
+ * For backward compatibility - prefer ensureDatabaseConnection()
+ */
+export function getDatabaseSync(): ReturnType<typeof neon> {
+  return getDatabase();
+}
+
+/**
+ * Initialize database with explicit connection string
+ */
 export function initDatabase(connectionString: string): void {
-  sql = neon(connectionString);
+  sql = neon(connectionString, {
+    fetchConnectionCache: true,
+  });
+  connectionState = 'ready';
+  lastConnectionError = null;
   logger.info('Database connection initialized', { context: 'database' });
 }
 
 /**
- * Execute a parameterized query
+ * Test database connection health
+ */
+export async function testConnection(): Promise<{
+  healthy: boolean;
+  error?: string;
+  diagnostics?: Record<string, unknown>;
+}> {
+  try {
+    const db = await ensureDatabaseConnection();
+    await db('SELECT 1 as health_check');
+    return {
+      healthy: true,
+      diagnostics: {
+        connectionState,
+        hasConnectionString: !!process.env.NEON_DATABASE_URL,
+        nodeEnv: process.env.NODE_ENV,
+      },
+    };
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    return {
+      healthy: false,
+      error: errorMessage,
+      diagnostics: {
+        connectionState,
+        lastError: lastConnectionError?.message,
+        hasConnectionString: !!process.env.NEON_DATABASE_URL,
+        nodeEnv: process.env.NODE_ENV,
+        errorCode: (error as any)?.code,
+      },
+    };
+  }
+}
+
+/**
+ * Execute a parameterized query with automatic connection initialization and retry
  */
 export async function query<T = unknown>(
   text: string,
   params: unknown[] = []
 ): Promise<T[]> {
-  const db = getDatabase();
+  let db: ReturnType<typeof neon>;
   
   try {
-    const result = await db(text, params);
-    return result as T[];
+    // Ensure connection is ready
+    db = await ensureDatabaseConnection();
   } catch (error) {
-    // Log the full error for debugging
-    const errorDetails = error instanceof Error ? {
-      name: error.name,
-      message: error.message,
-      stack: error.stack,
-    } : { error: String(error) };
-    
-    logger.error('Database query failed', error instanceof Error ? error : undefined, {
+    // Connection initialization failed
+    const errorMessage = error instanceof Error ? error.message : 'Failed to initialize database connection';
+    logger.error('Database connection failed before query', error instanceof Error ? error : undefined, {
       context: 'database',
-      errorDetails,
-      // Don't log the actual query to avoid leaking sensitive data
     });
     
-    // Re-throw with more context for debugging
-    const errorMessage = error instanceof Error ? error.message : 'Unknown database error';
-    const enhancedError = new Error(`Database query failed: ${errorMessage}`);
+    const enhancedError = new Error(`Database connection failed: ${errorMessage}`);
     if (error instanceof Error && error.stack) {
       enhancedError.stack = error.stack;
     }
+    (enhancedError as any).code = (error as any)?.code || 'CONNECTION_FAILED';
     throw enhancedError;
   }
+  
+  // Execute query with retry logic for transient errors
+  let lastError: Error | null = null;
+  
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      const result = await db(text, params);
+      return result as T[];
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      
+      const isRetryable = isRetryableError(error);
+      const isLastAttempt = attempt === MAX_RETRIES - 1;
+      
+      if (!isRetryable || isLastAttempt) {
+        break;
+      }
+      
+      logger.warn('Database query failed, retrying', lastError, {
+        context: 'database',
+        attempt: attempt + 1,
+        maxRetries: MAX_RETRIES,
+      });
+      
+      // Wait before retry
+      const delay = getRetryDelay(attempt);
+      await sleep(delay);
+      
+      // Reset connection if it's a connection error
+      if (isRetryableError(error)) {
+        connectionState = 'uninitialized';
+        sql = null;
+        try {
+          db = await ensureDatabaseConnection();
+        } catch (reconnectError) {
+          // If reconnection fails, break and throw original error
+          break;
+        }
+      }
+    }
+  }
+  
+  // Log the full error for debugging
+  const errorDetails = lastError instanceof Error ? {
+    name: lastError.name,
+    message: lastError.message,
+    stack: lastError.stack,
+  } : { error: String(lastError) };
+  
+  logger.error('Database query failed after retries', lastError instanceof Error ? lastError : undefined, {
+    context: 'database',
+    errorDetails,
+    attempts: MAX_RETRIES,
+    // Don't log the actual query to avoid leaking sensitive data
+  });
+  
+  // Re-throw with more context for debugging
+  const errorMessage = lastError instanceof Error ? lastError.message : 'Unknown database error';
+  const enhancedError = new Error(`Database query failed: ${errorMessage}`);
+  if (lastError instanceof Error && lastError.stack) {
+    enhancedError.stack = lastError.stack;
+  }
+  (enhancedError as any).code = (lastError as any)?.code || 'QUERY_FAILED';
+  throw enhancedError;
 }
 
 /**

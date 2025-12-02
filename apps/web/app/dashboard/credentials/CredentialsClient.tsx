@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { toast } from 'sonner';
 
 interface Credential {
   id: number;
@@ -130,6 +131,20 @@ async function testConnection(id: number): Promise<ConnectionStatus> {
     throw new Error(result.error || 'Failed to test connection');
   }
   return result.data;
+}
+
+async function triggerSync(): Promise<{ success: boolean; message: string; data?: any }> {
+  const response = await fetch('/api/sync/trigger', {
+    method: 'POST',
+  });
+  const result: APIResponse<{ totalOrders: number; totalItems: number; totalErrors: number; summaries: any[] }> = await response.json();
+  if (!result.success) {
+    throw new Error(result.error || 'Failed to trigger sync');
+  }
+  const message = result.data 
+    ? `Sync started. Processing ${result.data.totalOrders} orders...`
+    : 'Sync triggered';
+  return { success: true, message, data: result.data };
 }
 
 const providerIcons: Record<string, typeof Globe> = {
@@ -266,12 +281,23 @@ export function CredentialsClient() {
     if (editingCredential && editingId) {
       const scrollY = window.scrollY;
       
+      // Ensure metadata has defaults for Amazon if missing
+      const metadata = editingCredential.metadata || {};
+      if (editingCredential.providerType === 'amazon') {
+        if (!metadata.region) {
+          metadata.region = 'us-east-1';
+        }
+        if (!metadata.marketplaceIds || (Array.isArray(metadata.marketplaceIds) && metadata.marketplaceIds.length === 0)) {
+          metadata.marketplaceIds = ['ATVPDKIKX0DER'];
+        }
+      }
+      
       setFormData({
         providerType: editingCredential.providerType,
         name: editingCredential.name,
         code: editingCredential.code,
         credentials: editingCredential.credentials || {},
-        metadata: editingCredential.metadata || {},
+        metadata: metadata,
         isActive: editingCredential.isActive,
       });
       
@@ -300,15 +326,28 @@ export function CredentialsClient() {
         metadata: {},
         isActive: true,
       });
+      // Auto-trigger sync after creating credentials
+      toast.info('Credential saved. Starting sync...', { duration: 3000 });
+      syncMutation.mutate();
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => updateCredential(id, data),
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['credentials'] });
       queryClient.invalidateQueries({ queryKey: ['credential'] });
       setEditingId(null);
+      // Auto-trigger sync after updating credentials (only if credentials were actually updated)
+      // Check if credentials were provided and not empty
+      const hasCredentials = variables.data.credentials && 
+        Object.keys(variables.data.credentials).length > 0;
+      if (hasCredentials) {
+        toast.info('Credential updated. Starting sync...', { duration: 3000 });
+        syncMutation.mutate();
+      } else {
+        toast.success('Credential updated successfully');
+      }
     },
   });
 
@@ -316,6 +355,25 @@ export function CredentialsClient() {
     mutationFn: deleteCredential,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['credentials'] });
+    },
+  });
+
+  const syncMutation = useMutation({
+    mutationFn: triggerSync,
+    onSuccess: (data) => {
+      toast.success('Sync triggered!', {
+        description: data.message || 'Orders are being synced. Check back in a few moments.',
+        duration: 5000,
+      });
+      // Invalidate sync status queries
+      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+    },
+    onError: (error) => {
+      toast.error('Failed to trigger sync', {
+        description: error instanceof Error ? error.message : 'Unknown error',
+        duration: 5000,
+      });
     },
   });
 
@@ -704,13 +762,23 @@ export function CredentialsClient() {
             Securely manage API credentials for all integrations
           </p>
         </div>
-        <button
-          onClick={() => setShowCreateForm(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
-        >
-          <Plus className="h-5 w-5" />
-          Add Credential
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => syncMutation.mutate()}
+            disabled={syncMutation.isPending}
+            className="flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/90 transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`h-5 w-5 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
+            {syncMutation.isPending ? 'Syncing...' : 'Sync Now'}
+          </button>
+          <button
+            onClick={() => setShowCreateForm(true)}
+            className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+          >
+            <Plus className="h-5 w-5" />
+            Add Credential
+          </button>
+        </div>
       </div>
 
       {/* Create/Edit Form */}
@@ -753,9 +821,23 @@ export function CredentialsClient() {
               <label className="block text-sm font-medium mb-1">Provider Type</label>
               <select
                 value={formData.providerType}
-                onChange={(e) =>
-                  setFormData({ ...formData, providerType: e.target.value, credentials: {}, metadata: {} })
-                }
+                onChange={(e) => {
+                  const newProviderType = e.target.value;
+                  // Set defaults for Amazon when switching to it
+                  if (newProviderType === 'amazon' && !editingId) {
+                    setFormData({ 
+                      ...formData, 
+                      providerType: newProviderType, 
+                      credentials: {}, 
+                      metadata: { 
+                        region: 'us-east-1',
+                        marketplaceIds: ['ATVPDKIKX0DER'],
+                      },
+                    });
+                  } else {
+                    setFormData({ ...formData, providerType: newProviderType, credentials: {}, metadata: {} });
+                  }
+                }}
                 className="w-full px-3 py-2 border rounded-md bg-background"
                 disabled={!!editingId}
               >
@@ -857,6 +939,57 @@ export function CredentialsClient() {
                       ...prev,
                       [cred.id]: result,
                     }));
+                    
+                    // Show sync status confirmation for Amazon connections
+                    if (cred.providerType === 'amazon' && result.connected) {
+                      // Check for recent orders to confirm sync is working
+                      try {
+                        // First, get the store ID by code
+                        const storesResponse = await fetch('/api/stores');
+                        const storesResult = await storesResponse.json();
+                        const store = storesResult.success && storesResult.data
+                          ? storesResult.data.find((s: { code: string; platform: string }) => 
+                              s.code === cred.code && s.platform === 'amazon')
+                          : null;
+                        
+                        if (store) {
+                          // Check for orders from this store
+                          const ordersResponse = await fetch(`/api/orders?storeId=${store.id}&limit=5`);
+                          const ordersResult = await ordersResponse.json();
+                          const orderCount = ordersResult.success && ordersResult.data?.items 
+                            ? ordersResult.data.items.length 
+                            : 0;
+                          
+                          if (orderCount > 0) {
+                            toast.success('Amazon connection successful!', {
+                              description: `Found ${orderCount} recent orders. Data is syncing correctly.`,
+                              duration: 5000,
+                            });
+                          } else {
+                            toast.success('Amazon connection successful!', {
+                              description: 'Connection verified. Orders will sync automatically on the next sync run (typically nightly).',
+                              duration: 5000,
+                            });
+                          }
+                        } else {
+                          toast.success('Amazon connection successful!', {
+                            description: 'Connection verified. Orders will sync automatically on the next sync run (typically nightly).',
+                            duration: 5000,
+                          });
+                        }
+                      } catch (err) {
+                        // If we can't check orders, just show connection success
+                        toast.success('Amazon connection successful!', {
+                          description: 'Connection verified. Orders will sync automatically on the next sync run (typically nightly).',
+                          duration: 5000,
+                        });
+                      }
+                    } else if (result.connected) {
+                      toast.success('Connection successful!', {
+                        description: 'Your credentials are working correctly.',
+                        duration: 3000,
+                      });
+                    }
                   } catch (error) {
                     setConnectionStatuses((prev) => ({
                       ...prev,
@@ -865,6 +998,10 @@ export function CredentialsClient() {
                         error: error instanceof Error ? error.message : 'Test failed',
                       },
                     }));
+                    toast.error('Connection test failed', {
+                      description: error instanceof Error ? error.message : 'Unknown error',
+                      duration: 5000,
+                    });
                   }
                 };
 

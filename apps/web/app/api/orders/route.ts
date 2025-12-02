@@ -4,7 +4,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { query, queryOne } from '@/lib/db';
+import { query, queryOne, ensureDatabaseConnection, testConnection } from '@/lib/db';
 import { protectAPI } from '../middleware';
 import { logger } from '@/lib/logger';
 import { z } from 'zod';
@@ -36,6 +36,68 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Pre-flight connection check
+    try {
+      await ensureDatabaseConnection();
+    } catch (connectionError) {
+      const connectionTest = await testConnection();
+      const errorCode = (connectionError as any)?.code;
+      
+      logger.error('Database connection pre-flight check failed', connectionError instanceof Error ? connectionError : undefined, {
+        context: 'api.orders',
+        connectionTest,
+        errorCode,
+      });
+      
+      // Provide detailed error information
+      const isDevelopment = process.env.NODE_ENV === 'development';
+      const errorMessage = connectionError instanceof Error ? connectionError.message : 'Database connection failed';
+      
+      let userMessage = 'Database connection failed. Please check your database configuration.';
+      let recoverySteps: string[] = [];
+      
+      if (errorCode === 'MISSING_ENV_VAR') {
+        userMessage = 'Database configuration is missing. NEON_DATABASE_URL environment variable is required.';
+        recoverySteps = [
+          'Check your Vercel project settings → Environment Variables',
+          'Ensure NEON_DATABASE_URL is set for the correct environment (Production/Preview/Development)',
+          'If using local development, check your .env.local file',
+          'Redeploy after adding the environment variable',
+        ];
+      } else if (errorCode === 'INVALID_CONNECTION_STRING') {
+        userMessage = 'Database connection string format is invalid.';
+        recoverySteps = [
+          'Verify NEON_DATABASE_URL starts with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://',
+          'Check for any extra spaces or characters in the connection string',
+          'Ensure the connection string is properly escaped if needed',
+        ];
+      } else if (errorCode === 'CONNECTION_FAILED') {
+        userMessage = 'Unable to connect to the database. This may be a temporary network issue.';
+        recoverySteps = [
+          'Check if your Neon database is running and accessible',
+          'Verify your network connection',
+          'Check Neon dashboard for any service alerts',
+          'Try again in a few moments',
+        ];
+      }
+      
+      return NextResponse.json(
+        {
+          success: false,
+          error: isDevelopment ? errorMessage : userMessage,
+          ...(isDevelopment && {
+            details: {
+              errorCode,
+              connectionTest,
+              diagnostics: (connectionError as any)?.diagnostics,
+            },
+          }),
+          ...(recoverySteps.length > 0 && { recoverySteps }),
+        },
+        { status: 503 } // Service Unavailable for connection issues
+      );
+    }
+    
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
@@ -195,10 +257,13 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     // Log full error details for debugging
+    const isDevelopment = process.env.NODE_ENV === 'development';
     const errorDetails = error instanceof Error ? {
       name: error.name,
       message: error.message,
-      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+      stack: isDevelopment ? error.stack : undefined,
+      code: (error as any)?.code,
+      diagnostics: (error as any)?.diagnostics,
     } : { error: String(error) };
     
     logger.error('Error fetching orders', error instanceof Error ? error : undefined, {
@@ -206,6 +271,7 @@ export async function GET(request: NextRequest) {
       errorDetails,
     });
     
+    // Handle validation errors
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { success: false, error: 'Invalid query parameters', details: error.errors },
@@ -215,27 +281,79 @@ export async function GET(request: NextRequest) {
     
     // Check if it's a database connection error
     const errorMessage = error instanceof Error ? error.message : 'Failed to fetch orders';
-    const isDatabaseError = errorMessage.includes('NEON_DATABASE_URL') || 
+    const errorCode = (error as any)?.code;
+    
+    const isDatabaseError = errorCode === 'MISSING_ENV_VAR' ||
+                           errorCode === 'INVALID_CONNECTION_STRING' ||
+                           errorCode === 'CONNECTION_FAILED' ||
+                           errorCode === 'QUERY_FAILED' ||
+                           errorMessage.includes('NEON_DATABASE_URL') || 
                            errorMessage.includes('Database') ||
                            errorMessage.includes('connection') ||
                            errorMessage.includes('fetch') ||
                            errorMessage.includes('ECONNREFUSED') ||
-                           errorMessage.includes('timeout');
+                           errorMessage.includes('timeout') ||
+                           errorMessage.includes('Failed to initialize');
+    
+    // Determine appropriate HTTP status code
+    let statusCode = 500;
+    if (errorCode === 'MISSING_ENV_VAR' || errorCode === 'INVALID_CONNECTION_STRING') {
+      statusCode = 503; // Service Unavailable
+    } else if (errorCode === 'CONNECTION_FAILED') {
+      statusCode = 503;
+    } else if (isDatabaseError) {
+      statusCode = 503;
+    }
+    
+    // Build user-friendly error message
+    let userMessage = 'Failed to fetch orders';
+    let recoverySteps: string[] = [];
+    
+    if (isDatabaseError) {
+      if (errorCode === 'MISSING_ENV_VAR') {
+        userMessage = 'Database configuration is missing.';
+        recoverySteps = [
+          'Check your environment variables (Vercel settings or .env.local)',
+          'Ensure NEON_DATABASE_URL is properly configured',
+          'Redeploy after fixing the configuration',
+        ];
+      } else if (errorCode === 'INVALID_CONNECTION_STRING') {
+        userMessage = 'Database connection string is invalid.';
+        recoverySteps = [
+          'Verify the NEON_DATABASE_URL format',
+          'Check for any formatting issues in the connection string',
+        ];
+      } else if (errorCode === 'CONNECTION_FAILED') {
+        userMessage = 'Unable to connect to the database.';
+        recoverySteps = [
+          'This may be a temporary network issue',
+          'Check your Neon database status',
+          'Try again in a few moments',
+        ];
+      } else {
+        userMessage = 'Database connection failed. Please check your database configuration.';
+        recoverySteps = [
+          'Verify your database is accessible',
+          'Check your network connection',
+          'Review your database configuration',
+        ];
+      }
+    }
     
     // In development, return more detailed error messages
-    const detailedError = process.env.NODE_ENV === 'development' 
-      ? errorMessage 
-      : (isDatabaseError 
-          ? 'Database connection failed. Please check your database configuration.'
-          : 'Failed to fetch orders');
+    const detailedError = isDevelopment ? errorMessage : userMessage;
     
     return NextResponse.json(
       {
         success: false,
         error: detailedError,
-        ...(process.env.NODE_ENV === 'development' && { details: errorDetails }),
+        ...(isDevelopment && { 
+          details: errorDetails,
+          originalError: errorMessage,
+        }),
+        ...(recoverySteps.length > 0 && { recoverySteps }),
       },
-      { status: 500 }
+      { status: statusCode }
     );
   }
 }

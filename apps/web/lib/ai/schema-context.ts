@@ -68,6 +68,7 @@ IMPORTANT NOTES:
 COMMON QUERIES:
 - Customer revenue: JOIN customers c ON orders.customer_id = c.id, then SUM(orders.total_gross) WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
 - Best customer by revenue: SELECT c.id, c.email, c.first_name, c.last_name, SUM(o.total_gross) AS total_revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY c.id, c.email, c.first_name, c.last_name ORDER BY total_revenue DESC LIMIT 1
+- Top 10 customers by revenue: SELECT c.id, c.email, c.first_name, c.last_name, SUM(o.total_gross) AS total_revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY c.id, c.email, c.first_name, c.last_name ORDER BY total_revenue DESC LIMIT 10
 - Top SKU by quantity: SELECT oi.normalized_sku, sc.title, SUM(oi.quantity) AS total_quantity FROM order_items oi JOIN orders o ON oi.order_id = o.id LEFT JOIN sku_catalog sc ON oi.normalized_sku = sc.normalized_sku WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY oi.normalized_sku, sc.title ORDER BY total_quantity DESC LIMIT 1
 - Revenue: Always use SUM(orders.total_gross) with status filter, never use customers.total_revenue
 - Profit: revenue - COGS (from sku_price_history)

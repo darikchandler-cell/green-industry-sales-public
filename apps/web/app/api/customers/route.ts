@@ -83,7 +83,8 @@ export async function GET(request: NextRequest) {
     }
 
     if (params.phone) {
-      sql += ` AND phone ILIKE $${paramIndex}`;
+      // Search in both customer.phone and aggregated phone from orders
+      sql += ` AND (c.phone ILIKE $${paramIndex} OR co.customer_phone ILIKE $${paramIndex})`;
       queryParams.push(`%${params.phone}%`);
       paramIndex++;
     }
@@ -155,6 +156,15 @@ export async function GET(request: NextRequest) {
     queryParams.push(params.limit, params.offset);
 
     const customers = await query<Customer>(sql, queryParams);
+
+    // Debug: Log phone number statistics
+    const customersWithPhone = customers.filter(c => c.phone && c.phone.trim() !== '').length;
+    console.log(`[Customers API] Returning ${customers.length} customers, ${customersWithPhone} with phone numbers`);
+    if (customers.length > 0 && customersWithPhone === 0) {
+      // Log first customer to debug
+      const firstCustomer = customers[0];
+      console.log(`[Customers API] Sample customer: id=${firstCustomer.id}, email=${firstCustomer.email}, phone=${firstCustomer.phone}`);
+    }
 
     const response: PaginatedResponse<Customer> = {
       items: customers,

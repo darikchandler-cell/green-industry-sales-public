@@ -4,6 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { Tooltip } from '@/components/ui/tooltip';
 import {
   LayoutDashboard,
   ShoppingCart,
@@ -17,8 +18,11 @@ import {
   X,
   Key,
   Activity,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useSidebar } from './SidebarContext';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
@@ -27,6 +31,7 @@ const navigation = [
   { name: 'Customers', href: '/dashboard/customers', icon: Users },
   { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
   { name: 'Reports', href: '/dashboard/reports', icon: FileText },
+  { name: 'Custom Reports', href: '/dashboard/reports/builder', icon: BarChart3 },
   { name: 'Logs', href: '/dashboard/logs', icon: Activity },
   { name: 'AI Chat', href: '/dashboard/ai-chat', icon: MessageSquare },
   { name: 'SKU Aliases', href: '/dashboard/sku-aliases', icon: FileText },
@@ -37,6 +42,7 @@ const navigation = [
 export function Sidebar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { isCollapsed, toggleCollapse } = useSidebar();
 
   return (
     <>
@@ -88,10 +94,21 @@ export function Sidebar() {
       )}
 
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:border-r lg:border-border lg:bg-card">
+      <aside
+        className={cn(
+          'hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:border-r lg:border-border lg:bg-card transition-all duration-300',
+          isCollapsed ? 'lg:w-16' : 'lg:w-64'
+        )}
+      >
         {/* Logo Section */}
-        <div className="flex items-center justify-start h-16 px-8 border-b border-border">
-          <Link href="/dashboard" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
+        <div className="flex items-center justify-start h-16 border-b border-border relative">
+          <Link
+            href="/dashboard"
+            className={cn(
+              'flex items-center gap-3 hover:opacity-80 transition-opacity w-full',
+              isCollapsed ? 'justify-center px-2' : 'px-8'
+            )}
+          >
             <Image
               src="/logo.svg"
               alt="Revnitic Light Logo"
@@ -100,38 +117,68 @@ export function Sidebar() {
               className="flex-shrink-0"
               priority
             />
-            <span className="text-lg font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent whitespace-nowrap">
-              Revnitic Light
-            </span>
+            {!isCollapsed && (
+              <span className="text-lg font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent whitespace-nowrap">
+                Revnitic Light
+              </span>
+            )}
           </Link>
+          {/* Collapse/Expand Button */}
+          <button
+            onClick={toggleCollapse}
+            className={cn(
+              'absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-6 h-6 rounded-full bg-card border border-border shadow-md hover:bg-accent transition-colors flex items-center justify-center z-10',
+              isCollapsed ? 'rotate-180' : ''
+            )}
+            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            <ChevronLeft className="h-4 w-4 text-muted-foreground" />
+          </button>
         </div>
         <div className="flex flex-col flex-grow overflow-y-auto">
           <nav className="flex-1 px-4 py-6 space-y-2">
             {navigation.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
-              return (
+              const linkContent = (
                 <Link
-                  key={item.name}
                   href={item.href}
                   className={cn(
-                    'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all',
+                    'flex items-center gap-3 rounded-lg text-sm font-medium transition-all',
                     isActive
                       ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md'
-                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
+                    isCollapsed ? 'justify-center px-3 py-3' : 'px-4 py-3'
                   )}
                 >
-                  <Icon className="h-5 w-5" />
-                  {item.name}
+                  <Icon className="h-5 w-5 flex-shrink-0" />
+                  {!isCollapsed && <span>{item.name}</span>}
                 </Link>
               );
+
+              // Wrap with tooltip when collapsed
+              if (isCollapsed) {
+                return (
+                  <Tooltip key={item.name} content={item.name} side="right">
+                    {linkContent}
+                  </Tooltip>
+                );
+              }
+
+              return <div key={item.name}>{linkContent}</div>;
             })}
           </nav>
         </div>
         {/* Footer with version */}
-        <div className="px-4 py-4 border-t border-border">
-          <p className="text-xs text-muted-foreground text-center">
-            v{process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}
+        <div className={cn('px-4 py-4 border-t border-border', isCollapsed && 'px-2')}>
+          <p className={cn('text-xs text-muted-foreground', isCollapsed ? 'text-center' : 'text-center')}>
+            {isCollapsed ? (
+              <Tooltip content={`v${process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}`} side="right">
+                <span className="block">v</span>
+              </Tooltip>
+            ) : (
+              `v${process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}`
+            )}
           </p>
         </div>
       </aside>

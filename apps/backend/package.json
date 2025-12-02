@@ -22,7 +22,8 @@
     "send:alert:warning": "tsx src/email/sendTestAlert.ts warning",
     "send:alert:info": "tsx src/email/sendTestAlert.ts info",
     "send:all": "node dist/reports/sendAllReports.js",
-    "migrate": "tsx src/migrations/run.ts"
+    "migrate": "tsx src/migrations/run.ts",
+    "migrate:categories": "tsx src/migrations/runCategoryMigration.ts"
   },
   "dependencies": {
     "@aws-sdk/client-cloudwatch": "^3.940.0",

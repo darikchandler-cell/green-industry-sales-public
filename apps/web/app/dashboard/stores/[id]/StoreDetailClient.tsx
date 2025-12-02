@@ -1,14 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, ShoppingCart, DollarSign, Package, Calendar } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, DollarSign, Package, Calendar, Trash2 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { toast } from 'sonner';
 import type { APIResponse, Store, OrderWithItems } from '@/lib/types';
 
 interface StoreOrdersResponse {
@@ -17,16 +20,13 @@ interface StoreOrdersResponse {
 }
 
 async function fetchStore(storeId: number): Promise<Store> {
-  const response = await fetch(`/api/stores`);
-  const result: APIResponse<Store[]> = await response.json();
+  // Fetch directly by ID to support inactive stores
+  const response = await fetch(`/api/stores/${storeId}`);
+  const result: APIResponse<Store> = await response.json();
   if (!result.success || !result.data) {
     throw new Error(result.error || 'Failed to fetch store');
   }
-  const store = result.data.find(s => s.id === storeId);
-  if (!store) {
-    throw new Error('Store not found');
-  }
-  return store;
+  return result.data;
 }
 
 async function fetchStoreOrders(storeId: number, page: number, limit: number): Promise<StoreOrdersResponse> {
@@ -38,6 +38,16 @@ async function fetchStoreOrders(storeId: number, page: number, limit: number): P
   return result.data;
 }
 
+async function deleteStore(storeId: number): Promise<void> {
+  const response = await fetch(`/api/stores/${storeId}`, {
+    method: 'DELETE',
+  });
+  const result: APIResponse<unknown> = await response.json();
+  if (!result.success) {
+    throw new Error(result.error || 'Failed to delete store');
+  }
+}
+
 const formatCurrency = (value: number | null) => {
   if (value === null) return '—';
   return new Intl.NumberFormat('en-US', {
@@ -47,7 +57,10 @@ const formatCurrency = (value: number | null) => {
 };
 
 export function StoreDetailClient({ storeId }: { storeId: number }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
   const limit = 50;
 
   const { data: store, isLoading: storeLoading } = useQuery({
@@ -61,23 +74,51 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
     enabled: !!store,
   });
 
+  const deleteMutation = useMutation({
+    mutationFn: deleteStore,
+    onSuccess: () => {
+      toast.success('Store deleted successfully');
+      queryClient.invalidateQueries({ queryKey: ['stores'] });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+      router.push('/dashboard/analytics');
+    },
+    onError: (error) => {
+      toast.error('Failed to delete store', {
+        description: error instanceof Error ? error.message : 'Unknown error',
+      });
+    },
+  });
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4">
-        <Link href="/dashboard/analytics">
-          <Button variant="ghost" size="sm">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back
-          </Button>
-        </Link>
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight">
-            {storeLoading ? <Skeleton className="h-8 w-48" /> : store?.name || 'Store Details'}
-          </h2>
-          <p className="text-muted-foreground">
-            View store information and order history
-          </p>
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Link href="/dashboard/analytics">
+            <Button variant="ghost" size="sm">
+              <ArrowLeft className="h-4 w-4 mr-2" />
+              Back
+            </Button>
+          </Link>
+          <div>
+            <h2 className="text-3xl font-bold tracking-tight">
+              {storeLoading ? <Skeleton className="h-8 w-48" /> : store?.name || 'Store Details'}
+            </h2>
+            <p className="text-muted-foreground">
+              View store information and order history
+            </p>
+          </div>
         </div>
+        {store && (
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => setDeleteConfirm(true)}
+            disabled={deleteMutation.isPending}
+          >
+            <Trash2 className="h-4 w-4 mr-2" />
+            Delete Store
+          </Button>
+        )}
       </div>
 
       {storeLoading ? (
@@ -215,6 +256,21 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={deleteConfirm}
+        onOpenChange={setDeleteConfirm}
+        onConfirm={() => {
+          if (store) {
+            deleteMutation.mutate(store.id);
+          }
+        }}
+        title="Delete Store"
+        description={`Are you sure you want to delete "${store?.name}"? This will permanently delete the store and all associated orders. This action cannot be undone.`}
+        confirmText="Delete"
+        cancelText="Cancel"
+        variant="destructive"
+      />
     </div>
   );
 }

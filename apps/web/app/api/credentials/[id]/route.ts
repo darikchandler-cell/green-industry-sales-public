@@ -2,7 +2,7 @@
  * Credentials API Route
  * GET /api/credentials/[id] - Get single credential with decrypted data
  * PUT /api/credentials/[id] - Update credential
- * DELETE /api/credentials/[id] - Delete credential (soft delete)
+ * DELETE /api/credentials/[id] - Delete credential (hard delete)
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -177,10 +177,15 @@ export async function PUT(
     }
 
     if (data.credentials !== undefined) {
-      const encryptedData = await encryptCredentials(data.credentials);
-      updates.push(`encrypted_data = $${paramIndex}`);
-      queryParams.push(encryptedData);
-      paramIndex++;
+      // Only update credentials if they're not empty
+      // Empty object means user didn't want to change credentials
+      const hasCredentials = data.credentials && Object.keys(data.credentials).length > 0;
+      if (hasCredentials) {
+        const encryptedData = await encryptCredentials(data.credentials);
+        updates.push(`encrypted_data = $${paramIndex}`);
+        queryParams.push(encryptedData);
+        paramIndex++;
+      }
     }
 
     if (data.metadata !== undefined) {
@@ -268,10 +273,9 @@ export async function DELETE(
       );
     }
 
-    // Soft delete
+    // Hard delete
     const result = await queryOne<{ id: number }>(
-      `UPDATE credentials
-       SET is_active = false, updated_at = NOW()
+      `DELETE FROM credentials
        WHERE id = $1
        RETURNING id`,
       [id]

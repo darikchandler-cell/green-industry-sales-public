@@ -286,7 +286,7 @@ router.put('/:id', async (req: Request, res: Response) => {
 
 /**
  * DELETE /credentials/:id
- * Delete credential (soft delete by setting is_active = false)
+ * Delete credential (hard delete)
  */
 router.delete('/:id', async (req: Request, res: Response) => {
   const id = parseInt(req.params.id);
@@ -295,10 +295,9 @@ router.delete('/:id', async (req: Request, res: Response) => {
     throw new ValidationError('Invalid credential ID');
   }
   
-  // Soft delete
+  // Hard delete
   const result = await queryOne<{ id: number }>(
-    `UPDATE credentials
-     SET is_active = false, updated_at = NOW()
+    `DELETE FROM credentials
      WHERE id = $1
      RETURNING id`,
     [id]
