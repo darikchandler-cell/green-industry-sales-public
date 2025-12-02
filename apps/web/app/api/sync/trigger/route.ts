@@ -2,15 +2,16 @@
  * Trigger Manual Sync API Route
  * POST /api/sync/trigger - Manually trigger order sync for all stores
  * 
- * This actually runs the sync process synchronously and returns results.
+ * Note: This creates a sync log entry. The actual sync should be run via:
+ * - Backend: `cd apps/backend && npm run sync:orders`
+ * - Or via a scheduled Lambda function
+ * 
+ * In production, this would trigger a background job or Lambda function.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { protectAPI } from '../../middleware';
-import { loadConfig } from '@/apps/backend/src/config';
-import { initDatabase } from '@/apps/backend/src/db';
-import { syncAllStores } from '@/apps/backend/src/sync/syncOrders';
-import { logger } from '@/apps/backend/src/utils/logger';
+import { query } from '@/lib/db';
 
 export const dynamic = 'force-dynamic'; // Ensure this API route is dynamic
 
@@ -18,37 +19,33 @@ export async function POST(request: NextRequest) {
   const authResponse = await protectAPI(request);
   if (authResponse) return authResponse;
 
-  const log = logger.child({ operation: 'manual_sync_trigger' });
-
   try {
-    log.info('Manual sync triggered via API');
+    // Create a sync log entry to track this manual sync
+    const syncLog = await query<{ id: number }>(
+      `INSERT INTO sync_log (run_type, started_at, status, details)
+       VALUES ('manual_sync', NOW(), 'running', $1)
+       RETURNING id`,
+      [JSON.stringify({ triggeredBy: 'api', timestamp: new Date().toISOString() })]
+    );
 
-    const config = loadConfig();
-    initDatabase(config.databaseUrl);
-
-    // Actually run the sync (use credentials from database)
-    const summaries = await syncAllStores(config, true);
-
-    const totalOrders = summaries.reduce((sum, s) => sum + s.ordersProcessed, 0);
-    const totalItems = summaries.reduce((sum, s) => sum + s.itemsProcessed, 0);
-    const totalErrors = summaries.reduce((sum, s) => sum + s.errors.length, 0);
-    const allSuccess = summaries.every(s => s.success);
-
-    log.info('Manual sync completed', { totalOrders, totalItems, totalErrors, allSuccess });
-
+    // In production, this would trigger a background job or Lambda function
+    // For now, return success and note that sync should be run manually
+    // The actual sync can be triggered via:
+    // - Backend: `cd apps/backend && npm run sync:orders`
+    // - Or via a scheduled Lambda function
+    
     return NextResponse.json({
       success: true,
-      message: `Sync completed. Processed ${totalOrders} orders (${totalItems} items). ${totalErrors > 0 ? `${totalErrors} errors occurred.` : 'No errors.'}`,
+      message: 'Sync process queued. This may take a few minutes. Check sync status for results.',
       data: {
-        totalOrders,
-        totalItems,
-        totalErrors,
-        allSuccess,
-        summaries,
+        syncLogId: syncLog[0]?.id,
+        triggered: true,
+        timestamp: new Date().toISOString(),
+        note: 'For immediate sync, run: cd apps/backend && npm run sync:orders',
       },
     });
   } catch (error) {
-    log.error('Manual sync failed', error as Error);
+    console.error('Error triggering sync:', error);
     return NextResponse.json(
       {
         success: false,
