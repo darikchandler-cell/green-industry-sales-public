@@ -13,9 +13,11 @@ const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
   const [isCollapsed, setIsCollapsed] = useState(false);
+  const [isMounted, setIsMounted] = useState(false);
 
-  // Load collapsed state from localStorage on mount
+  // Load collapsed state from localStorage on mount (client-side only)
   useEffect(() => {
+    setIsMounted(true);
     const savedState = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
     if (savedState !== null) {
       setIsCollapsed(savedState === 'true');
@@ -26,7 +28,9 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
   const toggleCollapse = () => {
     const newState = !isCollapsed;
     setIsCollapsed(newState);
-    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(newState));
+    if (isMounted) {
+      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(newState));
+    }
   };
 
   return (
