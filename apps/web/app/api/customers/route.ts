@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
     let paramIndex = 1;
 
     if (params.email) {
-      sql += ` AND email ILIKE $${paramIndex}`;
+      sql += ` AND c.email ILIKE $${paramIndex}`;
       queryParams.push(`%${params.email}%`);
       paramIndex++;
     }
@@ -90,25 +90,25 @@ export async function GET(request: NextRequest) {
     }
 
     if (params.name) {
-      sql += ` AND (first_name ILIKE $${paramIndex} OR last_name ILIKE $${paramIndex} OR CONCAT(first_name, ' ', last_name) ILIKE $${paramIndex})`;
+      sql += ` AND (c.first_name ILIKE $${paramIndex} OR c.last_name ILIKE $${paramIndex} OR CONCAT(c.first_name, ' ', c.last_name) ILIKE $${paramIndex})`;
       queryParams.push(`%${params.name}%`, `%${params.name}%`, `%${params.name}%`);
       paramIndex += 3;
     }
 
     if (params.minRevenue !== undefined) {
-      sql += ` AND total_revenue >= $${paramIndex}`;
+      sql += ` AND c.total_revenue >= $${paramIndex}`;
       queryParams.push(params.minRevenue);
       paramIndex++;
     }
 
     if (params.maxRevenue !== undefined) {
-      sql += ` AND total_revenue <= $${paramIndex}`;
+      sql += ` AND c.total_revenue <= $${paramIndex}`;
       queryParams.push(params.maxRevenue);
       paramIndex++;
     }
 
     if (params.minOrders !== undefined) {
-      sql += ` AND total_orders >= $${paramIndex}`;
+      sql += ` AND c.total_orders >= $${paramIndex}`;
       queryParams.push(params.minOrders);
       paramIndex++;
     }
