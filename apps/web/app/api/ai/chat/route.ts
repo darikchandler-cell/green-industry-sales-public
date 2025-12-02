@@ -9,6 +9,7 @@ import { auth } from '@/lib/auth';
 import { generateSQL } from '@/lib/ai/sql-generator';
 import { executeQuery, type QueryResult } from '@/lib/ai/query-executor';
 import { query, queryOne } from '@/lib/db';
+import { logger } from '@/lib/logger';
 import { z } from 'zod';
 
 const chatSchema = z.object({
@@ -21,7 +22,21 @@ export async function POST(request: NextRequest) {
   if (authResponse) return authResponse;
 
   // Check if AI is enabled (provider-specific checks are in generateSQL)
-  const aiProvider = process.env.AI_PROVIDER || 'ollama';
+  const isProduction = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+  const aiProvider = process.env.AI_PROVIDER || (isProduction ? 'groq' : 'ollama');
+  
+  // In production, Ollama won't work (it's local-only)
+  if (isProduction && aiProvider === 'ollama') {
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Ollama is local-only and cannot run in production. Please configure a cloud AI provider (Groq, Gemini, OpenAI, or Hugging Face). See AI_CHAT_PRODUCTION_SETUP.md for instructions.',
+        provider: aiProvider,
+        isProduction: true,
+      },
+      { status: 503 }
+    );
+  }
   
   // For Ollama, we just need it to be configured (no API key needed)
   // Other providers will be checked in generateSQL
@@ -30,11 +45,33 @@ export async function POST(request: NextRequest) {
       !process.env.GROQ_API_KEY && 
       !process.env.OPENAI_API_KEY && 
       !process.env.GEMINI_API_KEY) {
+    const errorMessage = isProduction
+      ? 'AI chat is not configured for production. Please set up a cloud AI provider in Vercel environment variables. Recommended: Groq (GROQ_API_KEY). See AI_CHAT_PRODUCTION_SETUP.md for setup instructions.'
+      : `AI chat is not configured. Set up one of: Ollama (free, local), Groq (GROQ_API_KEY), Hugging Face (HUGGINGFACE_API_KEY), OpenAI (OPENAI_API_KEY), or Gemini (GEMINI_API_KEY). See AI_CHAT_SETUP.md for details.`;
+    
     return NextResponse.json(
       {
         success: false,
-        error: `AI chat is not configured. Set up one of: Ollama (free, local), Groq (GROQ_API_KEY), Hugging Face (HUGGINGFACE_API_KEY), OpenAI (OPENAI_API_KEY), or Gemini (GEMINI_API_KEY). See AI_CHAT_SETUP.md for details.`,
+        error: errorMessage,
         provider: aiProvider,
+        isProduction,
+      },
+      { status: 503 }
+    );
+  }
+
+  // Quick database connection check
+  try {
+    await query('SELECT 1');
+  } catch (dbError) {
+    logger.error('Database connection check failed', dbError instanceof Error ? dbError : undefined, {
+      context: 'api.ai.chat',
+    });
+    return NextResponse.json(
+      {
+        success: false,
+        error: 'Database connection failed. Please check your NEON_DATABASE_URL environment variable.',
+        details: dbError instanceof Error ? dbError.message : 'Unknown database error',
       },
       { status: 503 }
     );
@@ -45,14 +82,43 @@ export async function POST(request: NextRequest) {
     const { question, conversationId: conversationUuid } = chatSchema.parse(body);
 
     // Generate SQL from natural language
-    const sqlResult = await generateSQL(question);
+    let sqlResult;
+    try {
+      sqlResult = await generateSQL(question);
+    } catch (error) {
+      logger.error('Error generating SQL', error instanceof Error ? error : undefined, {
+        context: 'api.ai.chat',
+        question,
+        provider: aiProvider,
+      });
+      
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      let userMessage = 'Failed to generate SQL query. ';
+      
+      // Provide helpful error messages based on provider
+      if (aiProvider === 'ollama') {
+        if (errorMessage.includes('ECONNREFUSED') || errorMessage.includes('fetch failed')) {
+          userMessage += 'Ollama is not running. Please start Ollama: `ollama serve` and ensure the model is installed: `ollama pull llama3`';
+        } else {
+          userMessage += errorMessage;
+        }
+      } else {
+        userMessage += errorMessage;
+      }
+      
+      return NextResponse.json({
+        success: false,
+        error: userMessage,
+        explanation: `AI provider: ${aiProvider}`,
+      }, { status: 503 });
+    }
 
     if (sqlResult.error || !sqlResult.sql) {
       return NextResponse.json({
         success: false,
         error: sqlResult.error || 'Failed to generate SQL query',
         explanation: sqlResult.explanation,
-      });
+      }, { status: 503 });
     }
 
     // Execute the SQL query
@@ -60,12 +126,27 @@ export async function POST(request: NextRequest) {
     try {
       queryResult = await executeQuery(sqlResult.sql);
     } catch (error) {
+      logger.error('Error executing SQL query', error instanceof Error ? error : undefined, {
+        context: 'api.ai.chat',
+        sql: sqlResult.sql,
+      });
+      
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      let userMessage = 'Query execution failed. ';
+      
+      // Provide helpful error messages for database issues
+      if (errorMessage.includes('NEON_DATABASE_URL') || errorMessage.includes('connection')) {
+        userMessage += 'Database connection error. Please check your database configuration.';
+      } else {
+        userMessage += errorMessage;
+      }
+      
       return NextResponse.json({
         success: false,
-        error: `Query execution failed: ${error instanceof Error ? error.message : 'Unknown error'}`,
+        error: userMessage,
         sql: sqlResult.sql,
         explanation: sqlResult.explanation,
-      });
+      }, { status: 500 });
     }
 
     // Generate plain language response
@@ -88,7 +169,10 @@ export async function POST(request: NextRequest) {
         } catch (tableError) {
           // Tables don't exist yet - skip saving conversations
           // This is fine, the chat will still work without conversation history
-          console.log('Conversation tables not found - skipping save. Run migration to enable conversation history.');
+          logger.info('Conversation tables not found - skipping save', {
+            context: 'api.ai.chat',
+            action: 'save_conversation',
+          });
         }
 
         // Get or create conversation
@@ -143,9 +227,16 @@ export async function POST(request: NextRequest) {
         // The chat functionality should work even if saving fails
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         if (errorMessage.includes('does not exist') || errorMessage.includes('relation') || errorMessage.includes('table')) {
-          console.log('Conversation tables not found - chat will work without history. Run migration to enable.');
+          logger.info('Conversation tables not found - chat will work without history', {
+            context: 'api.ai.chat',
+            action: 'save_conversation',
+          });
         } else {
-          console.error('Error saving conversation (non-fatal):', errorMessage);
+          logger.error('Error saving conversation (non-fatal)', error instanceof Error ? error : undefined, {
+            context: 'api.ai.chat',
+            action: 'save_conversation',
+            errorMessage,
+          });
         }
       }
     }
@@ -162,7 +253,9 @@ export async function POST(request: NextRequest) {
       },
     });
   } catch (error) {
-    console.error('Error in AI chat:', error);
+    logger.error('Error in AI chat', error instanceof Error ? error : undefined, {
+      context: 'api.ai.chat',
+    });
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { success: false, error: 'Invalid request', details: error.errors },

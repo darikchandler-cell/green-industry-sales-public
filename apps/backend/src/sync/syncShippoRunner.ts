@@ -32,10 +32,16 @@ async function main() {
     const config = loadConfig();
     
     if (!config.shippoApiKey) {
+      log.error('SHIPPO_API_KEY not configured in environment variables', undefined, {
+        action: 'validation',
+        required: true,
+      });
       console.error('❌ SHIPPO_API_KEY not configured in environment variables');
       console.error('');
       console.error('Add to apps/backend/.env:');
       console.error('  SHIPPO_API_KEY=your_shippo_api_key');
+      console.error('');
+      console.error('Note: This is required only if you want to sync shipping costs from Shippo.');
       process.exit(1);
     }
     

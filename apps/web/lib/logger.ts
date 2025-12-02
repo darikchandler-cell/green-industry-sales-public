@@ -201,3 +201,53 @@ export function createLogger(context: Record<string, unknown>): Logger {
   return new Logger(context);
 }
 
+/**
+ * Console fallback helper for gradual migration
+ * Routes console.log calls through the logger while maintaining console output
+ * Use this to replace console.log during migration
+ */
+export function logWithFallback(
+  level: 'debug' | 'info' | 'warn' | 'error',
+  message: string,
+  ...args: unknown[]
+): void {
+  const loggerInstance = logger;
+  
+  // Build context from additional arguments
+  const context: Record<string, unknown> = {};
+  if (args.length > 0) {
+    // If first arg is an object, use it as context
+    if (typeof args[0] === 'object' && args[0] !== null && !Array.isArray(args[0])) {
+      Object.assign(context, args[0]);
+    } else {
+      // Otherwise, create a generic context
+      context.data = args.length === 1 ? args[0] : args;
+    }
+  }
+  
+  // Route through logger
+  switch (level) {
+    case 'debug':
+      loggerInstance.debug(message, context);
+      break;
+    case 'info':
+      loggerInstance.info(message, context);
+      break;
+    case 'warn':
+      loggerInstance.warn(message, context);
+      break;
+    case 'error':
+      // For errors, try to extract Error object
+      const error = args.find(arg => arg instanceof Error) as Error | undefined;
+      loggerInstance.error(message, error, context);
+      break;
+  }
+  
+  // Also output to console for backward compatibility during migration
+  // This ensures nothing breaks while we migrate
+  const consoleMethod = level === 'error' ? console.error : 
+                       level === 'warn' ? console.warn : 
+                       console.log;
+  consoleMethod(`[Logger ${level.toUpperCase()}]`, message, ...args);
+}
+

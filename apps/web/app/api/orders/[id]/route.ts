@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { protectAPI } from '../../middleware';
+import { logger } from '@/lib/logger';
 import type { Order, OrderItem, OrderWithItems } from '@/lib/types';
 
 export async function GET(
@@ -73,7 +74,10 @@ export async function GET(
       data: orderWithItems,
     });
   } catch (error) {
-    console.error('Error fetching order:', error);
+    logger.error('Error fetching order', error instanceof Error ? error : undefined, {
+      context: 'api.orders',
+      orderId: params.id,
+    });
     return NextResponse.json(
       {
         success: false,

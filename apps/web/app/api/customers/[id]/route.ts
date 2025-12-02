@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { queryOne } from '@/lib/db';
 import { protectAPI } from '../../middleware';
+import { logger } from '@/lib/logger';
 import type { Customer } from '@/lib/types';
 
 export async function GET(
@@ -53,7 +54,10 @@ export async function GET(
       data: customer,
     });
   } catch (error) {
-    console.error('Error fetching customer:', error);
+    logger.error('Error fetching customer', error instanceof Error ? error : undefined, {
+      context: 'api.customers',
+      customerId: params.id,
+    });
     return NextResponse.json(
       {
         success: false,

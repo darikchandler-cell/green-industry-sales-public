@@ -35,6 +35,17 @@ app.use(express.json());
 app.use((req: Request, res: Response, next: NextFunction) => {
   const config = loadConfig();
   const origin = req.headers.origin;
+  const isProduction = process.env.NODE_ENV === 'production';
+  
+  // In production, require CORS_ORIGIN to be set for security
+  if (isProduction && !config.corsOrigin) {
+    logger.warn('CORS_ORIGIN not set in production - this is a security risk', {
+      context: 'api.cors',
+      environment: 'production',
+    });
+    // Still allow the request but log the warning
+    // In strict mode, you might want to return an error here
+  }
   
   if (config.corsOrigin && origin && origin !== config.corsOrigin) {
     return res.status(403).json({ error: 'CORS policy violation' });
@@ -43,6 +54,13 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   if (config.corsOrigin) {
     res.setHeader('Access-Control-Allow-Origin', config.corsOrigin);
   } else {
+    // Only allow '*' in development
+    if (isProduction) {
+      logger.warn('Allowing all origins in production (CORS_ORIGIN not set)', {
+        context: 'api.cors',
+        environment: 'production',
+      });
+    }
     res.setHeader('Access-Control-Allow-Origin', '*');
   }
   

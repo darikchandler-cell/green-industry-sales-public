@@ -32,10 +32,16 @@ async function main() {
     const config = loadConfig();
     
     if (!config.stripeApiKey) {
+      log.error('STRIPE_API_KEY not configured in environment variables', undefined, {
+        action: 'validation',
+        required: true,
+      });
       console.error('❌ STRIPE_API_KEY not configured in environment variables');
       console.error('');
       console.error('Add to apps/backend/.env:');
       console.error('  STRIPE_API_KEY=sk_live_... or sk_test_...');
+      console.error('');
+      console.error('Note: This is required only if you want to sync Stripe payment links and invoices.');
       process.exit(1);
     }
     

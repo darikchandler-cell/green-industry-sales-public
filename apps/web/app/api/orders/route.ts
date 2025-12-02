@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { protectAPI } from '../middleware';
+import { logger } from '@/lib/logger';
 import { z } from 'zod';
 import type { Order, OrderItem, OrderWithItems, PaginatedResponse } from '@/lib/types';
 
@@ -200,7 +201,10 @@ export async function GET(request: NextRequest) {
       stack: process.env.NODE_ENV === 'development' ? error.stack : undefined,
     } : { error: String(error) };
     
-    console.error('Error fetching orders:', errorDetails);
+    logger.error('Error fetching orders', error instanceof Error ? error : undefined, {
+      context: 'api.orders',
+      errorDetails,
+    });
     
     if (error instanceof z.ZodError) {
       return NextResponse.json(

@@ -236,17 +236,69 @@ aws lambda update-function-configuration \
 
 echo "✅ $FUNCTION_NAME created/updated"
 
+# 4. Materialized View Refresh Lambda
+echo "Packaging materialized view refresh Lambda..."
+mkdir -p refresh-view
+cp -r ../apps/backend/dist refresh-view/
+cp ../apps/backend/package.json refresh-view/
+cd refresh-view
+# Install only production dependencies
+npm install --production --no-save --legacy-peer-deps 2>&1 | grep -v "npm warn" || true
+# Create valid package.json with type: module
+ORIG_DEPS=$(cat package.json | jq -c '.dependencies')
+cat > package.json <<PKGJSON
+{
+  "type": "module",
+  "dependencies": $ORIG_DEPS
+}
+PKGJSON
+zip -r ../refresh-view.zip . > /dev/null
+cd ..
+
+# Upload to S3
+aws s3 cp refresh-view.zip "s3://$BUCKET_NAME/refresh-view.zip" --region "$REGION"
+
+# Create Lambda function
+FUNCTION_NAME="${PROJECT_NAME}-refresh-view"
+echo "Creating $FUNCTION_NAME..."
+aws lambda create-function \
+  --function-name "$FUNCTION_NAME" \
+  --runtime nodejs20.x \
+  --role "$ROLE_ARN" \
+  --handler "dist/migrations/refreshMaterializedView.handler" \
+  --code "S3Bucket=$BUCKET_NAME,S3Key=refresh-view.zip" \
+  --timeout 300 \
+  --memory-size 256 \
+  --cli-input-json "file://$ENV_JSON_FILE" \
+  --region "$REGION" \
+  2>/dev/null || \
+aws lambda update-function-code \
+  --function-name "$FUNCTION_NAME" \
+  --s3-bucket "$BUCKET_NAME" \
+  --s3-key "refresh-view.zip" \
+  --region "$REGION" > /dev/null && \
+aws lambda update-function-configuration \
+  --function-name "$FUNCTION_NAME" \
+  --timeout 300 \
+  --memory-size 256 \
+  --cli-input-json "file://$ENV_JSON_FILE" \
+  --region "$REGION" > /dev/null
+
+echo "✅ $FUNCTION_NAME created/updated"
+
 # Package API handler
 echo "Packaging API handler Lambda..."
 mkdir -p api-handler
 cp -r ../apps/backend/dist api-handler/
 cp ../apps/backend/package.json api-handler/
 cd api-handler
-npm install --production --no-save --legacy-peer-deps
+npm install --production --no-save --legacy-peer-deps 2>&1 | grep -v "npm warn" || true
+# Create valid package.json with type: module
+ORIG_DEPS=$(cat package.json | jq -c '.dependencies')
 cat > package.json <<PKGJSON
 {
   "type": "module",
-  "dependencies": $(cat package.json | jq '.dependencies')
+  "dependencies": $ORIG_DEPS
 }
 PKGJSON
 zip -r ../api-handler.zip . > /dev/null
@@ -281,6 +333,17 @@ aws lambda add-permission \
   --region "$REGION" \
   2>/dev/null || echo "Permission may already exist"
 
+# Materialized view refresh rule (runs at 3 AM UTC, after sync)
+REFRESH_RULE_ARN="arn:aws:events:$REGION:$(aws sts get-caller-identity --query Account --output text):rule/${PROJECT_NAME}-refresh-view"
+aws lambda add-permission \
+  --function-name "${PROJECT_NAME}-refresh-view" \
+  --statement-id "allow-eventbridge-refresh-view" \
+  --action "lambda:InvokeFunction" \
+  --principal events.amazonaws.com \
+  --source-arn "$REFRESH_RULE_ARN" \
+  --region "$REGION" \
+  2>/dev/null || echo "Permission may already exist"
+
 # Add EventBridge targets
 echo ""
 echo "Adding EventBridge targets..."
@@ -299,6 +362,13 @@ aws events put-targets \
   --region "$REGION" \
   2>/dev/null || echo "Target may already exist"
 
+# Materialized view refresh target
+aws events put-targets \
+  --rule "${PROJECT_NAME}-refresh-view" \
+  --targets "Id=1,Arn=arn:aws:lambda:$REGION:$(aws sts get-caller-identity --query Account --output text):function:${PROJECT_NAME}-refresh-view" \
+  --region "$REGION" \
+  2>/dev/null || echo "Target may already exist"
+
 echo ""
 echo "=========================================="
 echo "Lambda Deployment Complete!"
@@ -306,12 +376,14 @@ echo "=========================================="
 echo ""
 echo "Functions created:"
 echo "  - ${PROJECT_NAME}-sync (Order sync, runs nightly at 2 AM UTC)"
-echo "  - ${PROJECT_NAME}-summary (Email reports, runs daily at 6 AM UTC)"
+echo "  - ${PROJECT_NAME}-summary (Email reports, runs daily at 8 AM UTC)"
+echo "  - ${PROJECT_NAME}-refresh-view (Materialized view refresh, runs daily at 3 AM UTC)"
 echo "  - ${PROJECT_NAME}-api (REST API, needs API Gateway setup)"
 echo ""
 echo "EventBridge rules connected:"
 echo "  - ${PROJECT_NAME}-nightly-sync → ${PROJECT_NAME}-sync"
 echo "  - ${PROJECT_NAME}-daily-summary → ${PROJECT_NAME}-summary"
+echo "  - ${PROJECT_NAME}-refresh-view → ${PROJECT_NAME}-refresh-view"
 echo ""
 echo "⚠️  Next: Set up API Gateway for ${PROJECT_NAME}-api"
 echo ""

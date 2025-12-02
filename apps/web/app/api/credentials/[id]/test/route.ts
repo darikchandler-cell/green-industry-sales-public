@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { queryOne } from '@/lib/db';
 import { protectAPI } from '../../../middleware';
 import { decryptCredentials } from '@/lib/encryption';
+import { logger } from '@/lib/logger';
 
 async function testWooCommerceConnection(
   baseUrl: string,
@@ -344,7 +345,10 @@ export async function POST(
     try {
       decrypted = await decryptCredentials(credential.encryptedData);
     } catch (error) {
-      console.error('Decryption error:', error);
+      logger.error('Decryption error', error instanceof Error ? error : undefined, {
+        context: 'api.credentials.test',
+        credentialId: params.id,
+      });
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       let userMessage = `Failed to decrypt credentials: ${errorMessage}`;
       
@@ -423,7 +427,10 @@ export async function POST(
       },
     });
   } catch (error) {
-    console.error('Error testing connection:', error);
+    logger.error('Error testing connection', error instanceof Error ? error : undefined, {
+      context: 'api.credentials.test',
+      credentialId: params.id,
+    });
     return NextResponse.json(
       {
         success: false,

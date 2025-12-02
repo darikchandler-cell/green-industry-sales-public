@@ -15,7 +15,33 @@ import { DATABASE_SCHEMA, validateSQLQuery } from './schema-context';
 
 type AIProvider = 'ollama' | 'huggingface' | 'groq' | 'openai' | 'gemini';
 
-const AI_PROVIDER = (process.env.AI_PROVIDER || 'ollama') as AIProvider;
+// Detect if we're in production (Vercel, etc.)
+const isProduction = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+
+// Default provider: Ollama for local dev, but cloud provider for production
+// In production, Ollama won't work (it's local-only), so we need a cloud provider
+function getDefaultProvider(): AIProvider {
+  // If explicitly set, use that
+  if (process.env.AI_PROVIDER) {
+    return process.env.AI_PROVIDER as AIProvider;
+  }
+  
+  // In production, default to Groq (fast, free tier)
+  // Check if any cloud provider is configured
+  if (isProduction) {
+    if (process.env.GROQ_API_KEY) return 'groq';
+    if (process.env.GEMINI_API_KEY) return 'gemini';
+    if (process.env.OPENAI_API_KEY) return 'openai';
+    if (process.env.HUGGINGFACE_API_KEY) return 'huggingface';
+    // If none configured, we'll show an error later
+    return 'groq'; // Default suggestion
+  }
+  
+  // Local development: default to Ollama
+  return 'ollama';
+}
+
+const AI_PROVIDER = getDefaultProvider();
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434';
 const HF_API_KEY = process.env.HUGGINGFACE_API_KEY;
 const GROQ_API_KEY = process.env.GROQ_API_KEY;
@@ -64,26 +90,36 @@ SQL Query:`;
 async function generateWithOllama(question: string, model: string): Promise<string> {
   const prompt = buildPrompt(question);
   
-  const response = await fetch(`${OLLAMA_URL}/api/generate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model,
-      prompt,
-      stream: false,
-      options: {
-        temperature: 0.1,
-        num_predict: 200,
-      },
-    }),
-  });
+  try {
+    const response = await fetch(`${OLLAMA_URL}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        prompt,
+        stream: false,
+        options: {
+          temperature: 0.1,
+          num_predict: 200,
+        },
+      }),
+    });
 
-  if (!response.ok) {
-    throw new Error(`Ollama API error: ${response.statusText}. Make sure Ollama is running: brew install ollama && ollama serve && ollama pull ${model}`);
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => response.statusText);
+      throw new Error(`Ollama API error (${response.status}): ${errorText}. Make sure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
+    }
+
+    const data = await response.json();
+    return data.response?.trim() || '';
+  } catch (error) {
+    // Handle network errors (connection refused, fetch failed, etc.)
+    if (error instanceof TypeError && (error.message.includes('fetch') || error.message.includes('ECONNREFUSED'))) {
+      throw new Error(`Cannot connect to Ollama at ${OLLAMA_URL}. Please ensure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
+    }
+    // Re-throw other errors
+    throw error;
   }
-
-  const data = await response.json();
-  return data.response?.trim() || '';
 }
 
 async function generateWithHuggingFace(question: string, model: string): Promise<string> {
@@ -199,10 +235,20 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
   const model = process.env.AI_CHAT_MODEL || DEFAULT_MODELS[AI_PROVIDER];
 
   // Check provider configuration
+  if (AI_PROVIDER === 'ollama' && isProduction) {
+    return {
+      sql: '',
+      explanation: 'Ollama is local-only and cannot run in production. Please configure a cloud AI provider: Groq (GROQ_API_KEY), Gemini (GEMINI_API_KEY), OpenAI (OPENAI_API_KEY), or Hugging Face (HUGGINGFACE_API_KEY). See AI_CHAT_SETUP.md for setup instructions.',
+      error: 'Ollama not available in production',
+    };
+  }
+
   if (AI_PROVIDER === 'huggingface' && !HF_API_KEY) {
     return {
       sql: '',
-      explanation: 'AI chat is not configured. Please set HUGGINGFACE_API_KEY environment variable, or use Ollama (free, local).',
+      explanation: isProduction 
+        ? 'AI chat is not configured for production. Please set HUGGINGFACE_API_KEY in Vercel environment variables, or configure another provider (Groq, Gemini, OpenAI).'
+        : 'AI chat is not configured. Please set HUGGINGFACE_API_KEY environment variable, or use Ollama (free, local).',
       error: 'AI not configured',
     };
   }
@@ -210,7 +256,9 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
   if (AI_PROVIDER === 'groq' && !GROQ_API_KEY) {
     return {
       sql: '',
-      explanation: 'Groq not configured. Set GROQ_API_KEY or switch to Ollama (free, local).',
+      explanation: isProduction
+        ? 'Groq not configured for production. Please set GROQ_API_KEY in Vercel environment variables. Get a free API key at https://console.groq.com/'
+        : 'Groq not configured. Set GROQ_API_KEY or switch to Ollama (free, local).',
       error: 'AI not configured',
     };
   }
@@ -218,7 +266,9 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
   if (AI_PROVIDER === 'openai' && !OPENAI_API_KEY) {
     return {
       sql: '',
-      explanation: 'OpenAI not configured. Set OPENAI_API_KEY or switch to Ollama (free, local).',
+      explanation: isProduction
+        ? 'OpenAI not configured for production. Please set OPENAI_API_KEY in Vercel environment variables. Get an API key at https://platform.openai.com/api-keys'
+        : 'OpenAI not configured. Set OPENAI_API_KEY or switch to Ollama (free, local).',
       error: 'AI not configured',
     };
   }
@@ -226,7 +276,9 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
   if (AI_PROVIDER === 'gemini' && !GEMINI_API_KEY) {
     return {
       sql: '',
-      explanation: 'Gemini not configured. Set GEMINI_API_KEY or switch to Ollama (free, local).',
+      explanation: isProduction
+        ? 'Gemini not configured for production. Please set GEMINI_API_KEY in Vercel environment variables. Get an API key at https://aistudio.google.com/app/apikey'
+        : 'Gemini not configured. Set GEMINI_API_KEY or switch to Ollama (free, local).',
       error: 'AI not configured',
     };
   }

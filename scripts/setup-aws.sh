@@ -116,6 +116,17 @@ aws events put-rule \
   --description "Daily summary email for $PROJECT_NAME" \
   --region "$REGION" || echo "Rule may already exist"
 
+# Create EventBridge rule for materialized view refresh (runs at 3 AM UTC daily, after sync)
+REFRESH_RULE_NAME="${PROJECT_NAME}-refresh-view"
+echo "Creating EventBridge rule: $REFRESH_RULE_NAME"
+
+aws events put-rule \
+  --name "$REFRESH_RULE_NAME" \
+  --schedule-expression "cron(0 3 * * ? *)" \
+  --state ENABLED \
+  --description "Daily materialized view refresh for $PROJECT_NAME" \
+  --region "$REGION" || echo "Rule may already exist"
+
 echo ""
 echo "=========================================="
 echo "AWS Resources Setup Complete!"
@@ -127,6 +138,7 @@ echo "  - IAM Role: $ROLE_NAME"
 echo "  - IAM Policy: $POLICY_NAME"
 echo "  - EventBridge Rule (nightly sync): $RULE_NAME"
 echo "  - EventBridge Rule (daily summary): $SUMMARY_RULE_NAME"
+echo "  - EventBridge Rule (view refresh): $REFRESH_RULE_NAME"
 echo ""
 echo "Next steps:"
 echo "1. Deploy Lambda functions (see README for deployment instructions)"

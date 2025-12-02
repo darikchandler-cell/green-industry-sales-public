@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { protectAPI } from '../../middleware';
 import { auth } from '@/lib/auth';
 import { query } from '@/lib/db';
+import { logger } from '@/lib/logger';
 
 export async function GET(request: NextRequest) {
   const authResponse = await protectAPI(request);
@@ -71,7 +72,9 @@ export async function GET(request: NextRequest) {
       })),
     });
   } catch (error) {
-    console.error('Error fetching conversations:', error);
+    logger.error('Error fetching conversations', error instanceof Error ? error : undefined, {
+      context: 'api.ai.conversations',
+    });
     return NextResponse.json(
       {
         success: false,

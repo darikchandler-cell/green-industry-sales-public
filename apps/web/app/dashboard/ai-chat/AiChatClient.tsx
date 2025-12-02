@@ -161,6 +161,27 @@ export function AiChatClient() {
         }),
       });
 
+      // Check if response is OK before parsing JSON
+      if (!response.ok) {
+        let errorMessage = `Server error: ${response.status} ${response.statusText}`;
+        try {
+          const errorData = await response.json();
+          errorMessage = errorData.error || errorData.message || errorMessage;
+        } catch {
+          // If JSON parsing fails, use the status text
+        }
+        
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          response: 'Sorry, I encountered an error processing your request.',
+          error: errorMessage,
+          timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+        return;
+      }
+
       const data = await response.json();
 
       const assistantMessage: Message = {
@@ -185,14 +206,22 @@ export function AiChatClient() {
         loadConversations();
       }
     } catch (error) {
-      const errorMessage: Message = {
+      // Handle network errors (fetch failed, connection refused, etc.)
+      let errorMessage = 'Unknown error';
+      if (error instanceof TypeError && error.message.includes('fetch')) {
+        errorMessage = 'Network error: Could not connect to the server. Please check your connection and try again.';
+      } else if (error instanceof Error) {
+        errorMessage = error.message;
+      }
+      
+      const errorMessageObj: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         response: 'Sorry, I encountered an error processing your request.',
-        error: error instanceof Error ? error.message : 'Unknown error',
+        error: errorMessage,
         timestamp: new Date(),
       };
-      setMessages((prev) => [...prev, errorMessage]);
+      setMessages((prev) => [...prev, errorMessageObj]);
     } finally {
       setIsLoading(false);
       inputRef.current?.focus();
