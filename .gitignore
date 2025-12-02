@@ -47,3 +47,7 @@ temp/
 .vercel
 *.backup
 *.bak
+
+# Lambda build artifacts
+lambda-packages/
+*.zip
