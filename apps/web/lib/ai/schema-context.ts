@@ -58,17 +58,22 @@ TABLES:
 10. sync_checkpoint (id, store_id, last_synced_at)
     - Last sync time per store
 
-MATERIALIZED VIEWS:
-- sku_sales_daily (day, normalized_sku, units_sold, revenue, cogs, gross_profit)
-  - Pre-calculated daily SKU sales with profit
+IMPORTANT NOTES:
+- customers.total_revenue is an aggregated field that may be stale - ALWAYS calculate revenue from orders.total_gross instead
+- For revenue queries, use: SUM(orders.total_gross) WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
+- For customer revenue, JOIN orders to customers and SUM orders.total_gross, don't use customers.total_revenue
+- For SKU sales, use order_items table with normalized_sku, not any materialized views
+- Always filter orders by status: WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
 
 COMMON QUERIES:
-- Revenue: SUM(order_items.line_total) or SUM(orders.total_gross)
+- Customer revenue: JOIN customers c ON orders.customer_id = c.id, then SUM(orders.total_gross) WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
+- Best customer by revenue: SELECT c.id, c.email, c.first_name, c.last_name, SUM(o.total_gross) AS total_revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY c.id, c.email, c.first_name, c.last_name ORDER BY total_revenue DESC LIMIT 1
+- Top SKU by quantity: SELECT oi.normalized_sku, sc.title, SUM(oi.quantity) AS total_quantity FROM order_items oi JOIN orders o ON oi.order_id = o.id LEFT JOIN sku_catalog sc ON oi.normalized_sku = sc.normalized_sku WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY oi.normalized_sku, sc.title ORDER BY total_quantity DESC LIMIT 1
+- Revenue: Always use SUM(orders.total_gross) with status filter, never use customers.total_revenue
 - Profit: revenue - COGS (from sku_price_history)
-- Orders: COUNT(DISTINCT orders.id)
-- Units: SUM(order_items.quantity)
+- Orders: COUNT(DISTINCT orders.id) WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
+- Units: SUM(order_items.quantity) JOIN orders WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
 - Date filtering: orders.placed_at >= date AND orders.placed_at <= date
-- Status filtering: orders.status IN ('completed', 'paid', 'success')
 `;
 
 export const ALLOWED_TABLES = [
@@ -82,7 +87,6 @@ export const ALLOWED_TABLES = [
   'custom_orders',
   'sync_log',
   'sync_checkpoint',
-  'sku_sales_daily',
 ];
 
 export const FORBIDDEN_KEYWORDS = [

@@ -16,7 +16,9 @@ import { DATABASE_SCHEMA, validateSQLQuery } from './schema-context';
 type AIProvider = 'ollama' | 'huggingface' | 'groq' | 'openai' | 'gemini';
 
 // Detect if we're in production (Vercel, etc.)
-const isProduction = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
+// Only consider it production if explicitly on Vercel, not just NODE_ENV=production
+// (NODE_ENV=production can be set locally for testing)
+const isProduction = process.env.VERCEL === '1';
 
 // Default provider: Ollama for local dev, but cloud provider for production
 // In production, Ollama won't work (it's local-only), so we need a cloud provider
@@ -77,19 +79,31 @@ export interface SQLGenerationResult {
 }
 
 function buildPrompt(question: string): string {
-  return `You are a SQL expert. Given the following database schema, convert the user's question into a PostgreSQL SELECT query.
+  return `You are a SQL expert. Given the following PostgreSQL database schema, convert the user's question into a PostgreSQL SELECT query.
 
 ${DATABASE_SCHEMA}
 
 User Question: ${question}
 
-Generate a valid PostgreSQL SELECT query that answers this question. 
-- Use proper JOINs when needed
-- Use proper GROUP BY when aggregating
-- Use ORDER BY and LIMIT when asking for "top" or "best"
-- Return only the SQL query, no explanations or markdown
-- End the query properly (no semicolon needed)
+CRITICAL RULES:
+1. For revenue queries, ALWAYS calculate from orders.total_gross, NEVER use customers.total_revenue (it may be stale)
+2. For customer revenue, JOIN customers c ON orders.customer_id = c.id, then SUM(orders.total_gross)
+3. ALWAYS filter orders by status: WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
+4. For SKU queries, use order_items table with normalized_sku, JOIN to orders for status filtering
+5. For "best customer" or "top customer", calculate revenue from orders, not customers.total_revenue
+6. For "most sold SKU", use order_items.quantity JOIN orders with status filter
+
+Generate a valid PostgreSQL SELECT query that answers this question.
+- Use proper JOINs when needed (customers JOIN orders, order_items JOIN orders)
+- Always filter orders by status when using orders table
+- Calculate revenue from orders.total_gross, not customers.total_revenue
+- Use parameterized queries with $1, $2, etc. for dates (e.g., WHERE placed_at >= $1 AND placed_at <= $2)
+- Format dates as TIMESTAMPTZ
+- Return only the SQL query, no explanations, no markdown code blocks
 - Make sure the query is safe and read-only (SELECT only)
+- Always include necessary GROUP BY clauses for aggregate functions
+- If the question asks for "top N" or "bottom N", use LIMIT
+- If the question implies a date range (e.g., "last month", "this year"), use appropriate date functions and parameterized dates
 
 SQL Query:`;
 }
@@ -165,7 +179,7 @@ async function generateWithGroq(question: string, model: string): Promise<string
       messages: [
         { 
           role: 'system', 
-          content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments. The query must be complete and executable.' 
+          content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. CRITICAL: For revenue, use SUM(orders.total_gross) with status filter, NEVER customers.total_revenue. For customer revenue, JOIN customers to orders. Always filter orders by status. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments. The query must be complete and executable.' 
         },
         { role: 'user', content: prompt },
       ],
@@ -264,15 +278,9 @@ export async function generateSQL(question: string, requestedProvider?: string):
   const model = process.env.AI_CHAT_MODEL || DEFAULT_MODELS[providerToUse];
 
   // Check provider configuration
-  // Only block Ollama in production if it's the default (not explicitly requested)
-  // If user explicitly requests Ollama, allow it (they might be testing locally)
-  if (providerToUse === 'ollama' && isProduction && !requestedProvider) {
-    return {
-      sql: '',
-      explanation: 'Ollama is local-only and cannot run in production. Please select a cloud AI provider (Groq, Gemini, OpenAI, or Hugging Face) from the dropdown, or configure one in your environment variables.',
-      error: 'Ollama not available in production',
-    };
-  }
+  // Allow Ollama if explicitly requested (user knows what they're doing)
+  // Only warn if it's the default in production (but still allow it)
+  // Note: In actual Vercel production, Ollama won't work, but we let the error happen naturally
 
   if (providerToUse === 'huggingface' && !HF_API_KEY) {
     return {
