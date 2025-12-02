@@ -5,8 +5,10 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { protectAPI } from '../../middleware';
+import { auth } from '@/lib/auth';
 import { generateSQL } from '@/lib/ai/sql-generator';
 import { executeQuery, type QueryResult } from '@/lib/ai/query-executor';
+import { query, queryOne } from '@/lib/db';
 import { z } from 'zod';
 
 const chatSchema = z.object({
@@ -69,6 +71,77 @@ export async function POST(request: NextRequest) {
     // Generate plain language response
     const response = generatePlainLanguageResponse(question, queryResult);
 
+    // Get user ID from session
+    const session = await auth();
+    const userId = session?.user?.id ? parseInt(session.user.id as string) : null;
+
+    // Save conversation and messages to database
+    let conversationId: number | null = null;
+    if (userId) {
+      try {
+        // Get or create conversation
+        const bodyData = await request.json().catch(() => ({}));
+        const existingConversationId = bodyData.conversationId 
+          ? await queryOne<{ id: number }>(
+              'SELECT id FROM ai_conversations WHERE uuid = $1 AND user_id = $2',
+              [bodyData.conversationId, userId]
+            )
+          : null;
+
+        if (existingConversationId) {
+          conversationId = existingConversationId.id;
+        } else {
+          // Create new conversation with title from first question
+          const title = question.length > 50 ? question.substring(0, 50) + '...' : question;
+          const newConv = await queryOne<{ id: number; uuid: string }>(
+            `INSERT INTO ai_conversations (user_id, title) 
+             VALUES ($1, $2) 
+             RETURNING id, uuid`,
+            [userId, title]
+          );
+          if (newConv) {
+            conversationId = newConv.id;
+          }
+        }
+
+        // Save user message
+        if (conversationId) {
+          await query(
+            `INSERT INTO ai_messages (conversation_id, role, question) 
+             VALUES ($1, 'user', $2)`,
+            [conversationId, question]
+          );
+
+          // Save assistant message
+          await query(
+            `INSERT INTO ai_messages (conversation_id, role, response, sql, query_result, execution_time_ms, error) 
+             VALUES ($1, 'assistant', $2, $3, $4, $5, $6)`,
+            [
+              conversationId,
+              response,
+              sqlResult.sql,
+              JSON.stringify(queryResult),
+              queryResult.executionTime,
+              null,
+            ]
+          );
+        }
+      } catch (error) {
+        // Log error but don't fail the request
+        console.error('Error saving conversation:', error);
+      }
+    }
+
+    // Get conversation UUID if we created/used one
+    let conversationUuid: string | undefined;
+    if (conversationId) {
+      const conv = await queryOne<{ uuid: string }>(
+        'SELECT uuid FROM ai_conversations WHERE id = $1',
+        [conversationId]
+      );
+      conversationUuid = conv?.uuid;
+    }
+
     return NextResponse.json({
       success: true,
       data: {
@@ -77,6 +150,7 @@ export async function POST(request: NextRequest) {
         explanation: sqlResult.explanation,
         result: queryResult,
         response,
+        conversationId: conversationUuid,
       },
     });
   } catch (error) {
