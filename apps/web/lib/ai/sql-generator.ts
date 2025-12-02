@@ -129,7 +129,7 @@ async function generateWithOllama(question: string, model: string): Promise<stri
         stream: false,
         options: {
           temperature: 0.1,
-          num_predict: 200,
+          num_predict: 300, // Increased for more complete queries
         },
       }),
     });
@@ -140,13 +140,18 @@ async function generateWithOllama(question: string, model: string): Promise<stri
     }
 
     const data = await response.json();
-    return data.response?.trim() || '';
+    let result = data.response?.trim() || '';
+    
+    // Extract and validate SQL similar to Groq
+    result = extractAndValidateSQL(result);
+    
+    return result;
   } catch (error) {
     // Handle network errors (connection refused, fetch failed, etc.)
     if (error instanceof TypeError && (error.message.includes('fetch') || error.message.includes('ECONNREFUSED'))) {
       throw new Error(`Cannot connect to Ollama at ${OLLAMA_URL}. Please ensure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
     }
-    // Re-throw other errors
+    // Re-throw other errors (including validation errors from extractAndValidateSQL)
     throw error;
   }
 }
@@ -170,40 +175,17 @@ async function generateWithHuggingFace(question: string, model: string): Promise
   return response.generated_text.trim();
 }
 
-async function generateWithGroq(question: string, model: string): Promise<string> {
-  if (!GROQ_API_KEY) {
-    throw new Error('Groq not configured. Set GROQ_API_KEY.');
-  }
-
-  const prompt = buildPrompt(question);
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${GROQ_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { 
-          role: 'system', 
-          content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. CRITICAL RULES: 1) For revenue, use SUM(orders.total_gross) with status filter, NEVER customers.total_revenue. 2) For customer revenue, JOIN customers to orders. 3) Always filter orders by status. 4) EVERY query MUST have a FROM clause that defines all table aliases used. 5) If you use table alias "o" for orders, it MUST be defined in FROM/JOIN (e.g., "FROM customers c JOIN orders o ON c.id = o.customer_id"). 6) All table aliases referenced in SELECT, WHERE, GROUP BY, ORDER BY must be defined in FROM/JOIN clauses. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments. The query must be complete and executable.' 
-        },
-        { role: 'user', content: prompt },
-      ],
-      temperature: 0.1,
-      max_tokens: 300, // Increased for more complete queries
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Groq API error: ${response.statusText}`);
-  }
-
-  const data = await response.json();
-  let result = data.choices?.[0]?.message?.content?.trim() || '';
+/**
+ * Extract and validate SQL from AI response
+ * Handles markdown code blocks, explanations, and validates query structure
+ */
+function extractAndValidateSQL(rawResult: string): string {
+  let result = rawResult.trim();
   
-  // Groq sometimes adds explanations - extract just the SQL
+  // Remove markdown code blocks if present
+  result = result.replace(/```sql\n?/gi, '').replace(/```\n?/g, '').trim();
+  
+  // Groq/Ollama sometimes adds explanations - extract just the SQL
   if (result.includes('SELECT')) {
     const selectStart = result.toUpperCase().indexOf('SELECT');
     result = result.substring(selectStart);
@@ -270,7 +252,48 @@ async function generateWithGroq(question: string, model: string): Promise<string
         throw new Error('Generated SQL is missing FROM clause');
       }
     }
+  } else {
+    throw new Error('Generated response does not contain a SELECT statement');
   }
+  
+  return result;
+}
+
+async function generateWithGroq(question: string, model: string): Promise<string> {
+  if (!GROQ_API_KEY) {
+    throw new Error('Groq not configured. Set GROQ_API_KEY.');
+  }
+
+  const prompt = buildPrompt(question);
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': `Bearer ${GROQ_API_KEY}`,
+    },
+    body: JSON.stringify({
+      model,
+      messages: [
+        { 
+          role: 'system', 
+          content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. CRITICAL RULES: 1) For revenue, use SUM(orders.total_gross) with status filter, NEVER customers.total_revenue. 2) For customer revenue, JOIN customers to orders. 3) Always filter orders by status. 4) EVERY query MUST have a FROM clause that defines all table aliases used. 5) If you use table alias "o" for orders, it MUST be defined in FROM/JOIN (e.g., "FROM customers c JOIN orders o ON c.id = o.customer_id"). 6) All table aliases referenced in SELECT, WHERE, GROUP BY, ORDER BY must be defined in FROM/JOIN clauses. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments. The query must be complete and executable.' 
+        },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.1,
+      max_tokens: 300, // Increased for more complete queries
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Groq API error: ${response.statusText}`);
+  }
+
+  const data = await response.json();
+  let result = data.choices?.[0]?.message?.content?.trim() || '';
+  
+  // Extract and validate SQL
+  result = extractAndValidateSQL(result);
   
   return result;
 }
