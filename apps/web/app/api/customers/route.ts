@@ -40,15 +40,36 @@ export async function GET(request: NextRequest) {
 
     let sql = `
       SELECT
-        id, email, phone, first_name as "firstName", last_name as "lastName",
-        company, billing_country as "billingCountry", billing_state as "billingState",
-        billing_city as "billingCity", billing_postcode as "billingPostcode",
-        shipping_country as "shippingCountry", shipping_state as "shippingState",
-        shipping_city as "shippingCity", shipping_postcode as "shippingPostcode",
-        total_orders as "totalOrders", total_revenue as "totalRevenue",
-        first_order_date as "firstOrderDate", last_order_date as "lastOrderDate",
-        created_at as "createdAt", updated_at as "updatedAt"
-      FROM customers
+        c.id, 
+        c.email, 
+        COALESCE(c.phone, co.customer_phone) as phone,
+        c.first_name as "firstName", 
+        c.last_name as "lastName",
+        c.company, 
+        c.billing_country as "billingCountry", 
+        c.billing_state as "billingState",
+        c.billing_city as "billingCity", 
+        c.billing_postcode as "billingPostcode",
+        c.shipping_country as "shippingCountry", 
+        c.shipping_state as "shippingState",
+        c.shipping_city as "shippingCity", 
+        c.shipping_postcode as "shippingPostcode",
+        c.total_orders as "totalOrders", 
+        c.total_revenue as "totalRevenue",
+        c.first_order_date as "firstOrderDate", 
+        c.last_order_date as "lastOrderDate",
+        c.created_at as "createdAt", 
+        c.updated_at as "updatedAt"
+      FROM customers c
+      LEFT JOIN LATERAL (
+        SELECT customer_phone
+        FROM custom_orders
+        WHERE customer_id = c.id 
+          AND customer_phone IS NOT NULL
+          AND customer_phone != ''
+        ORDER BY placed_at DESC
+        LIMIT 1
+      ) co ON true
       WHERE 1=1
     `;
 
@@ -109,7 +130,7 @@ export async function GET(request: NextRequest) {
           orderBy = `email ${sortOrder.toUpperCase()} NULLS LAST`;
           break;
         case 'phone':
-          orderBy = `phone ${sortOrder.toUpperCase()} NULLS LAST`;
+          orderBy = `COALESCE(c.phone, co.customer_phone) ${sortOrder.toUpperCase()} NULLS LAST`;
           break;
         case 'city':
           orderBy = `COALESCE(shipping_city, billing_city) ${sortOrder.toUpperCase()} NULLS LAST`;
