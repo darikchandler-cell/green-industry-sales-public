@@ -80,12 +80,15 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { question, conversationId: conversationUuid } = chatSchema.parse(body);
+    const { question, conversationId: conversationUuid, provider: requestedProvider } = chatSchema.parse(body);
+
+    // Use requested provider or fall back to environment default
+    const effectiveProvider = requestedProvider || process.env.AI_PROVIDER || 'ollama';
 
     // Generate SQL from natural language
     let sqlResult;
     try {
-      sqlResult = await generateSQL(question);
+      sqlResult = await generateSQL(question, effectiveProvider);
     } catch (error) {
       logger.error('Error generating SQL', error instanceof Error ? error : undefined, {
         context: 'api.ai.chat',

@@ -238,11 +238,16 @@ async function generateWithGemini(question: string, model: string): Promise<stri
   return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
 }
 
-export async function generateSQL(question: string): Promise<SQLGenerationResult> {
-  const model = process.env.AI_CHAT_MODEL || DEFAULT_MODELS[AI_PROVIDER];
+export async function generateSQL(question: string, requestedProvider?: string): Promise<SQLGenerationResult> {
+  // Use requested provider or fall back to default
+  const providerToUse = (requestedProvider && ['ollama', 'groq', 'huggingface', 'openai', 'gemini'].includes(requestedProvider))
+    ? (requestedProvider as AIProvider)
+    : AI_PROVIDER;
+  
+  const model = process.env.AI_CHAT_MODEL || DEFAULT_MODELS[providerToUse];
 
   // Check provider configuration
-  if (AI_PROVIDER === 'ollama' && isProduction) {
+  if (providerToUse === 'ollama' && isProduction) {
     return {
       sql: '',
       explanation: 'Ollama is local-only and cannot run in production. Please configure a cloud AI provider: Groq (GROQ_API_KEY), Gemini (GEMINI_API_KEY), OpenAI (OPENAI_API_KEY), or Hugging Face (HUGGINGFACE_API_KEY). See AI_CHAT_SETUP.md for setup instructions.',
@@ -250,7 +255,7 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
     };
   }
 
-  if (AI_PROVIDER === 'huggingface' && !HF_API_KEY) {
+  if (providerToUse === 'huggingface' && !HF_API_KEY) {
     return {
       sql: '',
       explanation: isProduction 
@@ -260,7 +265,7 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
     };
   }
 
-  if (AI_PROVIDER === 'groq' && !GROQ_API_KEY) {
+  if (providerToUse === 'groq' && !GROQ_API_KEY) {
     return {
       sql: '',
       explanation: isProduction
@@ -270,7 +275,7 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
     };
   }
 
-  if (AI_PROVIDER === 'openai' && !OPENAI_API_KEY) {
+  if (providerToUse === 'openai' && !OPENAI_API_KEY) {
     return {
       sql: '',
       explanation: isProduction
@@ -280,7 +285,7 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
     };
   }
 
-  if (AI_PROVIDER === 'gemini' && !GEMINI_API_KEY) {
+  if (providerToUse === 'gemini' && !GEMINI_API_KEY) {
     return {
       sql: '',
       explanation: isProduction
@@ -293,7 +298,7 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
   try {
     let rawSQL: string;
 
-    switch (AI_PROVIDER) {
+    switch (providerToUse) {
       case 'ollama':
         rawSQL = await generateWithOllama(question, model);
         break;
@@ -310,7 +315,7 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
         rawSQL = await generateWithGemini(question, model);
         break;
       default:
-        throw new Error(`Unknown AI provider: ${AI_PROVIDER}`);
+        throw new Error(`Unknown AI provider: ${providerToUse}`);
     }
 
     // Clean up the SQL (remove markdown code blocks if present)
@@ -347,7 +352,7 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
       explanation: `Generated SQL query to answer: "${question}"`,
     };
   } catch (error) {
-    console.error(`Error generating SQL with ${AI_PROVIDER}:`, error);
+    console.error(`Error generating SQL with ${providerToUse}:`, error);
     return {
       sql: '',
       explanation: `Failed to generate SQL: ${error instanceof Error ? error.message : 'Unknown error'}`,
