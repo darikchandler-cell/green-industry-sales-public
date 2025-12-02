@@ -131,10 +131,10 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
       await sleep(100);
     }
     // After waiting, check if connection is ready
-    // TypeScript can't track state changes across async boundaries, so we check sql directly
+    // TypeScript can't track state changes across async boundaries, so we use type assertion
     const waitedSql = sql;
-    if (waitedSql && connectionState !== 'error' && connectionState !== 'uninitialized') {
-      // If sql exists and we're not in an error state, it should be ready
+    const stateAfterWait = connectionState as 'uninitialized' | 'initializing' | 'ready' | 'error';
+    if (waitedSql && stateAfterWait === 'ready') {
       return waitedSql;
     }
   }
