@@ -344,10 +344,15 @@ export async function query<T = unknown>(
         break;
       }
       
-      logger.warn('Database query failed, retrying', lastError, {
+      logger.warn('Database query failed, retrying', {
         context: 'database',
         attempt: attempt + 1,
         maxRetries: MAX_RETRIES,
+        error: lastError ? {
+          name: lastError.name,
+          message: lastError.message,
+          stack: lastError.stack,
+        } : undefined,
       });
       
       // Wait before retry
