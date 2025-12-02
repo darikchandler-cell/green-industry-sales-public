@@ -53,6 +53,7 @@ async function testPhoneAggregation() {
       email: string | null;
       phone: string | null;
       customer_phone: string | null;
+      aggregated_phone: string | null;
     }>(
       `SELECT
         c.id, 
