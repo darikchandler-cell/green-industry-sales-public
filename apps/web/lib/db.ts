@@ -130,11 +130,12 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
     while (connectionState === 'initializing' && Date.now() - startTime < maxWait) {
       await sleep(100);
     }
-    // Check again after waiting - connectionState may have changed during async wait
-    // Use type assertion to avoid TypeScript narrowing issue
-    const stateAfterWait: 'uninitialized' | 'initializing' | 'ready' | 'error' = connectionState;
-    if (stateAfterWait === 'ready' && sql) {
-      return sql;
+    // After waiting, check if connection is ready
+    // TypeScript can't track state changes across async boundaries, so we check sql directly
+    const waitedSql = sql;
+    if (waitedSql && connectionState !== 'error' && connectionState !== 'uninitialized') {
+      // If sql exists and we're not in an error state, it should be ready
+      return waitedSql;
     }
   }
   
