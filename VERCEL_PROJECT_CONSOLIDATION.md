@@ -14,13 +14,29 @@
 - **Git Connection**: ✅ Connected and active
 - **Auto-Deployments**: ✅ Enabled for `main` branch
 
+## ⚠️ Build Configuration - Action Required
+
+**IMPORTANT**: You must configure the Root Directory in Vercel Dashboard:
+
+1. Go to: https://vercel.com/makersdarik/revnitic-light/settings/general
+2. Scroll to **Root Directory** section
+3. Set Root Directory to: `apps/web`
+4. Click **Save**
+
+**Why**: The monorepo structure requires Vercel to know which directory contains the Next.js app. The root `vercel.json` handles build commands, but the Root Directory setting tells Vercel where to find the app.
+
+**Current Configuration**:
+- Root `vercel.json`: Handles install (from root) and build (from apps/web)
+- `apps/web/vercel.json`: Next.js specific settings
+- Root Directory: **MUST BE SET IN DASHBOARD** to `apps/web`
+
 ## Remaining Tasks
 
 ### 1. Delete `sales-data` Project
 
 The `sales-data` project should be deleted to prevent confusion. You can do this via:
 
-**Option A: Vercel Dashboard**
+**Option A: Vercel Dashboard (Recommended)**
 1. Go to https://vercel.com/makersdarik/sales-data
 2. Click Settings → General
 3. Scroll down and click "Delete Project"
@@ -31,6 +47,8 @@ The `sales-data` project should be deleted to prevent confusion. You can do this
 cd apps/web
 vercel project rm sales-data
 ```
+
+**Note**: After deletion, verify that git is no longer connected to it by checking the Vercel dashboard.
 
 ### 2. Rename Project to `revnitic` (Optional)
 
