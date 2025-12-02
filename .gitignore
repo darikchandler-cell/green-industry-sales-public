@@ -27,6 +27,9 @@ Thumbs.db
 # Logs
 *.log
 logs/
+# Exception: dashboard logs page (not log files)
+!apps/web/app/dashboard/logs/
+!apps/web/app/api/logs/
 
 # AWS
 .aws-sam/

@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   Key,
+  Activity,
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -26,6 +27,7 @@ const navigation = [
   { name: 'Customers', href: '/dashboard/customers', icon: Users },
   { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
   { name: 'Reports', href: '/dashboard/reports', icon: FileText },
+  { name: 'Logs', href: '/dashboard/logs', icon: Activity },
   { name: 'AI Chat', href: '/dashboard/ai-chat', icon: MessageSquare },
   { name: 'SKU Aliases', href: '/dashboard/sku-aliases', icon: FileText },
   { name: 'Settings', href: '/dashboard/settings', icon: Settings },
