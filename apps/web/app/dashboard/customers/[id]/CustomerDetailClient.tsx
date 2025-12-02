@@ -214,7 +214,7 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                       </thead>
                       <tbody>
                         {data.orders.map((order) => (
-                          <tr key={order.id} className="border-b hover:bg-slate-50">
+                          <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
                             <td className="p-2">
                               <Link
                                 href={`/dashboard/orders?orderId=${order.id}`}
@@ -223,7 +223,7 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                                 {order.orderNumber}
                               </Link>
                             </td>
-                            <td className="p-2">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
+                            <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
                             <td className="p-2">
                               <Badge variant="outline">{order.platform}</Badge>
                               <div className="text-xs text-muted-foreground mt-1">{order.storeName}</div>
@@ -231,7 +231,7 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                             <td className="p-2">
                               <Badge variant="outline">{order.status}</Badge>
                             </td>
-                            <td className="p-2 text-right font-semibold">
+                            <td className="p-2 text-right font-semibold text-foreground">
                               {formatCurrency(order.totalGross)}
                             </td>
                           </tr>

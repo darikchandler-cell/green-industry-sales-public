@@ -397,14 +397,14 @@ export function ReportsClient() {
                     </thead>
                     <tbody>
                       {platformComparison.byPlatform.map((platform) => (
-                        <tr key={platform.platform} className="border-b hover:bg-slate-50">
-                          <td className="p-2 font-medium">{platform.platform}</td>
-                          <td className="p-2 text-right">{platform.stores}</td>
-                          <td className="p-2 text-right font-semibold">
+                        <tr key={platform.platform} className="border-b hover:bg-muted/50 transition-colors">
+                          <td className="p-2 font-medium text-foreground">{platform.platform}</td>
+                          <td className="p-2 text-right text-foreground">{platform.stores}</td>
+                          <td className="p-2 text-right font-semibold text-foreground">
                             {formatCurrency(platform.revenue)}
                           </td>
-                          <td className="p-2 text-right">{platform.orders}</td>
-                          <td className="p-2 text-right">
+                          <td className="p-2 text-right text-foreground">{platform.orders}</td>
+                          <td className="p-2 text-right text-foreground">
                             {formatCurrency(platform.avgOrderValue)}
                           </td>
                         </tr>
@@ -430,12 +430,12 @@ export function ReportsClient() {
                     </thead>
                     <tbody>
                       {platformComparison.byStore.slice(0, 10).map((store) => (
-                        <tr key={store.storeId} className="border-b hover:bg-slate-50">
-                          <td className="p-2 font-medium">{store.storeName}</td>
+                        <tr key={store.storeId} className="border-b hover:bg-muted/50 transition-colors">
+                          <td className="p-2 font-medium text-foreground">{store.storeName}</td>
                           <td className="p-2">
                             <Badge variant="outline">{store.platform}</Badge>
                           </td>
-                          <td className="p-2 text-right font-semibold">
+                          <td className="p-2 text-right font-semibold text-foreground">
                             {formatCurrency(store.revenue)}
                           </td>
                           <td className="p-2 text-right text-emerald-600">

@@ -282,8 +282,8 @@ export function AnalyticsClient() {
                 </thead>
                 <tbody>
                   {stores.map((store) => (
-                    <tr key={store.id} className="border-b hover:bg-slate-50">
-                      <td className="p-2 font-medium">
+                    <tr key={store.id} className="border-b hover:bg-muted/50 transition-colors">
+                      <td className="p-2 font-medium text-foreground">
                         <Link
                           href={`/dashboard/stores/${store.id}`}
                           className="text-primary hover:underline"
@@ -294,9 +294,9 @@ export function AnalyticsClient() {
                       <td className="p-2">
                         <Badge variant="outline">{store.platform}</Badge>
                       </td>
-                      <td className="p-2 text-right">{store.orders}</td>
-                      <td className="p-2 text-right">{store.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-right font-semibold">
+                      <td className="p-2 text-right text-foreground">{store.orders}</td>
+                      <td className="p-2 text-right text-foreground">{store.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-right font-semibold text-foreground">
                         {formatCurrency(store.revenue)}
                       </td>
                     </tr>
@@ -436,18 +436,18 @@ export function AnalyticsClient() {
                 </thead>
                 <tbody>
                   {skuProfitability.map((sku) => (
-                    <tr key={sku.sku} className="border-b hover:bg-slate-50">
+                    <tr key={sku.sku} className="border-b hover:bg-muted/50 transition-colors">
                       <td className="p-2">
-                        <div className="font-mono text-sm">{sku.sku}</div>
+                        <div className="font-mono text-sm text-foreground">{sku.sku}</div>
                         {sku.title && (
                           <div className="text-xs text-muted-foreground">{sku.title}</div>
                         )}
                       </td>
-                      <td className="p-2 text-right">{sku.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-right font-semibold">
+                      <td className="p-2 text-right text-foreground">{sku.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-right font-semibold text-foreground">
                         {formatCurrency(sku.revenue)}
                       </td>
-                      <td className="p-2 text-right text-red-600">
+                      <td className="p-2 text-right text-red-600 dark:text-red-400">
                         {formatCurrency(sku.cogs)}
                       </td>
                       <td className="p-2 text-right text-emerald-600 font-semibold">
@@ -497,11 +497,11 @@ export function AnalyticsClient() {
                 </thead>
                 <tbody>
                   {topSkus.map((sku, index) => (
-                    <tr key={sku.sku} className="border-b hover:bg-slate-50">
-                      <td className="p-2 font-mono text-sm">{sku.sku}</td>
-                      <td className="p-2 text-right">{sku.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-right">{sku.orders}</td>
-                      <td className="p-2 text-right font-semibold">
+                    <tr key={sku.sku} className="border-b hover:bg-muted/50 transition-colors">
+                      <td className="p-2 font-mono text-sm text-foreground">{sku.sku}</td>
+                      <td className="p-2 text-right text-foreground">{sku.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-right text-foreground">{sku.orders}</td>
+                      <td className="p-2 text-right font-semibold text-foreground">
                         {formatCurrency(sku.revenue)}
                       </td>
                     </tr>

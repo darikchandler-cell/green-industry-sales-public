@@ -14,7 +14,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b border-border">
       <div className="flex h-16 items-center justify-between pr-4 sm:pl-6 sm:pr-6 lg:pl-64 lg:pr-8" style={{ paddingLeft: '11rem' }}>
-        <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent ml-0 lg:ml-0 whitespace-nowrap">
+        <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent ml-0 lg:ml-0 whitespace-nowrap lg:hidden">
           Revnitic Light
         </h1>
         <div className="absolute left-1/2 transform -translate-x-1/2 hidden md:block">

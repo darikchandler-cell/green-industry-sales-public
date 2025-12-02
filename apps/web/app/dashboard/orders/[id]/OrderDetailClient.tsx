@@ -239,7 +239,7 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                   </thead>
                   <tbody>
                     {order.items.map((item) => (
-                      <tr key={item.id} className="border-b hover:bg-slate-50">
+                      <tr key={item.id} className="border-b hover:bg-muted/50 transition-colors">
                         <td className="p-2">
                           <Link
                             href={`/dashboard/skus/${encodeURIComponent(item.normalizedSku)}`}
@@ -248,10 +248,10 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                             {item.normalizedSku}
                           </Link>
                         </td>
-                        <td className="p-2">{item.title || item.rawSku}</td>
-                        <td className="p-2 text-right">{item.quantity}</td>
-                        <td className="p-2 text-right">{formatCurrency(item.pricePerUnit)}</td>
-                        <td className="p-2 text-right font-semibold">
+                        <td className="p-2 text-foreground">{item.title || item.rawSku}</td>
+                        <td className="p-2 text-right text-foreground">{item.quantity}</td>
+                        <td className="p-2 text-right text-foreground">{formatCurrency(item.pricePerUnit)}</td>
+                        <td className="p-2 text-right font-semibold text-foreground">
                           {formatCurrency(item.lineTotal)}
                         </td>
                       </tr>

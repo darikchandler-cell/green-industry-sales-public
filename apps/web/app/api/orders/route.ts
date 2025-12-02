@@ -9,6 +9,10 @@ import { protectAPI } from '../middleware';
 import { z } from 'zod';
 import type { Order, OrderItem, OrderWithItems, PaginatedResponse } from '@/lib/types';
 
+// Ensure this route uses Node.js runtime (not Edge) for Neon compatibility
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 const querySchema = z.object({
   from: z.string().optional(),
   to: z.string().optional(),
@@ -143,7 +147,8 @@ export async function GET(request: NextRequest) {
       paramIndex++;
     }
 
-    // Get total count
+    // Get total count (before adding LIMIT/OFFSET)
+    // Count distinct orders using the same WHERE conditions
     const countSql = `SELECT COUNT(DISTINCT o.id) as count FROM (${sql}) as subquery`;
     const countResult = await queryOne<{ count: string }>(countSql, queryParams);
     const total = parseInt(countResult?.count || '0');
@@ -188,17 +193,43 @@ export async function GET(request: NextRequest) {
       data: response,
     });
   } catch (error) {
-    console.error('Error fetching orders:', error);
+    // Log full error details for debugging
+    const errorDetails = error instanceof Error ? {
+      name: error.name,
+      message: error.message,
+      stack: process.env.NODE_ENV === 'development' ? error.stack : undefined,
+    } : { error: String(error) };
+    
+    console.error('Error fetching orders:', errorDetails);
+    
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { success: false, error: 'Invalid query parameters', details: error.errors },
         { status: 400 }
       );
     }
+    
+    // Check if it's a database connection error
+    const errorMessage = error instanceof Error ? error.message : 'Failed to fetch orders';
+    const isDatabaseError = errorMessage.includes('NEON_DATABASE_URL') || 
+                           errorMessage.includes('Database') ||
+                           errorMessage.includes('connection') ||
+                           errorMessage.includes('fetch') ||
+                           errorMessage.includes('ECONNREFUSED') ||
+                           errorMessage.includes('timeout');
+    
+    // In development, return more detailed error messages
+    const detailedError = process.env.NODE_ENV === 'development' 
+      ? errorMessage 
+      : (isDatabaseError 
+          ? 'Database connection failed. Please check your database configuration.'
+          : 'Failed to fetch orders');
+    
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to fetch orders',
+        error: detailedError,
+        ...(process.env.NODE_ENV === 'development' && { details: errorDetails }),
       },
       { status: 500 }
     );

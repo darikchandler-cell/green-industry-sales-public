@@ -82,8 +82,8 @@ export function CustomersClient() {
                         ? `${customer.firstName || ''} ${customer.lastName || ''}`.trim()
                         : '—';
                       return (
-                        <tr key={customer.id} className="border-b hover:bg-slate-50">
-                          <td className="p-2">
+                        <tr key={customer.id} className="border-b hover:bg-muted/50 transition-colors">
+                          <td className="p-2 text-foreground">
                             <Link
                               href={`/dashboard/customers/${customer.id}`}
                               className="text-primary hover:underline"
@@ -91,10 +91,10 @@ export function CustomersClient() {
                               {name}
                             </Link>
                           </td>
-                          <td className="p-2">{customer.email || '—'}</td>
-                          <td className="p-2">{customer.phone || '—'}</td>
-                          <td className="p-2 text-right">{customer.totalOrders}</td>
-                          <td className="p-2 text-right">{formatCurrency(customer.totalRevenue)}</td>
+                          <td className="p-2 text-foreground">{customer.email || '—'}</td>
+                          <td className="p-2 text-foreground">{customer.phone || '—'}</td>
+                          <td className="p-2 text-right text-foreground">{customer.totalOrders}</td>
+                          <td className="p-2 text-right text-foreground">{formatCurrency(customer.totalRevenue)}</td>
                         </tr>
                       );
                     })}

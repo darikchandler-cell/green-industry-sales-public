@@ -126,8 +126,9 @@ async function syncWooStore(
           { orderId, itemCount: items.length }
         );
         
-        // Update customer stats if customer exists and order has revenue
-        if (customerId && order.totalGross) {
+        // Update customer stats only for paid orders
+        const paidStatuses = ['completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid'];
+        if (customerId && order.totalGross && order.status && paidStatuses.includes(order.status.toLowerCase())) {
           await retryWithBackoff(
             () => updateCustomerStats(customerId, order.placedAt, order.totalGross!),
             { maxRetries: 2, baseDelay: 500 },

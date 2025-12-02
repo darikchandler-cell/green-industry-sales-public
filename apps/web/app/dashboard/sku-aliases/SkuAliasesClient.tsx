@@ -201,8 +201,8 @@ export function SkuAliasesClient() {
                   </thead>
                   <tbody>
                     {data.items.map((alias) => (
-                      <tr key={alias.id} className="border-b hover:bg-slate-50">
-                        <td className="p-2 font-mono text-sm">{alias.rawSku}</td>
+                      <tr key={alias.id} className="border-b hover:bg-muted/50 transition-colors">
+                        <td className="p-2 font-mono text-sm text-foreground">{alias.rawSku}</td>
                         <td className="p-2">
                           <Link
                             href={`/dashboard/skus/${encodeURIComponent(alias.normalizedSku)}`}
@@ -211,7 +211,7 @@ export function SkuAliasesClient() {
                             {alias.normalizedSku}
                           </Link>
                         </td>
-                        <td className="p-2">{alias.title || '—'}</td>
+                        <td className="p-2 text-foreground">{alias.title || '—'}</td>
                         <td className="p-2 text-sm text-muted-foreground">
                           {new Date(alias.createdAt).toLocaleDateString()}
                         </td>

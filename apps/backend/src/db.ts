@@ -434,27 +434,43 @@ export async function updateCustomerStats(customerId: number): Promise<void> {
   await query(
     `UPDATE customers
      SET total_orders = (
-       SELECT COUNT(*) FROM orders WHERE customer_id = $1
+       SELECT COUNT(*) FROM orders 
+       WHERE customer_id = $1 
+       AND status IN ('completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid')
      ) + (
-       SELECT COUNT(*) FROM custom_orders WHERE customer_id = $1
+       SELECT COUNT(*) FROM custom_orders 
+       WHERE customer_id = $1 
+       AND status = 'paid'
      ),
      total_revenue = (
-       SELECT COALESCE(SUM(total_gross), 0) FROM orders WHERE customer_id = $1
+       SELECT COALESCE(SUM(total_gross), 0) FROM orders 
+       WHERE customer_id = $1 
+       AND status IN ('completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid')
      ) + (
-       SELECT COALESCE(SUM(total_customer_paid), 0) FROM custom_orders WHERE customer_id = $1
+       SELECT COALESCE(SUM(total_customer_paid), 0) FROM custom_orders 
+       WHERE customer_id = $1 
+       AND status = 'paid'
      ),
      first_order_date = (
        SELECT MIN(placed_at) FROM (
-         SELECT placed_at FROM orders WHERE customer_id = $1
+         SELECT placed_at FROM orders 
+         WHERE customer_id = $1 
+         AND status IN ('completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid')
          UNION ALL
-         SELECT placed_at FROM custom_orders WHERE customer_id = $1
+         SELECT placed_at FROM custom_orders 
+         WHERE customer_id = $1 
+         AND status = 'paid'
        ) AS all_orders
      ),
      last_order_date = (
        SELECT MAX(placed_at) FROM (
-         SELECT placed_at FROM orders WHERE customer_id = $1
+         SELECT placed_at FROM orders 
+         WHERE customer_id = $1 
+         AND status IN ('completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid')
          UNION ALL
-         SELECT placed_at FROM custom_orders WHERE customer_id = $1
+         SELECT placed_at FROM custom_orders 
+         WHERE customer_id = $1 
+         AND status = 'paid'
        ) AS all_orders
      ),
      updated_at = NOW()

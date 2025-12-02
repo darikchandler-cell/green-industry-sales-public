@@ -91,16 +91,16 @@ export function CustomOrdersClient() {
                   </thead>
                   <tbody>
                     {data?.items.map((order) => (
-                      <tr key={order.id} className="border-b hover:bg-slate-50">
+                      <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
                         <td className="p-2">
                           <Badge variant="outline">{order.orderType}</Badge>
                         </td>
-                        <td className="p-2">{order.customerName || order.customerEmail || '—'}</td>
-                        <td className="p-2">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
+                        <td className="p-2 text-foreground">{order.customerName || order.customerEmail || '—'}</td>
+                        <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
                         <td className="p-2">
                           <Badge className={getStatusColor(order.status)}>{order.status}</Badge>
                         </td>
-                        <td className="p-2 text-right">{formatCurrency(order.totalCustomerPaid)}</td>
+                        <td className="p-2 text-right text-foreground">{formatCurrency(order.totalCustomerPaid)}</td>
                       </tr>
                     ))}
                   </tbody>

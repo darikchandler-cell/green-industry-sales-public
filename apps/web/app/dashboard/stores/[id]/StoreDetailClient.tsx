@@ -166,7 +166,7 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
                   </thead>
                   <tbody>
                     {ordersData.items.map((order) => (
-                      <tr key={order.id} className="border-b hover:bg-slate-50 dark:hover:bg-slate-800">
+                      <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
                         <td className="p-2">
                           <Link
                             href={`/dashboard/orders/${order.id}`}
@@ -175,12 +175,12 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
                             {order.orderNumber || order.externalOrderId}
                           </Link>
                         </td>
-                        <td className="p-2">{order.customerName || order.customerEmail || '—'}</td>
-                        <td className="p-2">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
+                        <td className="p-2 text-foreground">{order.customerName || order.customerEmail || '—'}</td>
+                        <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
                         <td className="p-2">
                           <Badge variant="outline">{order.status}</Badge>
                         </td>
-                        <td className="p-2 text-right">{formatCurrency(order.totalGross)}</td>
+                        <td className="p-2 text-right text-foreground">{formatCurrency(order.totalGross)}</td>
                       </tr>
                     ))}
                   </tbody>

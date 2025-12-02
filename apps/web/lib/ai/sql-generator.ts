@@ -52,9 +52,10 @@ User Question: ${question}
 
 Generate a valid PostgreSQL SELECT query that answers this question. 
 - Use proper JOINs when needed
-- Use parameterized queries with $1, $2, etc. for dates
-- Format dates as TIMESTAMPTZ
-- Return only the SQL query, no explanations
+- Use proper GROUP BY when aggregating
+- Use ORDER BY and LIMIT when asking for "top" or "best"
+- Return only the SQL query, no explanations or markdown
+- End the query properly (no semicolon needed)
 - Make sure the query is safe and read-only (SELECT only)
 
 SQL Query:`;
@@ -257,10 +258,20 @@ export async function generateSQL(question: string): Promise<SQLGenerationResult
     let sql = rawSQL.replace(/```sql\n?/gi, '').replace(/```\n?/g, '').trim();
     
     // Extract SQL if it's wrapped in explanations
-    const sqlMatch = sql.match(/SELECT[\s\S]*?(?=\n\n|\n[A-Z]|$)/i);
+    // Try to find complete SELECT statement (including FROM, WHERE, GROUP BY, ORDER BY, LIMIT)
+    const sqlMatch = sql.match(/SELECT[\s\S]*?(?:FROM[\s\S]*?)(?:\s+(?:WHERE|GROUP\s+BY|ORDER\s+BY|LIMIT|HAVING)[\s\S]*?)?(?:LIMIT\s+\d+)?;?$/i);
     if (sqlMatch) {
-      sql = sqlMatch[0].trim();
+      sql = sqlMatch[0].trim().replace(/;+$/, '');
+    } else {
+      // Fallback: try to get everything up to double newline or end
+      const fallbackMatch = sql.match(/SELECT[\s\S]*?(?=\n\n|$)/i);
+      if (fallbackMatch) {
+        sql = fallbackMatch[0].trim();
+      }
     }
+    
+    // Ensure SQL ends properly (remove trailing semicolons for validation)
+    sql = sql.replace(/;+$/, '').trim();
 
     // Validate the generated SQL
     const validation = validateSQLQuery(sql);

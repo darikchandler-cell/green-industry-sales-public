@@ -1,11 +1,12 @@
 <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="32" height="32" rx="6" fill="url(#gradient)"/>
-  <defs>
-    <linearGradient id="gradient" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-      <stop stopColor="#10b981"/>
-      <stop offset="1" stopColor="#14b8a6"/>
-    </linearGradient>
-  </defs>
-  <text x="16" y="22" fontFamily="Arial, sans-serif" fontSize="18" fontWeight="bold" fill="white" textAnchor="middle">RL</text>
+  <!-- Container/Box: horizontal rectangle with significantly rounded bottom corners -->
+  <rect x="6" y="20" width="20" height="6" rx="4" fill="#00FF00"/>
+  <!-- Sides curve outwards slightly as they rise, then angle sharply outwards at top creating flaps -->
+  <path d="M6 20C6 20 8 18 10 18H11.5C12.0523 18 12.5 17.5523 12.5 17V15.5C12.5 14.9477 12.9477 14.5 13.5 14.5H18.5C19.0523 14.5 19.5 14.9477 19.5 15.5V17C19.5 17.5523 19.9477 18 20.5 18H22C24 18 26 20 26 20" stroke="#00FF00" stroke-width="2" fill="none"/>
+  <!-- Top flaps/arms extending upwards and outwards with rounded top edges -->
+  <path d="M11.5 18L13 13.5C13 12.3954 13.8954 11.5 15 11.5H17C18.1046 11.5 19 12.3954 19 13.5L20.5 18" stroke="#00FF00" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <!-- Upward-pointing arrow: small solid circle at base, thick vertical line, triangular arrowhead -->
+  <circle cx="16" cy="20" r="1.5" fill="#00FF00"/>
+  <line x1="16" y1="18.5" x2="16" y2="9" stroke="#00FF00" stroke-width="3" stroke-linecap="round"/>
+  <path d="M13 11.5L16 7L19 11.5" stroke="#00FF00" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="#00FF00"/>
 </svg>
-
