@@ -131,11 +131,11 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
       await sleep(100);
     }
     // After waiting, check if connection is ready
-    // TypeScript can't track state changes across async boundaries, so we use type assertion
-    const waitedSql = sql;
-    const stateAfterWait = connectionState as 'uninitialized' | 'initializing' | 'ready' | 'error';
-    if (waitedSql && stateAfterWait === 'ready') {
-      return waitedSql;
+    // Re-read both values to avoid TypeScript narrowing issues
+    const currentSql = sql;
+    const currentState: 'uninitialized' | 'initializing' | 'ready' | 'error' = connectionState;
+    if (currentSql && currentState === 'ready') {
+      return currentSql;
     }
   }
   
@@ -170,12 +170,17 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
       const isRetryable = isRetryableError(error);
       const isLastAttempt = attempt === MAX_RETRIES - 1;
       
-      logger.warn('Database connection attempt failed', lastError, {
+      logger.warn('Database connection attempt failed', {
         context: 'database',
         attempt: attempt + 1,
         maxRetries: MAX_RETRIES,
         isRetryable,
         willRetry: isRetryable && !isLastAttempt,
+        error: lastError ? {
+          name: lastError.name,
+          message: lastError.message,
+          stack: lastError.stack,
+        } : undefined,
       });
       
       if (!isRetryable || isLastAttempt) {
