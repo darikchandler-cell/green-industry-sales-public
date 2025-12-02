@@ -50,8 +50,12 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
   });
 
   // Save report mutation
-  const saveReport = useMutation({
-    mutationFn: async (name: string, description?: string) => {
+  const saveReport = useMutation<
+    any,
+    Error,
+    { name: string; description?: string }
+  >({
+    mutationFn: async ({ name, description }) => {
       const config: ReportConfig = {
         name: name || 'Untitled Report',
         description,
@@ -319,10 +323,10 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
               if (!reportName.trim()) {
                 const name = prompt('Enter a name for this report:');
                 if (name) {
-                  saveReport.mutate(name, reportDescription || undefined);
+                  saveReport.mutate({ name, description: reportDescription || undefined });
                 }
               } else {
-                saveReport.mutate(reportName, reportDescription || undefined);
+                saveReport.mutate({ name: reportName, description: reportDescription || undefined });
               }
             }}
             disabled={saveReport.isPending || selectedTables.length === 0 || columns.length === 0}
