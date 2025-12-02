@@ -1,10 +1,33 @@
 /** @type {import('next').NextConfig} */
 const { withSentryConfig } = require('@sentry/nextjs');
+const { execSync } = require('child_process');
+
+// Get git version at build time
+function getGitVersion() {
+  try {
+    // Try to get the latest tag, or fall back to short commit hash
+    const version = execSync('git describe --tags --always --dirty', { encoding: 'utf-8' }).trim();
+    return version;
+  } catch (error) {
+    try {
+      // Fallback to short commit hash
+      const version = execSync('git rev-parse --short HEAD', { encoding: 'utf-8' }).trim();
+      return version;
+    } catch (fallbackError) {
+      // If git is not available, return 'unknown'
+      return 'unknown';
+    }
+  }
+}
 
 const nextConfig = {
   // Ensure CSS is properly processed
   experimental: {
     optimizeCss: false,
+  },
+  // Inject git version as environment variable
+  env: {
+    NEXT_PUBLIC_GIT_VERSION: getGitVersion(),
   },
   // Ensure PostCSS is used for CSS processing
   webpack: (config, { isServer }) => {

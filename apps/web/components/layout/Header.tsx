@@ -1,12 +1,11 @@
 'use client';
 
 import { signOut } from 'next-auth/react';
-import { LogOut, Settings } from 'lucide-react';
+import { LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { GlobalSearch } from '@/components/dashboard/GlobalSearch';
 import { useSession } from 'next-auth/react';
-import Link from 'next/link';
 
 export function Header() {
   const { data: session } = useSession();
@@ -22,16 +21,6 @@ export function Header() {
         </div>
         <div className="flex items-center gap-3 ml-auto">
           <ThemeToggle />
-          <Link href="/dashboard/settings">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              title="User Settings"
-            >
-              <Settings className="h-4 w-4" />
-            </Button>
-          </Link>
           <Button
             type="button"
             variant="ghost"

@@ -54,8 +54,8 @@ export function Sidebar() {
       {/* Mobile sidebar */}
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-40 bg-black/50" onClick={() => setMobileMenuOpen(false)}>
-          <div className="fixed inset-y-0 left-0 w-64 bg-card border-r border-border shadow-lg" onClick={(e) => e.stopPropagation()}>
-            <nav className="mt-16 px-4 py-6 space-y-2">
+          <div className="fixed inset-y-0 left-0 w-64 bg-card border-r border-border shadow-lg flex flex-col" onClick={(e) => e.stopPropagation()}>
+            <nav className="mt-16 px-4 py-6 space-y-2 flex-1 overflow-y-auto">
               {navigation.map((item) => {
                 const Icon = item.icon;
                 const isActive = pathname === item.href;
@@ -77,6 +77,12 @@ export function Sidebar() {
                 );
               })}
             </nav>
+            {/* Footer with version */}
+            <div className="px-4 py-4 border-t border-border">
+              <p className="text-xs text-muted-foreground text-center">
+                v{process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}
+              </p>
+            </div>
           </div>
         </div>
       )}
@@ -121,6 +127,12 @@ export function Sidebar() {
               );
             })}
           </nav>
+        </div>
+        {/* Footer with version */}
+        <div className="px-4 py-4 border-t border-border">
+          <p className="text-xs text-muted-foreground text-center">
+            v{process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}
+          </p>
         </div>
       </aside>
     </>
