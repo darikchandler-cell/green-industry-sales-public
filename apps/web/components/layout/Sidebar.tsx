@@ -127,7 +127,7 @@ export function Sidebar() {
           <button
             onClick={toggleCollapse}
             className={cn(
-              'absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-6 h-6 rounded-full bg-card border border-border shadow-md hover:bg-accent transition-colors flex items-center justify-center z-10',
+              'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-card border border-border shadow-md hover:bg-accent transition-colors flex items-center justify-center z-10',
               isCollapsed ? 'rotate-180' : ''
             )}
             aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -136,7 +136,7 @@ export function Sidebar() {
           </button>
         </div>
         <div className="flex flex-col flex-grow overflow-y-auto">
-          <nav className="flex-1 px-4 py-6 space-y-2">
+          <nav className={cn('flex-1 py-6 space-y-2', isCollapsed ? 'px-2' : 'px-4')}>
             {navigation.map((item) => {
               const Icon = item.icon;
               const isActive = pathname === item.href;
@@ -144,11 +144,11 @@ export function Sidebar() {
                 <Link
                   href={item.href}
                   className={cn(
-                    'flex items-center gap-3 rounded-lg text-sm font-medium transition-all',
+                    'flex items-center gap-3 rounded-lg text-sm font-medium transition-all w-full',
                     isActive
                       ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md'
                       : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                    isCollapsed ? 'justify-center px-3 py-3' : 'px-4 py-3'
+                    isCollapsed ? 'justify-center px-2 py-3' : 'justify-start px-4 py-3'
                   )}
                 >
                   <Icon className="h-5 w-5 flex-shrink-0" />
@@ -156,16 +156,20 @@ export function Sidebar() {
                 </Link>
               );
 
-              // Wrap with tooltip when collapsed
-              if (isCollapsed) {
-                return (
-                  <Tooltip key={item.name} content={item.name} side="right">
-                    {linkContent}
-                  </Tooltip>
-                );
-              }
+              // Tooltip content with icon and text
+              const tooltipContent = (
+                <div className="flex items-center gap-2">
+                  <Icon className="h-4 w-4" />
+                  <span>{item.name}</span>
+                </div>
+              );
 
-              return <div key={item.name}>{linkContent}</div>;
+              // Always wrap with tooltip (shows on hover)
+              return (
+                <Tooltip key={item.name} content={tooltipContent} side="right">
+                  {linkContent}
+                </Tooltip>
+              );
             })}
           </nav>
         </div>

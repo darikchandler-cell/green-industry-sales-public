@@ -4,7 +4,7 @@ import { useState, ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 interface TooltipProps {
-  content: string;
+  content: string | ReactNode;
   children: ReactNode;
   side?: 'top' | 'bottom' | 'left' | 'right';
   className?: string;
