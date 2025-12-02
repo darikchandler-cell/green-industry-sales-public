@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { question } = chatSchema.parse(body);
+    const { question, conversationId: conversationUuid } = chatSchema.parse(body);
 
     // Generate SQL from natural language
     const sqlResult = await generateSQL(question);
@@ -76,20 +76,21 @@ export async function POST(request: NextRequest) {
     const userId = session?.user?.id ? parseInt(session.user.id as string) : null;
 
     // Save conversation and messages to database
-    let conversationId: number | null = null;
+    let savedConversationId: number | null = null;
+    let savedConversationUuid: string | undefined = conversationUuid;
+    
     if (userId) {
       try {
         // Get or create conversation
-        const bodyData = await request.json().catch(() => ({}));
-        const existingConversationId = bodyData.conversationId 
+        const existingConversationId = conversationUuid
           ? await queryOne<{ id: number }>(
               'SELECT id FROM ai_conversations WHERE uuid = $1 AND user_id = $2',
-              [bodyData.conversationId, userId]
+              [conversationUuid, userId]
             )
           : null;
 
         if (existingConversationId) {
-          conversationId = existingConversationId.id;
+          savedConversationId = existingConversationId.id;
         } else {
           // Create new conversation with title from first question
           const title = question.length > 50 ? question.substring(0, 50) + '...' : question;
@@ -100,16 +101,17 @@ export async function POST(request: NextRequest) {
             [userId, title]
           );
           if (newConv) {
-            conversationId = newConv.id;
+            savedConversationId = newConv.id;
+            savedConversationUuid = newConv.uuid;
           }
         }
 
         // Save user message
-        if (conversationId) {
+        if (savedConversationId) {
           await query(
             `INSERT INTO ai_messages (conversation_id, role, question) 
              VALUES ($1, 'user', $2)`,
-            [conversationId, question]
+            [savedConversationId, question]
           );
 
           // Save assistant message
@@ -117,7 +119,7 @@ export async function POST(request: NextRequest) {
             `INSERT INTO ai_messages (conversation_id, role, response, sql, query_result, execution_time_ms, error) 
              VALUES ($1, 'assistant', $2, $3, $4, $5, $6)`,
             [
-              conversationId,
+              savedConversationId,
               response,
               sqlResult.sql,
               JSON.stringify(queryResult),
@@ -132,16 +134,6 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Get conversation UUID if we created/used one
-    let conversationUuid: string | undefined;
-    if (conversationId) {
-      const conv = await queryOne<{ uuid: string }>(
-        'SELECT uuid FROM ai_conversations WHERE id = $1',
-        [conversationId]
-      );
-      conversationUuid = conv?.uuid;
-    }
-
     return NextResponse.json({
       success: true,
       data: {
@@ -150,7 +142,7 @@ export async function POST(request: NextRequest) {
         explanation: sqlResult.explanation,
         result: queryResult,
         response,
-        conversationId: conversationUuid,
+        conversationId: savedConversationUuid,
       },
     });
   } catch (error) {
