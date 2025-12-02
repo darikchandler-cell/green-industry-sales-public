@@ -188,7 +188,7 @@ export async function GET(request: NextRequest) {
     };
 
     if (!overallHealthy) {
-      logger.warn('Database health check failed', undefined, {
+      logger.warn('Database health check failed', {
         context: 'api.test-db',
         diagnostics,
       });
