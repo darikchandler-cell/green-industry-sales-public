@@ -1,0 +1,78 @@
+'use client';
+
+import { useState } from 'react';
+import { Copy, Check } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+interface CopyableTextProps {
+  value: string | number | null | undefined;
+  children: React.ReactNode;
+  className?: string;
+  copyRawValue?: boolean; // If true, copy the raw numeric value instead of formatted display
+}
+
+export function CopyableText({ value, children, className, copyRawValue = false }: CopyableTextProps) {
+  const [copied, setCopied] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+
+  // Don't show copy functionality for empty/null values
+  if (value === null || value === undefined || value === '' || value === '—') {
+    return <span className={className}>{children}</span>;
+  }
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    let textToCopy = '';
+    if (copyRawValue) {
+      // For raw values (like numbers), convert to string
+      textToCopy = String(value);
+    } else {
+      // For formatted values, extract the text from children
+      // If children is a string, use it directly
+      if (typeof children === 'string') {
+        textToCopy = children;
+      } else if (typeof children === 'number') {
+        textToCopy = String(children);
+      } else {
+        // For React nodes, try to extract text content
+        // Fallback to string value
+        textToCopy = String(value);
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 500);
+    } catch (err) {
+      console.error('Failed to copy text:', err);
+    }
+  };
+
+  return (
+    <span
+      className={cn('relative inline-flex items-center gap-1 group', className)}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
+      {children}
+      {(isHovered || copied) && (
+        <button
+          onClick={handleCopy}
+          className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center justify-center"
+          aria-label="Copy to clipboard"
+          type="button"
+        >
+          {copied ? (
+            <Check className="h-3 w-3 text-green-600 dark:text-green-400" />
+          ) : (
+            <Copy className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+          )}
+        </button>
+      )}
+    </span>
+  );
+}
+

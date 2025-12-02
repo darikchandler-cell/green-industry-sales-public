@@ -115,6 +115,7 @@ export interface SKUCatalog {
   rawExampleSku: string | null;
   title: string | null;
   category: string | null;
+  brand: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -217,6 +218,27 @@ export interface SalesPerformanceResult {
   totalOrders: number;
   totalRevenue: number;
   totalUnits: number;
+}
+
+// Brand and Category Sales Models
+export interface BrandSalesMetrics {
+  brand: string;
+  revenue: number;
+  unitsSold: number;
+  grossProfit: number;
+  marginDollars: number;
+  marginPercent: number;
+  orderCount: number;
+}
+
+export interface CategorySalesMetrics {
+  category: string;
+  revenue: number;
+  unitsSold: number;
+  grossProfit: number;
+  marginDollars: number;
+  marginPercent: number;
+  orderCount: number;
 }
 
 // API Response Models
