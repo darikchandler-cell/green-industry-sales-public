@@ -11,8 +11,33 @@ import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import type { Customer, PaginatedResponse, APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
 
-type SortField = 'name' | 'email' | 'phone' | 'city' | 'state' | 'orders' | 'revenue' | null;
+type SortField = 'name' | 'email' | 'phone' | 'city' | 'state' | 'country' | 'orders' | 'revenue' | null;
 type SortOrder = 'asc' | 'desc';
+
+// Convert ISO 3166-1 alpha-2 country code to flag emoji
+function getCountryFlag(countryCode: string | null): string {
+  if (!countryCode) return '';
+  
+  // Normalize to uppercase 2-letter code
+  const code = countryCode.toUpperCase().slice(0, 2);
+  
+  // Validate it's a valid 2-letter code
+  if (code.length !== 2 || !/^[A-Z]{2}$/.test(code)) return '';
+  
+  // Convert country code to flag emoji using regional indicator symbols
+  // Each letter is converted to its regional indicator symbol (U+1F1E6 to U+1F1FF)
+  // U+1F1E6 = 127462 (🇦), so we add (charCode - 65) to get the right symbol
+  const codePoints = code
+    .split('')
+    .map(char => {
+      const charCode = char.charCodeAt(0);
+      if (charCode < 65 || charCode > 90) return ''; // A-Z only
+      return String.fromCodePoint(127462 + (charCode - 65)); // 127462 = U+1F1E6
+    })
+    .filter(Boolean);
+  
+  return codePoints.length === 2 ? codePoints.join('') : '';
+}
 
 async function fetchCustomers(params: {
   limit?: number;
@@ -156,6 +181,15 @@ export function CustomersClient() {
                           <SortIcon field="state" />
                         </button>
                       </th>
+                      <th className="text-left p-2">
+                        <button
+                          onClick={() => handleSort('country')}
+                          className="flex items-center hover:text-foreground transition-colors"
+                        >
+                          Country
+                          <SortIcon field="country" />
+                        </button>
+                      </th>
                       <th className="text-right p-2">
                         <button
                           onClick={() => handleSort('orders')}
@@ -183,6 +217,9 @@ export function CustomersClient() {
                         : '—';
                       const city = customer.shippingCity || customer.billingCity || '—';
                       const state = customer.shippingState || customer.billingState || '—';
+                      const country = customer.shippingCountry || customer.billingCountry || null;
+                      const countryCode = country ? country.toUpperCase().slice(0, 2) : null;
+                      const flag = countryCode ? getCountryFlag(countryCode) : '';
                       return (
                         <tr key={customer.id} className="border-b hover:bg-muted/50 transition-colors">
                           <td className="p-2 text-foreground align-middle">
@@ -214,6 +251,18 @@ export function CustomersClient() {
                           </td>
                           <td className="p-2 text-foreground align-middle">{city}</td>
                           <td className="p-2 text-foreground align-middle">{state}</td>
+                          <td className="p-2 text-foreground align-middle">
+                            {countryCode ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-lg">{flag}</span>
+                                <CopyableText value={countryCode}>
+                                  <span className="text-sm font-mono">{countryCode}</span>
+                                </CopyableText>
+                              </div>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
                           <td className="p-2 text-right text-foreground align-middle">{customer.totalOrders}</td>
                           <td className="p-2 text-right text-foreground align-middle">
                             <CopyableText value={customer.totalRevenue} copyRawValue>

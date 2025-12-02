@@ -18,7 +18,7 @@ const querySchema = z.object({
   minOrders: z.string().transform(Number).optional(),
   limit: z.string().transform(Number).default('100'),
   offset: z.string().transform(Number).default('0'),
-  sortBy: z.enum(['name', 'email', 'phone', 'city', 'state', 'orders', 'revenue']).optional(),
+  sortBy: z.enum(['name', 'email', 'phone', 'city', 'state', 'country', 'orders', 'revenue']).optional(),
   sortOrder: z.enum(['asc', 'desc']).optional(),
 });
 
@@ -116,6 +116,9 @@ export async function GET(request: NextRequest) {
           break;
         case 'state':
           orderBy = `COALESCE(shipping_state, billing_state) ${sortOrder.toUpperCase()} NULLS LAST`;
+          break;
+        case 'country':
+          orderBy = `COALESCE(shipping_country, billing_country) ${sortOrder.toUpperCase()} NULLS LAST`;
           break;
         case 'orders':
           orderBy = `total_orders ${sortOrder.toUpperCase()}`;
