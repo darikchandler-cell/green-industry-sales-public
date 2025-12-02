@@ -130,8 +130,10 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
     while (connectionState === 'initializing' && Date.now() - startTime < maxWait) {
       await sleep(100);
     }
-    // Check again after waiting - use type assertion since state may have changed during async wait
-    if ((connectionState as 'uninitialized' | 'initializing' | 'ready' | 'error') === 'ready' && sql) {
+    // Check again after waiting - connectionState may have changed during async wait
+    // Use type assertion to avoid TypeScript narrowing issue
+    const stateAfterWait: 'uninitialized' | 'initializing' | 'ready' | 'error' = connectionState;
+    if (stateAfterWait === 'ready' && sql) {
       return sql;
     }
   }
@@ -145,10 +147,7 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
   
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     try {
-      sql = neon(connectionString, {
-        // Configure for serverless environments
-        fetchConnectionCache: true,
-      });
+      sql = neon(connectionString);
       
       // Test the connection with a simple query
       await sql('SELECT 1 as test');
@@ -254,9 +253,7 @@ export function getDatabaseSync(): ReturnType<typeof neon> {
  * Initialize database with explicit connection string
  */
 export function initDatabase(connectionString: string): void {
-  sql = neon(connectionString, {
-    fetchConnectionCache: true,
-  });
+  sql = neon(connectionString);
   connectionState = 'ready';
   lastConnectionError = null;
   logger.info('Database connection initialized', { context: 'database' });
