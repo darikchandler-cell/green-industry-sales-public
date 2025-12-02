@@ -41,7 +41,14 @@ function getDefaultProvider(): AIProvider {
   return 'ollama';
 }
 
-const AI_PROVIDER = getDefaultProvider();
+// Get provider from environment, with validation
+let AI_PROVIDER: AIProvider;
+const envProvider = process.env.AI_PROVIDER?.toLowerCase().trim();
+if (envProvider && ['ollama', 'huggingface', 'groq', 'openai', 'gemini'].includes(envProvider)) {
+  AI_PROVIDER = envProvider as AIProvider;
+} else {
+  AI_PROVIDER = getDefaultProvider();
+}
 const OLLAMA_URL = process.env.OLLAMA_URL || 'http://localhost:11434';
 const HF_API_KEY = process.env.HUGGINGFACE_API_KEY;
 const GROQ_API_KEY = process.env.GROQ_API_KEY;

@@ -15,6 +15,7 @@ import { z } from 'zod';
 const chatSchema = z.object({
   question: z.string().min(1).max(500),
   conversationId: z.string().optional(),
+  provider: z.enum(['ollama', 'groq', 'huggingface', 'openai', 'gemini']).optional(),
 });
 
 export async function POST(request: NextRequest) {

@@ -152,7 +152,7 @@
 
 ### Materialized View Usage:
 - ✅ `sku_sales_daily` - Now used in daily-sales API
-- ⚠️ Should be refreshed periodically (currently manual)
+- ✅ Auto-refresh implemented - Lambda function runs daily at 3 AM UTC via EventBridge
 
 ## 🎯 Recommended Next Steps
 

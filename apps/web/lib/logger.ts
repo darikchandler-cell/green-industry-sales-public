@@ -146,8 +146,13 @@ export class Logger {
     
     // Send errors to Sentry if configured (async, fire and forget)
     if (level >= LogLevel.ERROR) {
-      // Use setImmediate to avoid blocking
-      setImmediate(async () => {
+      // Use setTimeout instead of setImmediate for Edge Runtime compatibility
+      // setTimeout with 0 delay is equivalent to setImmediate in Node.js
+      const scheduleAsync = typeof setImmediate !== 'undefined' 
+        ? setImmediate 
+        : (fn: () => void) => setTimeout(fn, 0);
+      
+      scheduleAsync(async () => {
         try {
           // Dynamic import to avoid issues if Sentry is not configured
           if (process.env.SENTRY_DSN || process.env.NEXT_PUBLIC_SENTRY_DSN) {

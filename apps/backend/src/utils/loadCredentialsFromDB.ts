@@ -207,10 +207,9 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
           log.warn('Unknown provider type', { providerType: cred.provider_type, code: cred.code });
       }
     } catch (error) {
-      log.error('Failed to load credential', {
+      log.error('Failed to load credential', error instanceof Error ? error : undefined, {
         code: cred.code,
         providerType: cred.provider_type,
-        error: error instanceof Error ? error.message : 'Unknown error',
       });
     }
   }
