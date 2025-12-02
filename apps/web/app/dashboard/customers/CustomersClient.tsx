@@ -77,6 +77,15 @@ export function CustomersClient() {
       sortBy: sortBy || undefined,
       sortOrder,
     }),
+    onSuccess: (data) => {
+      // Debug: Log phone number data
+      const customersWithPhone = data?.items.filter(c => c.phone && c.phone.trim() !== '').length || 0;
+      console.log('[CustomersClient] Loaded customers:', {
+        total: data?.items.length || 0,
+        withPhone: customersWithPhone,
+        samplePhones: data?.items.slice(0, 5).map(c => ({ id: c.id, email: c.email, phone: c.phone })),
+      });
+    },
   });
 
   const handleSort = (field: SortField) => {
