@@ -8,12 +8,6 @@ import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
 import { z } from 'zod';
 
-// Helper to normalize category (matches database function logic)
-function getNormalizedCategory(category: string | null): string {
-  if (!category) return 'Uncategorized';
-  return category.trim();
-}
-
 const querySchema = z.object({
   limit: z.string().transform(Number).default('50'),
 });
@@ -31,6 +25,7 @@ export async function GET(request: NextRequest) {
       normalized_sku: string;
       title: string | null;
       category: string | null;
+      normalized_category: string | null;
       brand: string | null;
       total_revenue: string;
       total_units: string;
@@ -44,6 +39,7 @@ export async function GET(request: NextRequest) {
         sc.normalized_sku,
         sc.title,
         sc.category,
+        get_normalized_category(sc.category) as normalized_category,
         sc.brand,
         COALESCE(SUM(oi.line_total), 0) as total_revenue,
         COALESCE(SUM(oi.quantity), 0) as total_units,
@@ -143,7 +139,7 @@ export async function GET(request: NextRequest) {
         catalog: catalog.map(item => ({
           sku: item.normalized_sku,
           title: item.title,
-          category: item.category ? getNormalizedCategory(item.category) : null,
+          category: item.normalized_category || 'Uncategorized',
           brand: item.brand,
           totalRevenue: parseFloat(item.total_revenue),
           totalUnits: parseInt(item.total_units),

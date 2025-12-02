@@ -18,6 +18,8 @@ const querySchema = z.object({
   minOrders: z.string().transform(Number).optional(),
   limit: z.string().transform(Number).default('100'),
   offset: z.string().transform(Number).default('0'),
+  sortBy: z.enum(['name', 'email', 'phone', 'city', 'state', 'orders', 'revenue']).optional(),
+  sortOrder: z.enum(['asc', 'desc']).optional(),
 });
 
 export async function GET(request: NextRequest) {
@@ -94,8 +96,38 @@ export async function GET(request: NextRequest) {
     const countResult = await queryOne<{ count: string }>(countSql, queryParams);
     const total = parseInt(countResult?.count || '0');
 
+    // Determine sort column and order
+    const sortOrder = params.sortOrder || 'desc';
+    let orderBy = 'total_revenue DESC'; // default
+    
+    if (params.sortBy) {
+      switch (params.sortBy) {
+        case 'name':
+          orderBy = `CONCAT(COALESCE(first_name, ''), ' ', COALESCE(last_name, '')) ${sortOrder.toUpperCase()}`;
+          break;
+        case 'email':
+          orderBy = `email ${sortOrder.toUpperCase()} NULLS LAST`;
+          break;
+        case 'phone':
+          orderBy = `phone ${sortOrder.toUpperCase()} NULLS LAST`;
+          break;
+        case 'city':
+          orderBy = `COALESCE(shipping_city, billing_city) ${sortOrder.toUpperCase()} NULLS LAST`;
+          break;
+        case 'state':
+          orderBy = `COALESCE(shipping_state, billing_state) ${sortOrder.toUpperCase()} NULLS LAST`;
+          break;
+        case 'orders':
+          orderBy = `total_orders ${sortOrder.toUpperCase()}`;
+          break;
+        case 'revenue':
+          orderBy = `total_revenue ${sortOrder.toUpperCase()}`;
+          break;
+      }
+    }
+
     // Get customers with pagination
-    sql += ` ORDER BY total_revenue DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    sql += ` ORDER BY ${orderBy} LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
     queryParams.push(params.limit, params.offset);
 
     const customers = await query<Customer>(sql, queryParams);
