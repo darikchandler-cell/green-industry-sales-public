@@ -335,14 +335,20 @@ export function AnalyticsClient() {
                   >
                     <div>
                       <div className="font-medium">
-                        {customer.name || customer.email || 'Unknown'}
+                        <CopyableText value={customer.name || customer.email || null}>
+                          {customer.name || customer.email || 'Unknown'}
+                        </CopyableText>
                       </div>
                       <div className="text-sm text-muted-foreground">
                         {customer.totalOrders} orders
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-semibold">{formatCurrency(customer.totalRevenue)}</div>
+                      <div className="font-semibold">
+                        <CopyableText value={customer.totalRevenue} copyRawValue>
+                          {formatCurrency(customer.totalRevenue)}
+                        </CopyableText>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -441,20 +447,34 @@ export function AnalyticsClient() {
                   {skuProfitability.map((sku) => (
                     <tr key={sku.sku} className="border-b hover:bg-muted/50 transition-colors">
                       <td className="p-2">
-                        <div className="font-mono text-sm text-foreground">{sku.sku}</div>
+                        <div className="font-mono text-sm text-foreground">
+                          <CopyableText value={sku.sku}>
+                            {sku.sku}
+                          </CopyableText>
+                        </div>
                         {sku.title && (
-                          <div className="text-xs text-muted-foreground">{sku.title}</div>
+                          <div className="text-xs text-muted-foreground">
+                            <CopyableText value={sku.title}>
+                              {sku.title}
+                            </CopyableText>
+                          </div>
                         )}
                       </td>
                       <td className="p-2 text-right text-foreground">{sku.unitsSold.toLocaleString()}</td>
                       <td className="p-2 text-right font-semibold text-foreground">
-                        {formatCurrency(sku.revenue)}
+                        <CopyableText value={sku.revenue} copyRawValue>
+                          {formatCurrency(sku.revenue)}
+                        </CopyableText>
                       </td>
                       <td className="p-2 text-right text-red-600 dark:text-red-400">
-                        {formatCurrency(sku.cogs)}
+                        <CopyableText value={sku.cogs} copyRawValue>
+                          {formatCurrency(sku.cogs)}
+                        </CopyableText>
                       </td>
                       <td className="p-2 text-right text-emerald-600 font-semibold">
-                        {formatCurrency(sku.grossProfit)}
+                        <CopyableText value={sku.grossProfit} copyRawValue>
+                          {formatCurrency(sku.grossProfit)}
+                        </CopyableText>
                       </td>
                       <td className="p-2 text-right">
                         <Badge
@@ -501,11 +521,17 @@ export function AnalyticsClient() {
                 <tbody>
                   {topSkus.map((sku, index) => (
                     <tr key={sku.sku} className="border-b hover:bg-muted/50 transition-colors">
-                      <td className="p-2 font-mono text-sm text-foreground">{sku.sku}</td>
+                      <td className="p-2 font-mono text-sm text-foreground">
+                        <CopyableText value={sku.sku}>
+                          {sku.sku}
+                        </CopyableText>
+                      </td>
                       <td className="p-2 text-right text-foreground">{sku.unitsSold.toLocaleString()}</td>
                       <td className="p-2 text-right text-foreground">{sku.orders}</td>
                       <td className="p-2 text-right font-semibold text-foreground">
-                        {formatCurrency(sku.revenue)}
+                        <CopyableText value={sku.revenue} copyRawValue>
+                          {formatCurrency(sku.revenue)}
+                        </CopyableText>
                       </td>
                     </tr>
                   ))}

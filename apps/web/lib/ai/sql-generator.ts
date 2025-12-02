@@ -163,11 +163,14 @@ async function generateWithGroq(question: string, model: string): Promise<string
     body: JSON.stringify({
       model,
       messages: [
-        { role: 'system', content: 'You are a SQL expert. Generate only valid PostgreSQL SELECT queries.' },
+        { 
+          role: 'system', 
+          content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments. The query must be complete and executable.' 
+        },
         { role: 'user', content: prompt },
       ],
       temperature: 0.1,
-      max_tokens: 200,
+      max_tokens: 300, // Increased for more complete queries
     }),
   });
 
@@ -176,7 +179,21 @@ async function generateWithGroq(question: string, model: string): Promise<string
   }
 
   const data = await response.json();
-  return data.choices?.[0]?.message?.content?.trim() || '';
+  let result = data.choices?.[0]?.message?.content?.trim() || '';
+  
+  // Groq sometimes adds explanations - extract just the SQL
+  if (result.includes('SELECT')) {
+    const selectStart = result.toUpperCase().indexOf('SELECT');
+    result = result.substring(selectStart);
+    // Remove anything after the SQL (explanations, etc.)
+    // Look for end of SQL (semicolon, double newline, or end of string)
+    const endMatch = result.match(/(SELECT[\s\S]*?FROM[\s\S]*?)(?:;|\n\n|\n[A-Z]{2,}|$)/i);
+    if (endMatch) {
+      result = endMatch[1].trim();
+    }
+  }
+  
+  return result;
 }
 
 async function generateWithOpenAI(question: string, model: string): Promise<string> {
@@ -247,10 +264,12 @@ export async function generateSQL(question: string, requestedProvider?: string):
   const model = process.env.AI_CHAT_MODEL || DEFAULT_MODELS[providerToUse];
 
   // Check provider configuration
-  if (providerToUse === 'ollama' && isProduction) {
+  // Only block Ollama in production if it's the default (not explicitly requested)
+  // If user explicitly requests Ollama, allow it (they might be testing locally)
+  if (providerToUse === 'ollama' && isProduction && !requestedProvider) {
     return {
       sql: '',
-      explanation: 'Ollama is local-only and cannot run in production. Please configure a cloud AI provider: Groq (GROQ_API_KEY), Gemini (GEMINI_API_KEY), OpenAI (OPENAI_API_KEY), or Hugging Face (HUGGINGFACE_API_KEY). See AI_CHAT_SETUP.md for setup instructions.',
+      explanation: 'Ollama is local-only and cannot run in production. Please select a cloud AI provider (Groq, Gemini, OpenAI, or Hugging Face) from the dropdown, or configure one in your environment variables.',
       error: 'Ollama not available in production',
     };
   }
@@ -321,21 +340,42 @@ export async function generateSQL(question: string, requestedProvider?: string):
     // Clean up the SQL (remove markdown code blocks if present)
     let sql = rawSQL.replace(/```sql\n?/gi, '').replace(/```\n?/g, '').trim();
     
-    // Extract SQL if it's wrapped in explanations
-    // Try to find complete SELECT statement (including FROM, WHERE, GROUP BY, ORDER BY, LIMIT)
-    const sqlMatch = sql.match(/SELECT[\s\S]*?(?:FROM[\s\S]*?)(?:\s+(?:WHERE|GROUP\s+BY|ORDER\s+BY|LIMIT|HAVING)[\s\S]*?)?(?:LIMIT\s+\d+)?;?$/i);
-    if (sqlMatch) {
-      sql = sqlMatch[0].trim().replace(/;+$/, '');
-    } else {
-      // Fallback: try to get everything up to double newline or end
-      const fallbackMatch = sql.match(/SELECT[\s\S]*?(?=\n\n|$)/i);
-      if (fallbackMatch) {
-        sql = fallbackMatch[0].trim();
-      }
+    // Remove any leading/trailing explanation text
+    // Look for SQL starting with SELECT
+    const selectIndex = sql.toUpperCase().indexOf('SELECT');
+    if (selectIndex > 0) {
+      sql = sql.substring(selectIndex);
     }
     
-    // Ensure SQL ends properly (remove trailing semicolons for validation)
+    // Extract SQL if it's wrapped in explanations
+    // Try multiple patterns to find complete SQL
+    let sqlMatch = sql.match(/SELECT[\s\S]*?FROM[\s\S]*?(?:WHERE[\s\S]*?)?(?:GROUP\s+BY[\s\S]*?)?(?:ORDER\s+BY[\s\S]*?)?(?:LIMIT\s+\d+)?;?\s*$/i);
+    
+    if (!sqlMatch) {
+      // Try without requiring all clauses
+      sqlMatch = sql.match(/SELECT[\s\S]*?FROM[\s\S]*?;?\s*$/i);
+    }
+    
+    if (!sqlMatch) {
+      // Try to find SQL ending at first double newline or end of string
+      sqlMatch = sql.match(/SELECT[\s\S]*?(?=\n\n|\n[A-Z]{2,}|$)/i);
+    }
+    
+    if (sqlMatch) {
+      sql = sqlMatch[0].trim();
+    }
+    
+    // Ensure SQL ends properly (remove trailing semicolons and whitespace)
     sql = sql.replace(/;+$/, '').trim();
+    
+    // Validate SQL has required parts
+    if (!sql.toUpperCase().includes('SELECT') || !sql.toUpperCase().includes('FROM')) {
+      return {
+        sql: '',
+        explanation: `Generated SQL is incomplete. Raw response: ${rawSQL.substring(0, 200)}...`,
+        error: 'Incomplete SQL query - missing SELECT or FROM clause',
+      };
+    }
 
     // Validate the generated SQL
     const validation = validateSQLQuery(sql);

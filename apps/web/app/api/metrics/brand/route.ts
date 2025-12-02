@@ -45,7 +45,7 @@ export async function GET(request: NextRequest) {
             0
           ) * oi.quantity
         ) as gross_profit,
-        SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+        SUM(COALESCE(o.shipping_profit, 0)) as shipping_profit,
         COUNT(DISTINCT o.id) as order_count
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id

@@ -410,7 +410,7 @@ export async function getSalesByBrand(dateRange: DateRange): Promise<BrandSalesM
           0
         ) * oi.quantity
       ) as gross_profit,
-      SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) as shipping_profit,
       COUNT(DISTINCT o.id) as order_count
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
@@ -458,7 +458,7 @@ export async function getSalesByCategory(dateRange: DateRange): Promise<Category
     order_count: string;
   }>(
     `SELECT
-      COALESCE(sc.category, 'Uncategorized') as category,
+      get_normalized_category(sc.category) as category,
       SUM(oi.line_total) as revenue,
       SUM(oi.quantity) as units_sold,
       SUM(oi.line_total) - SUM(
@@ -475,7 +475,7 @@ export async function getSalesByCategory(dateRange: DateRange): Promise<Category
           0
         ) * oi.quantity
       ) as gross_profit,
-      SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) as shipping_profit,
       COUNT(DISTINCT o.id) as order_count
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
@@ -483,7 +483,7 @@ export async function getSalesByCategory(dateRange: DateRange): Promise<Category
     WHERE o.placed_at >= $1::date
       AND o.placed_at <= $2::date
       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
-    GROUP BY COALESCE(sc.category, 'Uncategorized')
+    GROUP BY get_normalized_category(sc.category)
     ORDER BY revenue DESC`,
     [from, to]
   );
@@ -540,7 +540,7 @@ export async function getTopBrands(dateRange: DateRange, limit: number = 10): Pr
           0
         ) * oi.quantity
       ) as gross_profit,
-      SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) as shipping_profit,
       COUNT(DISTINCT o.id) as order_count
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
@@ -606,7 +606,7 @@ export async function getTopCategories(dateRange: DateRange, limit: number = 10)
           0
         ) * oi.quantity
       ) as gross_profit,
-      SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) as shipping_profit,
       COUNT(DISTINCT o.id) as order_count
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id

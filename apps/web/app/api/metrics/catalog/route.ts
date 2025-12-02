@@ -8,6 +8,12 @@ import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
 import { z } from 'zod';
 
+// Helper to normalize category (matches database function logic)
+function getNormalizedCategory(category: string | null): string {
+  if (!category) return 'Uncategorized';
+  return category.trim();
+}
+
 const querySchema = z.object({
   limit: z.string().transform(Number).default('50'),
 });
@@ -71,7 +77,7 @@ export async function GET(request: NextRequest) {
       [params.limit]
     );
 
-    // Get category breakdown
+    // Get category breakdown (using normalized categories)
     const categoryBreakdown = await query<{
       category: string | null;
       sku_count: string;
@@ -79,14 +85,34 @@ export async function GET(request: NextRequest) {
       total_units: string;
     }>(
       `SELECT
-        sc.category,
+        get_normalized_category(sc.category) as category,
         COUNT(DISTINCT sc.normalized_sku) as sku_count,
         COALESCE(SUM(oi.line_total), 0) as total_revenue,
         COALESCE(SUM(oi.quantity), 0) as total_units
       FROM sku_catalog sc
       LEFT JOIN order_items oi ON oi.normalized_sku = sc.normalized_sku
       LEFT JOIN orders o ON o.id = oi.order_id
-      GROUP BY sc.category
+      GROUP BY get_normalized_category(sc.category)
+      ORDER BY total_revenue DESC`,
+      []
+    );
+
+    // Get brand breakdown
+    const brandBreakdown = await query<{
+      brand: string | null;
+      sku_count: string;
+      total_revenue: string;
+      total_units: string;
+    }>(
+      `SELECT
+        sc.brand,
+        COUNT(DISTINCT sc.normalized_sku) as sku_count,
+        COALESCE(SUM(oi.line_total), 0) as total_revenue,
+        COALESCE(SUM(oi.quantity), 0) as total_units
+      FROM sku_catalog sc
+      LEFT JOIN order_items oi ON oi.normalized_sku = sc.normalized_sku
+      LEFT JOIN orders o ON o.id = oi.order_id
+      GROUP BY sc.brand
       ORDER BY total_revenue DESC`,
       []
     );
@@ -96,11 +122,13 @@ export async function GET(request: NextRequest) {
       normalized_sku: string;
       title: string | null;
       category: string | null;
+      brand: string | null;
     }>(
       `SELECT
         sc.normalized_sku,
         sc.title,
-        sc.category
+        sc.category,
+        sc.brand
       FROM sku_catalog sc
       LEFT JOIN order_items oi ON oi.normalized_sku = sc.normalized_sku
       WHERE oi.id IS NULL
@@ -115,7 +143,8 @@ export async function GET(request: NextRequest) {
         catalog: catalog.map(item => ({
           sku: item.normalized_sku,
           title: item.title,
-          category: item.category,
+          category: item.category ? getNormalizedCategory(item.category) : null,
+          brand: item.brand,
           totalRevenue: parseFloat(item.total_revenue),
           totalUnits: parseInt(item.total_units),
           totalOrders: parseInt(item.total_orders),
@@ -130,10 +159,17 @@ export async function GET(request: NextRequest) {
           totalRevenue: parseFloat(c.total_revenue),
           totalUnits: parseInt(c.total_units),
         })),
+        byBrand: brandBreakdown.map(b => ({
+          brand: b.brand || 'Unbranded',
+          skuCount: parseInt(b.sku_count),
+          totalRevenue: parseFloat(b.total_revenue),
+          totalUnits: parseInt(b.total_units),
+        })),
         inactiveSkus: inactiveSkus.map(s => ({
           sku: s.normalized_sku,
           title: s.title,
           category: s.category,
+          brand: s.brand,
         })),
       },
     });

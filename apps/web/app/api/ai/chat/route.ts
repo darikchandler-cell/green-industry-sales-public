@@ -23,43 +23,8 @@ export async function POST(request: NextRequest) {
   if (authResponse) return authResponse;
 
   // Check if AI is enabled (provider-specific checks are in generateSQL)
-  const isProduction = process.env.VERCEL === '1' || process.env.NODE_ENV === 'production';
-  const aiProvider = process.env.AI_PROVIDER || (isProduction ? 'groq' : 'ollama');
-  
-  // In production, Ollama won't work (it's local-only)
-  if (isProduction && aiProvider === 'ollama') {
-    return NextResponse.json(
-      {
-        success: false,
-        error: 'Ollama is local-only and cannot run in production. Please configure a cloud AI provider (Groq, Gemini, OpenAI, or Hugging Face). See AI_CHAT_PRODUCTION_SETUP.md for instructions.',
-        provider: aiProvider,
-        isProduction: true,
-      },
-      { status: 503 }
-    );
-  }
-  
-  // For Ollama, we just need it to be configured (no API key needed)
-  // Other providers will be checked in generateSQL
-  if (aiProvider !== 'ollama' && 
-      !process.env.HUGGINGFACE_API_KEY && 
-      !process.env.GROQ_API_KEY && 
-      !process.env.OPENAI_API_KEY && 
-      !process.env.GEMINI_API_KEY) {
-    const errorMessage = isProduction
-      ? 'AI chat is not configured for production. Please set up a cloud AI provider in Vercel environment variables. Recommended: Groq (GROQ_API_KEY). See AI_CHAT_PRODUCTION_SETUP.md for setup instructions.'
-      : `AI chat is not configured. Set up one of: Ollama (free, local), Groq (GROQ_API_KEY), Hugging Face (HUGGINGFACE_API_KEY), OpenAI (OPENAI_API_KEY), or Gemini (GEMINI_API_KEY). See AI_CHAT_SETUP.md for details.`;
-    
-    return NextResponse.json(
-      {
-        success: false,
-        error: errorMessage,
-        provider: aiProvider,
-        isProduction,
-      },
-      { status: 503 }
-    );
-  }
+  // We'll validate the requested provider in generateSQL function
+  // This allows users to explicitly choose providers via the UI dropdown
 
   // Quick database connection check
   try {
@@ -93,14 +58,14 @@ export async function POST(request: NextRequest) {
       logger.error('Error generating SQL', error instanceof Error ? error : undefined, {
         context: 'api.ai.chat',
         question,
-        provider: aiProvider,
+        provider: effectiveProvider,
       });
       
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       let userMessage = 'Failed to generate SQL query. ';
       
       // Provide helpful error messages based on provider
-      if (aiProvider === 'ollama') {
+      if (effectiveProvider === 'ollama') {
         if (errorMessage.includes('ECONNREFUSED') || errorMessage.includes('fetch failed')) {
           userMessage += 'Ollama is not running. Please start Ollama: `ollama serve` and ensure the model is installed: `ollama pull llama3`';
         } else {
@@ -113,7 +78,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         success: false,
         error: userMessage,
-        explanation: `AI provider: ${aiProvider}`,
+        explanation: `AI provider: ${effectiveProvider}`,
       }, { status: 503 });
     }
 

@@ -8,6 +8,7 @@ import { ArrowLeft, TrendingUp, Package, DollarSign } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import type { APIResponse } from '@/lib/types';
+import { CopyableText } from '@/components/ui/copyable-text';
 
 interface SkuDetail {
   sku: string;
@@ -116,10 +117,14 @@ export function SkuDetailClient({ sku }: { sku: string }) {
         </Link>
         <div>
           <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            SKU: {sku}
+            SKU: <CopyableText value={sku}>{sku}</CopyableText>
           </h2>
           {skuDetail && (
-            <p className="text-muted-foreground mt-1">{skuDetail.title || 'No title'}</p>
+            <p className="text-muted-foreground mt-1">
+              <CopyableText value={skuDetail.title || null}>
+                {skuDetail.title || 'No title'}
+              </CopyableText>
+            </p>
           )}
         </div>
       </div>
@@ -136,7 +141,11 @@ export function SkuDetailClient({ sku }: { sku: string }) {
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{formatCurrency(skuDetail.totalRevenue)}</div>
+              <div className="text-2xl font-bold">
+                <CopyableText value={skuDetail.totalRevenue} copyRawValue>
+                  {formatCurrency(skuDetail.totalRevenue)}
+                </CopyableText>
+              </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {skuDetail.totalOrders} orders
               </div>
@@ -153,7 +162,9 @@ export function SkuDetailClient({ sku }: { sku: string }) {
             <CardContent>
               <div className="text-2xl font-bold">{skuDetail.totalUnits.toLocaleString()}</div>
               <div className="text-xs text-muted-foreground mt-1">
-                Avg: {formatCurrency(skuDetail.avgPrice)}
+                Avg: <CopyableText value={skuDetail.avgPrice} copyRawValue>
+                  {formatCurrency(skuDetail.avgPrice)}
+                </CopyableText>
               </div>
             </CardContent>
           </Card>
@@ -167,7 +178,9 @@ export function SkuDetailClient({ sku }: { sku: string }) {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-emerald-600">
-                {formatCurrency(skuDetail.grossProfit)}
+                <CopyableText value={skuDetail.grossProfit} copyRawValue>
+                  {formatCurrency(skuDetail.grossProfit)}
+                </CopyableText>
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {skuDetail.marginPercent.toFixed(1)}% margin
@@ -183,11 +196,19 @@ export function SkuDetailClient({ sku }: { sku: string }) {
               <div className="space-y-1">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">List Price:</span>
-                  <span className="font-semibold">{formatCurrency(skuDetail.currentListPrice)}</span>
+                  <span className="font-semibold">
+                    <CopyableText value={skuDetail.currentListPrice} copyRawValue>
+                      {formatCurrency(skuDetail.currentListPrice)}
+                    </CopyableText>
+                  </span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">COGS:</span>
-                  <span className="font-semibold text-red-600">{formatCurrency(skuDetail.currentCogs)}</span>
+                  <span className="font-semibold text-red-600">
+                    <CopyableText value={skuDetail.currentCogs} copyRawValue>
+                      {formatCurrency(skuDetail.currentCogs)}
+                    </CopyableText>
+                  </span>
                 </div>
               </div>
             </CardContent>
@@ -221,8 +242,16 @@ export function SkuDetailClient({ sku }: { sku: string }) {
                       )}
                     </div>
                     <div className="text-right">
-                      <div className="font-semibold">{formatCurrency(price.listPrice)}</div>
-                      <div className="text-xs text-red-600">COGS: {formatCurrency(price.cogs)}</div>
+                      <div className="font-semibold">
+                        <CopyableText value={price.listPrice} copyRawValue>
+                          {formatCurrency(price.listPrice)}
+                        </CopyableText>
+                      </div>
+                      <div className="text-xs text-red-600">
+                        COGS: <CopyableText value={price.cogs} copyRawValue>
+                          {formatCurrency(price.cogs)}
+                        </CopyableText>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -249,9 +278,15 @@ export function SkuDetailClient({ sku }: { sku: string }) {
                       <div className="text-xs text-muted-foreground">{sale.unitsSold} units</div>
                     </div>
                     <div className="text-right">
-                      <div className="font-semibold">{formatCurrency(sale.revenue)}</div>
+                      <div className="font-semibold">
+                        <CopyableText value={sale.revenue} copyRawValue>
+                          {formatCurrency(sale.revenue)}
+                        </CopyableText>
+                      </div>
                       <div className="text-xs text-emerald-600">
-                        Profit: {formatCurrency(sale.grossProfit)}
+                        Profit: <CopyableText value={sale.grossProfit} copyRawValue>
+                          {formatCurrency(sale.grossProfit)}
+                        </CopyableText>
                       </div>
                     </div>
                   </div>

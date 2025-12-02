@@ -139,3 +139,24 @@ export interface TimeSeriesDataPoint {
   customRevenue?: number;
 }
 
+// Brand and Category Sales Types
+export interface BrandSalesMetrics {
+  brand: string;
+  revenue: number;
+  unitsSold: number;
+  grossProfit: number;
+  marginDollars: number;
+  marginPercent: number;
+  orderCount: number;
+}
+
+export interface CategorySalesMetrics {
+  category: string;
+  revenue: number;
+  unitsSold: number;
+  grossProfit: number;
+  marginDollars: number;
+  marginPercent: number;
+  orderCount: number;
+}
+

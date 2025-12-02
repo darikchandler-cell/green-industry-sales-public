@@ -3,6 +3,7 @@ import { Noto_Sans } from 'next/font/google'
 import './globals.css'
 import { Providers } from '@/components/providers'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
+import { Toaster } from '@/components/ui/toaster'
 
 const notoSans = Noto_Sans({ 
   subsets: ['latin'],
@@ -26,6 +27,7 @@ export default function RootLayout({
       <body className={`${notoSans.variable} font-sans bg-background text-foreground transition-colors`}>
         <ThemeProvider>
           <Providers>{children}</Providers>
+          <Toaster />
         </ThemeProvider>
       </body>
     </html>

@@ -11,6 +11,7 @@ import { AdvancedFilters, type FilterState } from '@/components/dashboard/Advanc
 import { format, subDays, startOfToday } from 'date-fns';
 import Link from 'next/link';
 import type { OrderWithItems, PaginatedResponse, APIResponse } from '@/lib/types';
+import { CopyableText } from '@/components/ui/copyable-text';
 
 async function fetchOrders(params: {
   from?: string;
@@ -167,13 +168,19 @@ export function OrdersClient() {
                             {order.orderNumber || order.externalOrderId || `#${order.id}`}
                           </Link>
                         </td>
-                        <td className="p-2 text-foreground">{order.customerName || order.customerEmail || '—'}</td>
+                        <td className="p-2 text-foreground">
+                          <CopyableText value={order.customerName || order.customerEmail || null}>
+                            {order.customerName || order.customerEmail || '—'}
+                          </CopyableText>
+                        </td>
                         <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
                         <td className="p-2">
                           <Badge variant="outline">{order.status || 'unknown'}</Badge>
                         </td>
                         <td className="p-2 text-right font-semibold text-foreground">
-                          {formatCurrency(order.totalGross)}
+                          <CopyableText value={order.totalGross} copyRawValue>
+                            {formatCurrency(order.totalGross)}
+                          </CopyableText>
                         </td>
                       </tr>
                     ))}

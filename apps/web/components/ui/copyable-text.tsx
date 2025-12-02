@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 
 interface CopyableTextProps {
@@ -45,9 +46,24 @@ export function CopyableText({ value, children, className, copyRawValue = false 
     try {
       await navigator.clipboard.writeText(textToCopy);
       setCopied(true);
+      
+      // Show friendly toast notification
+      const displayText = textToCopy.length > 50 
+        ? `${textToCopy.substring(0, 50)}...` 
+        : textToCopy;
+      
+      toast.success('Copied to clipboard!', {
+        description: displayText,
+        duration: 2000,
+      });
+      
       setTimeout(() => setCopied(false), 500);
     } catch (err) {
       console.error('Failed to copy text:', err);
+      toast.error('Failed to copy', {
+        description: 'Please try again',
+        duration: 2000,
+      });
     }
   };
 

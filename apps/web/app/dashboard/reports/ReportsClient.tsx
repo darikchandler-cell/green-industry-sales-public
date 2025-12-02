@@ -87,6 +87,7 @@ interface CatalogData {
     sku: string;
     title: string | null;
     category: string | null;
+    brand: string | null;
     totalRevenue: number;
     totalUnits: number;
     totalOrders: number;
@@ -101,10 +102,17 @@ interface CatalogData {
     totalRevenue: number;
     totalUnits: number;
   }>;
+  byBrand?: Array<{
+    brand: string;
+    skuCount: number;
+    totalRevenue: number;
+    totalUnits: number;
+  }>;
   inactiveSkus: Array<{
     sku: string;
     title: string | null;
     category: string | null;
+    brand: string | null;
   }>;
 }
 
@@ -183,6 +191,24 @@ async function fetchSyncStatus(): Promise<SyncStatus> {
   return result.data;
 }
 
+async function fetchBrandSales(from: string, to: string): Promise<import('@/lib/types').BrandSalesMetrics[]> {
+  const response = await fetch(`/api/metrics/brand?from=${from}&to=${to}`);
+  const result: APIResponse<import('@/lib/types').BrandSalesMetrics[]> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch brand sales');
+  }
+  return result.data;
+}
+
+async function fetchCategorySales(from: string, to: string): Promise<import('@/lib/types').CategorySalesMetrics[]> {
+  const response = await fetch(`/api/metrics/category?from=${from}&to=${to}`);
+  const result: APIResponse<import('@/lib/types').CategorySalesMetrics[]> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch category sales');
+  }
+  return result.data;
+}
+
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
@@ -224,6 +250,16 @@ export function ReportsClient() {
     queryKey: ['syncStatus'],
     queryFn: () => fetchSyncStatus(),
     refetchInterval: 30000, // Refresh every 30 seconds
+  });
+
+  const { data: brandSales, isLoading: brandLoading } = useQuery({
+    queryKey: ['brandSales', dateFrom, dateTo],
+    queryFn: () => fetchBrandSales(dateFrom, dateTo),
+  });
+
+  const { data: categorySales, isLoading: categoryLoading } = useQuery({
+    queryKey: ['categorySales', dateFrom, dateTo],
+    queryFn: () => fetchCategorySales(dateFrom, dateTo),
   });
 
   return (
@@ -498,6 +534,28 @@ export function ReportsClient() {
                 </div>
               </div>
 
+              {catalog.byBrand && catalog.byBrand.length > 0 && (
+                <div>
+                  <h4 className="font-semibold mb-3">By Brand</h4>
+                  <div className="grid gap-2 md:grid-cols-3">
+                    {catalog.byBrand.map((brand) => (
+                      <div key={brand.brand} className="p-3 rounded-lg border">
+                        <div className="font-medium">{brand.brand}</div>
+                        <div className="text-sm text-muted-foreground">
+                          {brand.skuCount} SKUs
+                        </div>
+                        <div className="text-sm font-semibold mt-1">
+                          {formatCurrency(brand.totalRevenue)}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {brand.totalUnits.toLocaleString()} units
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {catalog.inactiveSkus.length > 0 && (
                 <div>
                   <h4 className="font-semibold mb-3">Inactive SKUs (No Sales)</h4>
@@ -509,6 +567,106 @@ export function ReportsClient() {
             </div>
           ) : (
             <p className="text-muted-foreground text-center py-8">No catalog data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Brand Sales Performance */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5" />
+            Sales by Brand
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {brandLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : brandSales && brandSales.length > 0 ? (
+            <div className="space-y-4">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left p-2">Brand</th>
+                      <th className="text-right p-2">Revenue</th>
+                      <th className="text-right p-2">Units Sold</th>
+                      <th className="text-right p-2">Gross Profit</th>
+                      <th className="text-right p-2">Margin</th>
+                      <th className="text-right p-2">Orders</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {brandSales.map((brand) => (
+                      <tr key={brand.brand} className="border-b">
+                        <td className="p-2 font-medium">{brand.brand}</td>
+                        <td className="p-2 text-right">{formatCurrency(brand.revenue)}</td>
+                        <td className="p-2 text-right">{brand.unitsSold.toLocaleString()}</td>
+                        <td className="p-2 text-right">{formatCurrency(brand.grossProfit)}</td>
+                        <td className="p-2 text-right">
+                          <span className={brand.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                            {brand.marginPercent.toFixed(1)}%
+                          </span>
+                        </td>
+                        <td className="p-2 text-right">{brand.orderCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No brand sales data available</p>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Category Sales Performance */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Package className="h-5 w-5" />
+            Sales by Category
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {categoryLoading ? (
+            <Skeleton className="h-32 w-full" />
+          ) : categorySales && categorySales.length > 0 ? (
+            <div className="space-y-4">
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b">
+                      <th className="text-left p-2">Category</th>
+                      <th className="text-right p-2">Revenue</th>
+                      <th className="text-right p-2">Units Sold</th>
+                      <th className="text-right p-2">Gross Profit</th>
+                      <th className="text-right p-2">Margin</th>
+                      <th className="text-right p-2">Orders</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {categorySales.map((category) => (
+                      <tr key={category.category} className="border-b">
+                        <td className="p-2 font-medium">{category.category}</td>
+                        <td className="p-2 text-right">{formatCurrency(category.revenue)}</td>
+                        <td className="p-2 text-right">{category.unitsSold.toLocaleString()}</td>
+                        <td className="p-2 text-right">{formatCurrency(category.grossProfit)}</td>
+                        <td className="p-2 text-right">
+                          <span className={category.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                            {category.marginPercent.toFixed(1)}%
+                          </span>
+                        </td>
+                        <td className="p-2 text-right">{category.orderCount}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : (
+            <p className="text-muted-foreground text-center py-8">No category sales data available</p>
           )}
         </CardContent>
       </Card>
