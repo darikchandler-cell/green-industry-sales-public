@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Send, Code, Eye, EyeOff, Loader2, Bot, User, History, MessageSquare, Plus, Trash2 } from 'lucide-react';
+import { Send, Code, Eye, EyeOff, Loader2, Bot, User, History, MessageSquare, Plus, Trash2, Zap } from 'lucide-react';
+import { Select } from '@/components/ui/select';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -44,6 +45,16 @@ interface Conversation {
   messageCount: number;
 }
 
+type AIProvider = 'ollama' | 'groq' | 'huggingface' | 'openai' | 'gemini';
+
+const PROVIDER_INFO: Record<AIProvider, { name: string; description: string; icon: string }> = {
+  ollama: { name: 'Ollama', description: 'Local, Free, Unlimited', icon: '🆓' },
+  groq: { name: 'Groq', description: 'Fast, 14.4k/day free', icon: '⚡' },
+  huggingface: { name: 'Hugging Face', description: '1k/month free', icon: '🤗' },
+  openai: { name: 'OpenAI', description: '$5 free credit', icon: '💬' },
+  gemini: { name: 'Gemini', description: '1.5k/day free', icon: '🧠' },
+};
+
 export function AiChatClient() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
@@ -53,6 +64,16 @@ export function AiChatClient() {
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const [isLoadingConversations, setIsLoadingConversations] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [provider, setProvider] = useState<AIProvider>(() => {
+    // Load from localStorage or default to ollama
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('ai-chat-provider');
+      if (saved && ['ollama', 'groq', 'huggingface', 'openai', 'gemini'].includes(saved)) {
+        return saved as AIProvider;
+      }
+    }
+    return 'ollama';
+  });
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
