@@ -1,0 +1,194 @@
+/**
+ * Test Email Script
+ * 
+ * Sends a test email with sample data to verify the email template
+ */
+
+// Load .env file for local development
+if (process.env.NODE_ENV !== 'production') {
+  try {
+    const { config } = await import('dotenv');
+    config({ path: '.env' });
+  } catch {
+    // dotenv not available, skip
+  }
+}
+
+import { loadConfig } from '../config.js';
+import { initDatabase } from '../db.js';
+import { sendEmail } from '../email/sendEmail.js';
+import { buildSummaryEmail } from './buildSummaryEmail.js';
+import { logger } from '../utils/logger.js';
+import type { PeriodReport } from './summaryQueries.js';
+
+async function sendTestEmail(): Promise<void> {
+  const log = logger.child({ action: 'sendTestEmail' });
+  
+  try {
+    log.info('Starting test email generation');
+    
+    const config = loadConfig();
+    initDatabase(config.databaseUrl);
+    
+    // Create a sample report for testing
+    const now = new Date();
+    const from = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000); // 7 days ago
+    const to = now;
+    
+    const testReport: PeriodReport = {
+      period: 'Test',
+      from: from.toISOString(),
+      to: to.toISOString(),
+      metrics: {
+        totalRevenue: 125000,
+        revenue: 100000,
+        customOrdersRevenue: 25000,
+        marginDollars: 45000,
+        marginPercent: 36.0,
+        grossProfit: 55000,
+        grossProfitPercent: 44.0,
+        shippingProfit: 10000,
+        shippingCost: 5000,
+        unitsSold: 1250,
+        orderCount: 450,
+        customOrderCount: 25,
+        successfulOrders: 420,
+        successfulRevenue: 95000,
+        refundedOrders: 30,
+        refundedRevenue: 5000,
+      },
+      topSkus: [
+        {
+          normalizedSku: 'SKU-001',
+          title: 'Premium Product A',
+          revenue: 25000,
+          unitsSold: 250,
+          marginDollars: 10000,
+          marginPercent: 40.0,
+        },
+        {
+          normalizedSku: 'SKU-002',
+          title: 'Standard Product B',
+          revenue: 20000,
+          unitsSold: 400,
+          marginDollars: 7000,
+          marginPercent: 35.0,
+        },
+        {
+          normalizedSku: 'SKU-003',
+          title: 'Economy Product C',
+          revenue: 15000,
+          unitsSold: 500,
+          marginDollars: 5000,
+          marginPercent: 33.3,
+        },
+      ],
+      topStores: [
+        {
+          storeName: 'Store A',
+          revenue: 50000,
+          unitsSold: 500,
+        },
+        {
+          storeName: 'Store B',
+          revenue: 40000,
+          unitsSold: 400,
+        },
+        {
+          storeName: 'Store C',
+          revenue: 35000,
+          unitsSold: 350,
+        },
+      ],
+      taxReport: {
+        totalTax: 8500,
+        averageTaxRate: 6.8,
+        byCountry: [
+          {
+            country: 'United States',
+            orderCount: 300,
+            revenue: 75000,
+            taxCollected: 5100,
+            taxPercent: 6.8,
+          },
+          {
+            country: 'Canada',
+            orderCount: 100,
+            revenue: 30000,
+            taxCollected: 2400,
+            taxPercent: 8.0,
+          },
+        ],
+        byState: [
+          {
+            country: 'United States',
+            state: 'California',
+            orderCount: 150,
+            revenue: 40000,
+            taxCollected: 3200,
+            taxPercent: 8.0,
+          },
+          {
+            country: 'United States',
+            state: 'Texas',
+            orderCount: 100,
+            revenue: 25000,
+            taxCollected: 1500,
+            taxPercent: 6.0,
+          },
+        ],
+      },
+      comparison: {
+        change: {
+          revenue: 10000,
+          revenuePercent: 8.7,
+          grossProfit: 5000,
+          grossProfitPercent: 10.0,
+          unitsSold: 100,
+          unitsSoldPercent: 8.7,
+          orderCount: 25,
+          orderCountPercent: 5.9,
+        },
+      },
+    };
+    
+    const { html, text } = await buildSummaryEmail(testReport);
+    
+    // Send to the configured email addresses
+    await sendEmail(
+      config.summaryEmailTo,
+      'Test Email - Sales Report (Dark Theme)',
+      html,
+      text
+    );
+    
+    log.info('Test email sent successfully', { 
+      to: config.summaryEmailTo,
+      from: config.alertEmailFrom 
+    });
+    
+    console.log('✅ Test email sent successfully!');
+    console.log(`   To: ${config.summaryEmailTo.join(', ')}`);
+    console.log(`   From: Revnitic Beta <${config.alertEmailFrom}>`);
+    
+  } catch (error) {
+    log.error('Failed to send test email', error as Error);
+    console.error('❌ Failed to send test email:', error);
+    process.exit(1);
+  }
+}
+
+// Run if executed directly
+if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('sendTestEmail.ts')) {
+  sendTestEmail()
+    .then(() => {
+      process.exit(0);
+    })
+    .catch(error => {
+      console.error('Fatal error:', error);
+      process.exit(1);
+    });
+}
+
+export { sendTestEmail };
+

@@ -29,7 +29,11 @@ export async function sendEmail(
   
   if (!from) {
     // Try to get from config or env
-    from = process.env.ALERT_EMAIL_FROM || 'noreply@green-industry-sales.com';
+    const emailAddress = process.env.ALERT_EMAIL_FROM || 'noreply@green-industry-sales.com';
+    from = `Revnitic Beta <${emailAddress}>`;
+  } else if (!from.includes('<')) {
+    // If from doesn't have a name, add it
+    from = `Revnitic Beta <${from}>`;
   }
   
   const client = getSESClient(region || process.env.AWS_REGION || 'us-west-2');

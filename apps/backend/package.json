@@ -17,6 +17,7 @@
     "import:cogs": "tsx src/sync/importCogsFromCsv.ts",
     "backfill:cogs": "tsx src/sync/backfillOrderCogs.ts",
     "send:summary": "tsx src/reports/sendSummary.ts",
+    "send:test": "tsx src/reports/sendTestEmail.ts",
     "send:all": "node dist/reports/sendAllReports.js",
     "migrate": "tsx src/migrations/run.ts"
   },

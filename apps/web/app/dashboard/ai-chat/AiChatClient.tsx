@@ -213,6 +213,23 @@ export function AiChatClient() {
 
       const data = await response.json();
 
+      // If provider not configured, show helpful message
+      if (!data.success && data.error && (
+        data.error.includes('not configured') || 
+        data.error.includes('API key') ||
+        data.error.includes('API_KEY')
+      )) {
+        const assistantMessage: Message = {
+          id: (Date.now() + 1).toString(),
+          role: 'assistant',
+          response: `⚠️ ${PROVIDER_INFO[provider].name} is not configured. ${data.explanation || 'Please set up the API key in your environment variables or switch to another provider.'}`,
+          error: data.error,
+          timestamp: new Date(),
+        };
+        setMessages((prev) => [...prev, assistantMessage]);
+        return;
+      }
+
       const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
@@ -354,6 +371,22 @@ export function AiChatClient() {
               {currentConversationId ? 'Chat with Your Database' : 'New Conversation'}
             </CardTitle>
             <div className="flex items-center gap-2">
+              {/* AI Provider Selector */}
+              <div className="flex items-center gap-2">
+                <Zap className="h-4 w-4 text-muted-foreground" />
+                <Select
+                  value={provider}
+                  onChange={(e) => setProvider(e.target.value as AIProvider)}
+                  className="w-40 text-sm"
+                  title="Select AI Provider"
+                >
+                  <option value="ollama">🆓 Ollama (Free, Local)</option>
+                  <option value="groq">⚡ Groq (Fast, Free Tier)</option>
+                  <option value="huggingface">🤗 Hugging Face</option>
+                  <option value="openai">💬 OpenAI</option>
+                  <option value="gemini">🧠 Gemini</option>
+                </Select>
+              </div>
               <Button
                 variant="outline"
                 size="sm"
