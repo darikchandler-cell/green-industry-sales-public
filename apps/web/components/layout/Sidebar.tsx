@@ -82,7 +82,7 @@ export function Sidebar() {
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:border-r lg:border-border lg:bg-card">
         {/* Logo Section */}
-        <div className="flex items-center justify-center h-16 px-4 border-b border-border">
+        <div className="flex items-center justify-start h-16 px-8 border-b border-border">
           <Link href="/dashboard" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
             <Image
               src="/logo.svg"

@@ -133,6 +133,10 @@ const formatCurrency = (value: number) => {
   }).format(value);
 };
 
+const formatNumber = (value: number) => {
+  return new Intl.NumberFormat('en-US').format(value);
+};
+
 export function DashboardClient() {
   const today = startOfToday();
   const defaultFrom = format(subDays(today, 30), 'yyyy-MM-dd');
@@ -297,13 +301,15 @@ export function DashboardClient() {
                   const isPositive = change.percent >= 0;
                   const Icon = isPositive ? TrendingUp : TrendingDown;
                   const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1');
+                  const isIntegerField = key === 'unitsSold' || key === 'orders';
+                  const formatValue = isIntegerField ? formatNumber : formatCurrency;
                   
                   return (
                     <div key={key} className="flex justify-between items-center p-3 rounded-lg border">
                       <div>
                         <div className="font-medium">{label}</div>
                         <div className="text-sm text-muted-foreground">
-                          {formatCurrency(comparison.current[key as keyof typeof comparison.current] as number)}
+                          {formatValue(comparison.current[key as keyof typeof comparison.current] as number)}
                         </div>
                       </div>
                       <div className="text-right">
@@ -312,7 +318,7 @@ export function DashboardClient() {
                           {isPositive ? '+' : ''}{change.percent.toFixed(1)}%
                         </div>
                         <div className="text-xs text-muted-foreground">
-                          {isPositive ? '+' : ''}{formatCurrency(change.change)}
+                          {isPositive ? '+' : ''}{formatValue(change.change)}
                         </div>
                       </div>
                     </div>
