@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
 import type { Customer, PaginatedResponse, APIResponse } from '@/lib/types';
+import { CopyableText } from '@/components/ui/copyable-text';
 
 async function fetchCustomers(params: {
   limit?: number;
@@ -88,13 +89,23 @@ export function CustomersClient() {
                               href={`/dashboard/customers/${customer.id}`}
                               className="text-primary hover:underline"
                             >
-                              {name}
+                              <CopyableText value={name !== '—' ? name : null}>
+                                {name}
+                              </CopyableText>
                             </Link>
                           </td>
-                          <td className="p-2 text-foreground">{customer.email || '—'}</td>
+                          <td className="p-2 text-foreground">
+                            <CopyableText value={customer.email || null}>
+                              {customer.email || '—'}
+                            </CopyableText>
+                          </td>
                           <td className="p-2 text-foreground">{customer.phone || '—'}</td>
                           <td className="p-2 text-right text-foreground">{customer.totalOrders}</td>
-                          <td className="p-2 text-right text-foreground">{formatCurrency(customer.totalRevenue)}</td>
+                          <td className="p-2 text-right text-foreground">
+                            <CopyableText value={customer.totalRevenue} copyRawValue>
+                              {formatCurrency(customer.totalRevenue)}
+                            </CopyableText>
+                          </td>
                         </tr>
                       );
                     })}

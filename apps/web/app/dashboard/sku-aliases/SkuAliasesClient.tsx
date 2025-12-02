@@ -10,6 +10,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Plus, Search, Trash2, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import type { APIResponse } from '@/lib/types';
+import { CopyableText } from '@/components/ui/copyable-text';
 
 interface SkuAlias {
   id: number;
@@ -202,16 +203,26 @@ export function SkuAliasesClient() {
                   <tbody>
                     {data.items.map((alias) => (
                       <tr key={alias.id} className="border-b hover:bg-muted/50 transition-colors">
-                        <td className="p-2 font-mono text-sm text-foreground">{alias.rawSku}</td>
+                        <td className="p-2 font-mono text-sm text-foreground">
+                          <CopyableText value={alias.rawSku}>
+                            {alias.rawSku}
+                          </CopyableText>
+                        </td>
                         <td className="p-2">
                           <Link
                             href={`/dashboard/skus/${encodeURIComponent(alias.normalizedSku)}`}
                             className="font-mono text-sm text-primary hover:underline"
                           >
-                            {alias.normalizedSku}
+                            <CopyableText value={alias.normalizedSku}>
+                              {alias.normalizedSku}
+                            </CopyableText>
                           </Link>
                         </td>
-                        <td className="p-2 text-foreground">{alias.title || '—'}</td>
+                        <td className="p-2 text-foreground">
+                          <CopyableText value={alias.title || null}>
+                            {alias.title || '—'}
+                          </CopyableText>
+                        </td>
                         <td className="p-2 text-sm text-muted-foreground">
                           {new Date(alias.createdAt).toLocaleDateString()}
                         </td>

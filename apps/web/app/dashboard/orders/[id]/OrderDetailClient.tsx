@@ -9,6 +9,7 @@ import { ArrowLeft, Calendar, Package, DollarSign, User, MapPin } from 'lucide-r
 import Link from 'next/link';
 import { format } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
+import { CopyableText } from '@/components/ui/copyable-text';
 
 interface OrderLifecycleEvent {
   event: string;
@@ -192,10 +193,16 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
               </CardHeader>
               <CardContent>
                 <div className="text-sm font-semibold">
-                  {order.customerName || order.customerEmail || '—'}
+                  <CopyableText value={order.customerName || order.customerEmail || null}>
+                    {order.customerName || order.customerEmail || '—'}
+                  </CopyableText>
                 </div>
                 {order.customerEmail && order.customerName && (
-                  <div className="text-xs text-muted-foreground mt-1">{order.customerEmail}</div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    <CopyableText value={order.customerEmail}>
+                      {order.customerEmail}
+                    </CopyableText>
+                  </div>
                 )}
               </CardContent>
             </Card>
@@ -245,14 +252,26 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                             href={`/dashboard/skus/${encodeURIComponent(item.normalizedSku)}`}
                             className="font-mono text-sm text-primary hover:underline"
                           >
-                            {item.normalizedSku}
+                            <CopyableText value={item.normalizedSku}>
+                              {item.normalizedSku}
+                            </CopyableText>
                           </Link>
                         </td>
-                        <td className="p-2 text-foreground">{item.title || item.rawSku}</td>
+                        <td className="p-2 text-foreground">
+                          <CopyableText value={item.title || item.rawSku || null}>
+                            {item.title || item.rawSku}
+                          </CopyableText>
+                        </td>
                         <td className="p-2 text-right text-foreground">{item.quantity}</td>
-                        <td className="p-2 text-right text-foreground">{formatCurrency(item.pricePerUnit)}</td>
+                        <td className="p-2 text-right text-foreground">
+                          <CopyableText value={item.pricePerUnit} copyRawValue>
+                            {formatCurrency(item.pricePerUnit)}
+                          </CopyableText>
+                        </td>
                         <td className="p-2 text-right font-semibold text-foreground">
-                          {formatCurrency(item.lineTotal)}
+                          <CopyableText value={item.lineTotal} copyRawValue>
+                            {formatCurrency(item.lineTotal)}
+                          </CopyableText>
                         </td>
                       </tr>
                     ))}

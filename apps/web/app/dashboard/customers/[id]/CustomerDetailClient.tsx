@@ -10,6 +10,7 @@ import { ArrowLeft, Mail, Phone, Building, DollarSign, ShoppingCart, Calendar } 
 import Link from 'next/link';
 import { format } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
+import { CopyableText } from '@/components/ui/copyable-text';
 
 interface CustomerOrdersResponse {
   customer: {
@@ -97,7 +98,9 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
         </Link>
         <div>
           <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            {customer?.name || customer?.email || `Customer #${customerId}`}
+            <CopyableText value={customer?.name || customer?.email || null}>
+              {customer?.name || customer?.email || `Customer #${customerId}`}
+            </CopyableText>
           </h2>
           {customer?.company && (
             <p className="text-muted-foreground mt-1">{customer.company}</p>
@@ -119,7 +122,11 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(customer.totalRevenue)}</div>
+                <div className="text-2xl font-bold">
+                  <CopyableText value={customer.totalRevenue} copyRawValue>
+                    {formatCurrency(customer.totalRevenue)}
+                  </CopyableText>
+                </div>
                 <div className="text-xs text-muted-foreground mt-1">
                   {customer.totalOrders} orders
                 </div>
@@ -134,7 +141,11 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold">{formatCurrency(avgOrderValue)}</div>
+                <div className="text-2xl font-bold">
+                  <CopyableText value={avgOrderValue} copyRawValue>
+                    {formatCurrency(avgOrderValue)}
+                  </CopyableText>
+                </div>
                 <div className="text-xs text-muted-foreground mt-1">
                   Per order
                 </div>
@@ -171,7 +182,9 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                   {customer.email && (
                     <div className="flex items-center gap-2">
                       <Mail className="h-3 w-3 text-muted-foreground" />
-                      <span>{customer.email}</span>
+                      <CopyableText value={customer.email}>
+                        <span>{customer.email}</span>
+                      </CopyableText>
                     </div>
                   )}
                   {customer.phone && (
@@ -232,7 +245,9 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                               <Badge variant="outline">{order.status}</Badge>
                             </td>
                             <td className="p-2 text-right font-semibold text-foreground">
-                              {formatCurrency(order.totalGross)}
+                              <CopyableText value={order.totalGross} copyRawValue>
+                                {formatCurrency(order.totalGross)}
+                              </CopyableText>
                             </td>
                           </tr>
                         ))}

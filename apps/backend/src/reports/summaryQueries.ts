@@ -6,6 +6,7 @@
 
 import { query } from '../db.js';
 import type { DateRange } from '../utils/dates.js';
+import type { BrandSalesMetrics, CategorySalesMetrics } from '../models.js';
 
 export interface SalesMetrics {
   revenue: number;
@@ -374,5 +375,267 @@ export async function getPeriodReport(
     taxReport,
     comparison,
   };
+}
+
+/**
+ * Get sales metrics aggregated by brand
+ */
+export async function getSalesByBrand(dateRange: DateRange): Promise<BrandSalesMetrics[]> {
+  const from = dateRange.from.toISOString().split('T')[0];
+  const to = dateRange.to.toISOString().split('T')[0];
+  
+  const result = await query<{
+    brand: string | null;
+    revenue: string;
+    units_sold: string;
+    gross_profit: string;
+    shipping_profit: string;
+    order_count: string;
+  }>(
+    `SELECT
+      COALESCE(sc.brand, 'Unbranded') as brand,
+      SUM(oi.line_total) as revenue,
+      SUM(oi.quantity) as units_sold,
+      SUM(oi.line_total) - SUM(
+        COALESCE(
+          (
+            SELECT sph.cost_of_goods
+            FROM sku_price_history sph
+            WHERE sph.normalized_sku = oi.normalized_sku
+              AND sph.effective_from <= o.placed_at
+              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
+            ORDER BY sph.effective_from DESC
+            LIMIT 1
+          ),
+          0
+        ) * oi.quantity
+      ) as gross_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+      COUNT(DISTINCT o.id) as order_count
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.id
+    LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
+    WHERE o.placed_at >= $1::date
+      AND o.placed_at <= $2::date
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+    GROUP BY COALESCE(sc.brand, 'Unbranded')
+    ORDER BY revenue DESC`,
+    [from, to]
+  );
+  
+  return result.map(row => {
+    const revenue = parseFloat(row.revenue || '0');
+    const grossProfit = parseFloat(row.gross_profit || '0');
+    const shippingProfit = parseFloat(row.shipping_profit || '0');
+    const marginDollars = grossProfit + shippingProfit;
+    const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
+    
+    return {
+      brand: row.brand || 'Unbranded',
+      revenue,
+      unitsSold: parseInt(row.units_sold || '0'),
+      grossProfit,
+      marginDollars,
+      marginPercent,
+      orderCount: parseInt(row.order_count || '0'),
+    };
+  });
+}
+
+/**
+ * Get sales metrics aggregated by category
+ */
+export async function getSalesByCategory(dateRange: DateRange): Promise<CategorySalesMetrics[]> {
+  const from = dateRange.from.toISOString().split('T')[0];
+  const to = dateRange.to.toISOString().split('T')[0];
+  
+  const result = await query<{
+    category: string | null;
+    revenue: string;
+    units_sold: string;
+    gross_profit: string;
+    shipping_profit: string;
+    order_count: string;
+  }>(
+    `SELECT
+      COALESCE(sc.category, 'Uncategorized') as category,
+      SUM(oi.line_total) as revenue,
+      SUM(oi.quantity) as units_sold,
+      SUM(oi.line_total) - SUM(
+        COALESCE(
+          (
+            SELECT sph.cost_of_goods
+            FROM sku_price_history sph
+            WHERE sph.normalized_sku = oi.normalized_sku
+              AND sph.effective_from <= o.placed_at
+              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
+            ORDER BY sph.effective_from DESC
+            LIMIT 1
+          ),
+          0
+        ) * oi.quantity
+      ) as gross_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+      COUNT(DISTINCT o.id) as order_count
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.id
+    LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
+    WHERE o.placed_at >= $1::date
+      AND o.placed_at <= $2::date
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+    GROUP BY COALESCE(sc.category, 'Uncategorized')
+    ORDER BY revenue DESC`,
+    [from, to]
+  );
+  
+  return result.map(row => {
+    const revenue = parseFloat(row.revenue || '0');
+    const grossProfit = parseFloat(row.gross_profit || '0');
+    const shippingProfit = parseFloat(row.shipping_profit || '0');
+    const marginDollars = grossProfit + shippingProfit;
+    const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
+    
+    return {
+      category: row.category || 'Uncategorized',
+      revenue,
+      unitsSold: parseInt(row.units_sold || '0'),
+      grossProfit,
+      marginDollars,
+      marginPercent,
+      orderCount: parseInt(row.order_count || '0'),
+    };
+  });
+}
+
+/**
+ * Get top brands for a date range
+ */
+export async function getTopBrands(dateRange: DateRange, limit: number = 10): Promise<BrandSalesMetrics[]> {
+  const from = dateRange.from.toISOString().split('T')[0];
+  const to = dateRange.to.toISOString().split('T')[0];
+  
+  const result = await query<{
+    brand: string | null;
+    revenue: string;
+    units_sold: string;
+    gross_profit: string;
+    shipping_profit: string;
+    order_count: string;
+  }>(
+    `SELECT
+      COALESCE(sc.brand, 'Unbranded') as brand,
+      SUM(oi.line_total) as revenue,
+      SUM(oi.quantity) as units_sold,
+      SUM(oi.line_total) - SUM(
+        COALESCE(
+          (
+            SELECT sph.cost_of_goods
+            FROM sku_price_history sph
+            WHERE sph.normalized_sku = oi.normalized_sku
+              AND sph.effective_from <= o.placed_at
+              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
+            ORDER BY sph.effective_from DESC
+            LIMIT 1
+          ),
+          0
+        ) * oi.quantity
+      ) as gross_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+      COUNT(DISTINCT o.id) as order_count
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.id
+    LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
+    WHERE o.placed_at >= $1::date
+      AND o.placed_at <= $2::date
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+    GROUP BY COALESCE(sc.brand, 'Unbranded')
+    ORDER BY revenue DESC
+    LIMIT $3`,
+    [from, to, limit]
+  );
+  
+  return result.map(row => {
+    const revenue = parseFloat(row.revenue || '0');
+    const grossProfit = parseFloat(row.gross_profit || '0');
+    const shippingProfit = parseFloat(row.shipping_profit || '0');
+    const marginDollars = grossProfit + shippingProfit;
+    const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
+    
+    return {
+      brand: row.brand || 'Unbranded',
+      revenue,
+      unitsSold: parseInt(row.units_sold || '0'),
+      grossProfit,
+      marginDollars,
+      marginPercent,
+      orderCount: parseInt(row.order_count || '0'),
+    };
+  });
+}
+
+/**
+ * Get top categories for a date range
+ */
+export async function getTopCategories(dateRange: DateRange, limit: number = 10): Promise<CategorySalesMetrics[]> {
+  const from = dateRange.from.toISOString().split('T')[0];
+  const to = dateRange.to.toISOString().split('T')[0];
+  
+  const result = await query<{
+    category: string | null;
+    revenue: string;
+    units_sold: string;
+    gross_profit: string;
+    shipping_profit: string;
+    order_count: string;
+  }>(
+    `SELECT
+      COALESCE(sc.category, 'Uncategorized') as category,
+      SUM(oi.line_total) as revenue,
+      SUM(oi.quantity) as units_sold,
+      SUM(oi.line_total) - SUM(
+        COALESCE(
+          (
+            SELECT sph.cost_of_goods
+            FROM sku_price_history sph
+            WHERE sph.normalized_sku = oi.normalized_sku
+              AND sph.effective_from <= o.placed_at
+              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
+            ORDER BY sph.effective_from DESC
+            LIMIT 1
+          ),
+          0
+        ) * oi.quantity
+      ) as gross_profit,
+      SUM(COALESCE(o.shipping_profit, 0)) / NULLIF(COUNT(DISTINCT o.id), 0) as shipping_profit,
+      COUNT(DISTINCT o.id) as order_count
+    FROM orders o
+    JOIN order_items oi ON oi.order_id = o.id
+    LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
+    WHERE o.placed_at >= $1::date
+      AND o.placed_at <= $2::date
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+    GROUP BY COALESCE(sc.category, 'Uncategorized')
+    ORDER BY revenue DESC
+    LIMIT $3`,
+    [from, to, limit]
+  );
+  
+  return result.map(row => {
+    const revenue = parseFloat(row.revenue || '0');
+    const grossProfit = parseFloat(row.gross_profit || '0');
+    const shippingProfit = parseFloat(row.shipping_profit || '0');
+    const marginDollars = grossProfit + shippingProfit;
+    const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
+    
+    return {
+      category: row.category || 'Uncategorized',
+      revenue,
+      unitsSold: parseInt(row.units_sold || '0'),
+      grossProfit,
+      marginDollars,
+      marginPercent,
+      orderCount: parseInt(row.order_count || '0'),
+    };
+  });
 }
 
