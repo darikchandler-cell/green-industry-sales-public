@@ -178,7 +178,7 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
                     <tr key={i} className="border-b hover:bg-muted/50">
                       {queryResult.columns.map(col => (
                         <td key={col} className="p-2 text-sm">
-                          {row[col]?.toString() || '—'}
+                          {(row as Record<string, unknown>)[col]?.toString() || '—'}
                         </td>
                       ))}
                     </tr>
@@ -281,7 +281,6 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
             date: row[visualization.xAxis!] as string,
             revenue: parseFloat(row[visualization.yAxis![0]]?.toString() || '0'),
           }))}
-          title={visualization.options?.title as string}
         />
       );
     }

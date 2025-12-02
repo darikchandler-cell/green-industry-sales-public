@@ -108,7 +108,7 @@ export interface Relationship {
 
 export interface QueryResult {
   columns: string[];
-  rows: unknown[][];
+  rows: Record<string, unknown>[];
   rowCount: number;
   executionTime: number;
 }

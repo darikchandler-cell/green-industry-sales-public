@@ -130,7 +130,8 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
     while (connectionState === 'initializing' && Date.now() - startTime < maxWait) {
       await sleep(100);
     }
-    if (connectionState === 'ready' && sql) {
+    // Check again after waiting - use type assertion since state may have changed during async wait
+    if ((connectionState as 'uninitialized' | 'initializing' | 'ready' | 'error') === 'ready' && sql) {
       return sql;
     }
   }
