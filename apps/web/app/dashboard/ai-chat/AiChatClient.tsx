@@ -90,6 +90,13 @@ export function AiChatClient() {
     loadConversations();
   }, []);
 
+  // Save provider preference to localStorage
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('ai-chat-provider', provider);
+    }
+  }, [provider]);
+
   const loadConversations = async () => {
     setIsLoadingConversations(true);
     try {
@@ -179,6 +186,7 @@ export function AiChatClient() {
         body: JSON.stringify({ 
           question,
           conversationId: currentConversationId || undefined,
+          provider, // Send selected provider
         }),
       });
 
