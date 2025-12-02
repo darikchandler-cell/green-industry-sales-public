@@ -13,7 +13,7 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>('light');
+  const [theme, setThemeState] = useState<Theme>('dark');
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -21,6 +21,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const savedTheme = localStorage.getItem('theme') as Theme | null;
     if (savedTheme) {
       setThemeState(savedTheme);
+    } else {
+      // Default to dark mode if no preference is saved
+      setThemeState('dark');
     }
   }, []);
 
@@ -61,7 +64,7 @@ export function useTheme() {
   if (context === undefined) {
     // Return safe defaults during SSR or when ThemeProvider is not available
     return {
-      theme: 'light' as Theme,
+      theme: 'dark' as Theme,
       setTheme: () => {},
       toggleTheme: () => {},
     };

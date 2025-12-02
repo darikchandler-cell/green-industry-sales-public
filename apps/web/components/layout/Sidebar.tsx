@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import {
@@ -80,7 +81,23 @@ export function Sidebar() {
 
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:border-r lg:border-border lg:bg-card">
-        <div className="flex flex-col flex-grow pt-16 overflow-y-auto">
+        {/* Logo Section */}
+        <div className="flex items-center justify-center h-16 px-4 border-b border-border">
+          <Link href="/dashboard" className="flex items-center gap-3 hover:opacity-80 transition-opacity">
+            <Image
+              src="/logo.svg"
+              alt="Revnitic Light Logo"
+              width={32}
+              height={32}
+              className="flex-shrink-0"
+              priority
+            />
+            <span className="text-lg font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent whitespace-nowrap">
+              Revnitic Light
+            </span>
+          </Link>
+        </div>
+        <div className="flex flex-col flex-grow overflow-y-auto">
           <nav className="flex-1 px-4 py-6 space-y-2">
             {navigation.map((item) => {
               const Icon = item.icon;

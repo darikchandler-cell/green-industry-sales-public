@@ -67,14 +67,32 @@ export async function GET(
       );
     }
 
-    // Decrypt credentials
-    const decrypted = await decryptCredentials(credential.encryptedData);
+    // Decrypt credentials with better error handling
+    let decrypted: Record<string, unknown>;
+    let decryptionError: string | null = null;
+    
+    try {
+      decrypted = await decryptCredentials(credential.encryptedData);
+    } catch (error) {
+      console.error('Decryption error:', error);
+      decryptionError = error instanceof Error ? error.message : 'Failed to decrypt credentials';
+      
+      // If decryption fails, return empty credentials object but still allow viewing metadata
+      // This allows users to edit and re-enter credentials
+      decrypted = {};
+      
+      // Check if it's an encryption key mismatch
+      if (decryptionError.includes('Invalid encryption key') || decryptionError.includes('Unsupported state')) {
+        decryptionError = 'Encryption key mismatch. Credentials cannot be decrypted. Please verify CREDENTIALS_ENCRYPTION_KEY is set correctly in production environment.';
+      }
+    }
 
     return NextResponse.json({
       success: true,
       data: {
         ...credential,
         credentials: decrypted,
+        decryptionError, // Include error so UI can display it
       },
     });
   } catch (error) {

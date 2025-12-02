@@ -86,7 +86,7 @@ export function CustomersClient() {
                           <td className="p-2">
                             <Link
                               href={`/dashboard/customers/${customer.id}`}
-                              className="text-blue-600 hover:underline"
+                              className="text-primary hover:underline"
                             >
                               {name}
                             </Link>

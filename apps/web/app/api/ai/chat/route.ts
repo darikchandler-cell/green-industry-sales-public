@@ -18,12 +18,21 @@ export async function POST(request: NextRequest) {
   const authResponse = await protectAPI(request);
   if (authResponse) return authResponse;
 
-  // Check if AI is enabled
-  if (!process.env.HUGGINGFACE_API_KEY) {
+  // Check if AI is enabled (provider-specific checks are in generateSQL)
+  const aiProvider = process.env.AI_PROVIDER || 'ollama';
+  
+  // For Ollama, we just need it to be configured (no API key needed)
+  // Other providers will be checked in generateSQL
+  if (aiProvider !== 'ollama' && 
+      !process.env.HUGGINGFACE_API_KEY && 
+      !process.env.GROQ_API_KEY && 
+      !process.env.OPENAI_API_KEY && 
+      !process.env.GEMINI_API_KEY) {
     return NextResponse.json(
       {
         success: false,
-        error: 'AI chat is not configured. Please set HUGGINGFACE_API_KEY environment variable.',
+        error: `AI chat is not configured. Set up one of: Ollama (free, local), Groq (GROQ_API_KEY), Hugging Face (HUGGINGFACE_API_KEY), OpenAI (OPENAI_API_KEY), or Gemini (GEMINI_API_KEY). See AI_CHAT_SETUP.md for details.`,
+        provider: aiProvider,
       },
       { status: 503 }
     );

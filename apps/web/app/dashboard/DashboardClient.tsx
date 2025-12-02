@@ -242,7 +242,7 @@ export function DashboardClient() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Net Margin</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold bg-gradient-to-r from-blue-500 to-cyan-500 bg-clip-text text-transparent">
+              <div className="text-2xl font-bold bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
                 {profitability.marginPercent.toFixed(1)}%
               </div>
               <div className="text-xs text-muted-foreground mt-1">
@@ -270,7 +270,7 @@ export function DashboardClient() {
               <CardTitle className="text-sm font-medium text-muted-foreground">Shipping Profit</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
+              <div className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">
                 {formatCurrency(profitability.shippingProfit)}
               </div>
               <div className="text-xs text-muted-foreground mt-1">
@@ -412,15 +412,15 @@ export function DashboardClient() {
           <CardContent>
             {summary ? (
               <div className="space-y-4">
-                <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20">
+                <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/20">
                   <span className="text-muted-foreground font-medium">Regular Orders</span>
-                  <span className="font-bold text-lg bg-gradient-to-r from-blue-500 to-cyan-500 bg-clip-text text-transparent">
+                  <span className="font-bold text-lg bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
                     {summary.regularOrders || 0}
                   </span>
                 </div>
-                <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-purple-500/10 to-pink-500/10 border border-purple-500/20">
+                <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-teal-500/10 to-cyan-500/10 border border-teal-500/20">
                   <span className="text-muted-foreground font-medium">Custom Orders</span>
-                  <span className="font-bold text-lg bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
+                  <span className="font-bold text-lg bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">
                     {summary.customOrders || 0}
                   </span>
                 </div>

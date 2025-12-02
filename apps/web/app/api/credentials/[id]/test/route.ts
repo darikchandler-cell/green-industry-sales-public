@@ -345,9 +345,16 @@ export async function POST(
       decrypted = await decryptCredentials(credential.encryptedData);
     } catch (error) {
       console.error('Decryption error:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      let userMessage = `Failed to decrypt credentials: ${errorMessage}`;
+      
+      if (errorMessage.includes('Invalid encryption key') || errorMessage.includes('Unsupported state')) {
+        userMessage = 'Encryption key mismatch. Please verify CREDENTIALS_ENCRYPTION_KEY is set correctly in production environment. You may need to re-enter your credentials.';
+      }
+      
       return NextResponse.json({
         success: false,
-        error: `Failed to decrypt credentials: ${error instanceof Error ? error.message : 'Unknown error'}. Make sure CREDENTIALS_ENCRYPTION_KEY is set correctly.`,
+        error: userMessage,
       }, { status: 500 });
     }
 

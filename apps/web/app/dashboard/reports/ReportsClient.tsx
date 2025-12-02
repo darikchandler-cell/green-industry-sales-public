@@ -278,7 +278,7 @@ export function ReportsClient() {
                     {refunds.summary.refundedOrders} refunded
                   </div>
                 </div>
-                <div className="p-4 rounded-lg border bg-blue-500/10 border-blue-500/20">
+                <div className="p-4 rounded-lg border bg-green-500/10 border-green-500/20">
                   <div className="text-sm text-muted-foreground">Successful Revenue</div>
                   <div className="text-xl font-bold">{formatCurrency(refunds.summary.successfulRevenue)}</div>
                 </div>

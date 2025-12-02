@@ -17,10 +17,10 @@ export function Header() {
         <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent ml-0 lg:ml-0 whitespace-nowrap">
           Revnitic Light
         </h1>
+        <div className="absolute left-1/2 transform -translate-x-1/2 hidden md:block">
+          <GlobalSearch />
+        </div>
         <div className="flex items-center gap-3">
-          <div className="hidden md:block">
-            <GlobalSearch />
-          </div>
           <ThemeToggle />
           <Link href="/dashboard/settings">
             <Button

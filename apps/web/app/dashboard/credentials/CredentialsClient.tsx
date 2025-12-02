@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Plus,
@@ -34,6 +34,7 @@ interface Credential {
   updatedAt: string;
   createdBy: string | null;
   credentials?: Record<string, unknown>;
+  decryptionError?: string | null;
 }
 
 interface ConnectionStatus {
@@ -144,8 +145,8 @@ const providerColors: Record<string, string> = {
   shopify: 'bg-green-500',
   walmart: 'bg-blue-600',
   amazon: 'bg-orange-500',
-  shippo: 'bg-purple-500',
-  stripe: 'bg-indigo-500',
+  shippo: 'bg-teal-500',
+  stripe: 'bg-emerald-500',
 };
 
 export function CredentialsClient() {
@@ -154,6 +155,7 @@ export function CredentialsClient() {
   const [viewingId, setViewingId] = useState<number | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [connectionStatuses, setConnectionStatuses] = useState<Record<number, ConnectionStatus>>({});
+  const formRef = useRef<HTMLDivElement>(null);
   const [formData, setFormData] = useState<{
     providerType: string;
     name: string;
@@ -233,6 +235,52 @@ export function CredentialsClient() {
     enabled: !!viewingId,
   });
 
+  // Fetch full credential data when editing
+  const { data: editingCredential, isLoading: isLoadingEditingCredential } = useQuery({
+    queryKey: ['credential', editingId],
+    queryFn: () => editingId ? fetchCredential(editingId) : null,
+    enabled: !!editingId,
+  });
+
+  // Prevent scroll to top when form appears
+  useEffect(() => {
+    if (editingId || showCreateForm) {
+      // Save current scroll position
+      const scrollY = window.scrollY;
+      
+      // Restore scroll position after render
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: scrollY, behavior: 'instant' });
+      });
+    }
+  }, [editingId, showCreateForm]);
+
+  // Populate form when editing credential data is loaded
+  useEffect(() => {
+    if (editingCredential && editingId) {
+      const scrollY = window.scrollY;
+      
+      setFormData({
+        providerType: editingCredential.providerType,
+        name: editingCredential.name,
+        code: editingCredential.code,
+        credentials: editingCredential.credentials || {},
+        metadata: editingCredential.metadata || {},
+        isActive: editingCredential.isActive,
+      });
+      
+      // Show warning if decryption failed
+      if (editingCredential.decryptionError) {
+        console.warn('Decryption error when editing:', editingCredential.decryptionError);
+      }
+      
+      // Restore scroll position after form data is set
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: scrollY, behavior: 'instant' });
+      });
+    }
+  }, [editingCredential, editingId]);
+
   const createMutation = useMutation({
     mutationFn: createCredential,
     onSuccess: () => {
@@ -281,15 +329,16 @@ export function CredentialsClient() {
   }
 
   const handleEdit = (credential: Credential) => {
-    setFormData({
-      providerType: credential.providerType,
-      name: credential.name,
-      code: credential.code,
-      credentials: credential.credentials || {},
-      metadata: credential.metadata || {},
-      isActive: credential.isActive,
-    });
+    // Save current scroll position before editing
+    const scrollY = window.scrollY;
+    
+    // Set editing ID, which will trigger the query to fetch full credential data
     setEditingId(credential.id);
+    
+    // Restore scroll position after a brief delay to prevent scroll to top
+    setTimeout(() => {
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
+    }, 0);
   };
 
   const handleSave = () => {
@@ -304,6 +353,9 @@ export function CredentialsClient() {
   };
 
   const handleCancel = () => {
+    // Save scroll position before canceling
+    const scrollY = window.scrollY;
+    
     setEditingId(null);
     setShowCreateForm(false);
     setFormData({
@@ -314,6 +366,11 @@ export function CredentialsClient() {
       metadata: {},
       isActive: true,
     });
+    
+    // Restore scroll position
+    setTimeout(() => {
+      window.scrollTo({ top: scrollY, behavior: 'instant' });
+    }, 0);
   };
 
   const renderCredentialFields = (providerType: string) => {
@@ -599,7 +656,7 @@ export function CredentialsClient() {
 
       {/* Create/Edit Form */}
       {(showCreateForm || editingId) && (
-        <div className="bg-card border border-border rounded-lg p-6">
+        <div ref={formRef} className="bg-card border border-border rounded-lg p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-xl font-semibold">
               {editingId ? 'Edit Credential' : 'Create New Credential'}
@@ -611,7 +668,28 @@ export function CredentialsClient() {
               <X className="h-5 w-5" />
             </button>
           </div>
+          {editingId && isLoadingEditingCredential ? (
+            <div className="flex items-center justify-center py-8">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <RefreshCw className="h-4 w-4 animate-spin" />
+                <span>Loading credential data...</span>
+              </div>
+            </div>
+          ) : (
           <div className="space-y-4">
+            {editingId && editingCredential?.decryptionError && (
+              <div className="p-4 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                <p className="text-sm text-yellow-800 dark:text-yellow-200 font-medium mb-2">
+                  ⚠️ Decryption Failed
+                </p>
+                <p className="text-xs text-yellow-700 dark:text-yellow-300 mb-2">
+                  {editingCredential.decryptionError}
+                </p>
+                <p className="text-xs text-yellow-700 dark:text-yellow-300">
+                  <strong>Solution:</strong> Re-enter your credentials below. They will be re-encrypted with the current encryption key.
+                </p>
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium mb-1">Provider Type</label>
               <select
@@ -666,7 +744,7 @@ export function CredentialsClient() {
             <div className="flex gap-2">
               <button
                 onClick={handleSave}
-                disabled={createMutation.isPending || updateMutation.isPending}
+                disabled={createMutation.isPending || updateMutation.isPending || !!(editingId && isLoadingEditingCredential)}
                 className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
                 <Save className="h-4 w-4" />
@@ -680,6 +758,7 @@ export function CredentialsClient() {
               </button>
             </div>
           </div>
+          )}
         </div>
       )}
 
@@ -768,8 +847,13 @@ export function CredentialsClient() {
                           {((cred.metadata as any)?.baseUrl || (cred.metadata as any)?.shop || '') as string}
                         </p>
                       )}
+                      {cred.decryptionError && (
+                        <p className="text-xs text-red-500 mt-1 font-medium">
+                          ⚠️ {cred.decryptionError}
+                        </p>
+                      )}
                       {status?.connected === false && status.error && (
-                        <p className="text-xs text-red-500 mt-1">Error: {status.error}</p>
+                        <p className="text-xs text-red-500 mt-1">Connection Error: {status.error}</p>
                       )}
                       {status?.connected === true && (
                         <p className="text-xs text-green-600 mt-1">Connected</p>
@@ -778,16 +862,17 @@ export function CredentialsClient() {
                     <div className="flex items-center gap-2">
                       <button
                         onClick={handleTestConnection}
-                        disabled={status?.testing}
-                        className="p-2 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-                        title="Test connection"
+                        disabled={status?.testing || !!cred.decryptionError}
+                        className="p-2 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={cred.decryptionError ? "Cannot test: Decryption failed" : "Test connection"}
                       >
                         <RefreshCw className={`h-4 w-4 ${status?.testing ? 'animate-spin' : ''}`} />
                       </button>
                       <button
                         onClick={() => setViewingId(viewingId === cred.id ? null : cred.id)}
-                        className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-                        title="View credentials"
+                        disabled={!!cred.decryptionError}
+                        className="p-2 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        title={cred.decryptionError ? "Cannot view: Decryption failed" : "View credentials"}
                       >
                         {viewingId === cred.id ? (
                           <EyeOff className="h-4 w-4" />
@@ -798,7 +883,7 @@ export function CredentialsClient() {
                       <button
                         onClick={() => handleEdit(cred)}
                         className="p-2 text-muted-foreground hover:text-foreground transition-colors"
-                        title="Edit"
+                        title="Edit (you can re-enter credentials if decryption failed)"
                       >
                         <Edit className="h-4 w-4" />
                       </button>
@@ -831,7 +916,22 @@ export function CredentialsClient() {
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-                {viewingCredential.credentials ? (
+                {viewingCredential.decryptionError ? (
+                  <div className="space-y-2">
+                    <div className="p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded">
+                      <p className="text-sm text-red-600 dark:text-red-400 font-medium mb-2">
+                        ⚠️ Decryption Failed
+                      </p>
+                      <p className="text-xs text-red-600 dark:text-red-400 mb-3">
+                        {viewingCredential.decryptionError}
+                      </p>
+                      <p className="text-xs text-red-600 dark:text-red-400">
+                        <strong>Solution:</strong> Click the Edit button to re-enter your credentials. 
+                        Make sure CREDENTIALS_ENCRYPTION_KEY is set correctly in your production environment.
+                      </p>
+                    </div>
+                  </div>
+                ) : viewingCredential.credentials && Object.keys(viewingCredential.credentials).length > 0 ? (
                   <div className="space-y-2">
                     {Object.entries(viewingCredential.credentials).map(([key, value]) => (
                       <div key={key} className="flex items-center gap-2">
@@ -843,7 +943,7 @@ export function CredentialsClient() {
                     ))}
                   </div>
                 ) : (
-                  <div className="text-sm text-muted-foreground">Loading credentials...</div>
+                  <div className="text-sm text-muted-foreground">No credentials available. Click Edit to add them.</div>
                 )}
               </div>
             )}

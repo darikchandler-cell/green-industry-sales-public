@@ -529,7 +529,7 @@ export function AnalyticsClient() {
             </div>
           ) : taxReport ? (
             <div className="space-y-6">
-              <div className="grid gap-4 md:grid-cols-3 p-4 rounded-lg bg-gradient-to-r from-blue-500/10 to-cyan-500/10 border border-blue-500/20">
+              <div className="grid gap-4 md:grid-cols-3 p-4 rounded-lg bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/20">
                 <div>
                   <div className="text-sm text-muted-foreground">Total Tax Collected</div>
                   <div className="text-2xl font-bold">{formatCurrency(taxReport.totalTax)}</div>

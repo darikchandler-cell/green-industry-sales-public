@@ -117,16 +117,16 @@ export function GlobalSearch() {
     <div className="relative" ref={searchRef}>
       <Button
         variant="outline"
-        size="sm"
+        size="lg"
         onClick={() => {
           setIsOpen(true);
           setTimeout(() => inputRef.current?.focus(), 100);
         }}
-        className="w-full sm:w-64 justify-start text-muted-foreground"
+        className="w-full sm:w-[512px] h-12 justify-start text-muted-foreground text-base"
       >
-        <Search className="h-4 w-4 mr-2" />
+        <Search className="h-5 w-5 mr-3" />
         <span className="hidden sm:inline">Search...</span>
-        <span className="hidden sm:inline ml-auto text-xs">⌘K</span>
+        <span className="hidden sm:inline ml-auto text-sm">⌘K</span>
       </Button>
 
       {isOpen && (

@@ -38,22 +38,22 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       title: 'Gross Profit',
       value: profit !== undefined ? formatCurrency(profit) : '—',
       icon: TrendingUp,
-      gradient: 'from-blue-500 to-cyan-600',
-      bgGradient: 'from-blue-500/10 to-cyan-600/10',
+      gradient: 'from-green-500 to-emerald-600',
+      bgGradient: 'from-green-500/10 to-emerald-600/10',
     },
     {
       title: 'Units Sold',
       value: unitsSold !== undefined ? formatNumber(unitsSold) : '—',
       icon: Package,
-      gradient: 'from-purple-500 to-pink-600',
-      bgGradient: 'from-purple-500/10 to-pink-600/10',
+      gradient: 'from-teal-500 to-cyan-600',
+      bgGradient: 'from-teal-500/10 to-cyan-600/10',
     },
     {
       title: 'Total Orders',
       value: orders !== undefined ? formatNumber(orders) : '—',
       icon: ShoppingCart,
-      gradient: 'from-violet-500 to-purple-600',
-      bgGradient: 'from-violet-500/10 to-purple-600/10',
+      gradient: 'from-lime-500 to-green-600',
+      bgGradient: 'from-lime-500/10 to-green-600/10',
     },
   ];
 
