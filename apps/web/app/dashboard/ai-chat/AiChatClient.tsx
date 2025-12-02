@@ -48,11 +48,11 @@ interface Conversation {
 type AIProvider = 'ollama' | 'groq' | 'huggingface' | 'openai' | 'gemini';
 
 const PROVIDER_INFO: Record<AIProvider, { name: string; description: string; icon: string }> = {
-  ollama: { name: 'Ollama', description: 'Local, Free, Unlimited', icon: '🆓' },
-  groq: { name: 'Groq', description: 'Fast, 14.4k/day free', icon: '⚡' },
-  huggingface: { name: 'Hugging Face', description: '1k/month free', icon: '🤗' },
-  openai: { name: 'OpenAI', description: '$5 free credit', icon: '💬' },
-  gemini: { name: 'Gemini', description: '1.5k/day free', icon: '🧠' },
+  ollama: { name: 'Ollama', description: 'Local, Free, Unlimited', icon: '' },
+  groq: { name: 'Groq', description: 'Fast, 14.4k/day free', icon: '' },
+  huggingface: { name: 'Hugging Face', description: '1k/month free', icon: '' },
+  openai: { name: 'OpenAI', description: '$5 free credit', icon: '' },
+  gemini: { name: 'Gemini', description: '1.5k/day free', icon: '' },
 };
 
 export function AiChatClient() {
@@ -380,11 +380,11 @@ export function AiChatClient() {
                   className="w-40 text-sm"
                   title="Select AI Provider"
                 >
-                  <option value="ollama">🆓 Ollama (Free, Local)</option>
-                  <option value="groq">⚡ Groq (Fast, Free Tier)</option>
-                  <option value="huggingface">🤗 Hugging Face</option>
-                  <option value="openai">💬 OpenAI</option>
-                  <option value="gemini">🧠 Gemini</option>
+                  <option value="ollama">Ollama (Free, Local)</option>
+                  <option value="groq">Groq (Fast, Free Tier)</option>
+                  <option value="huggingface">Hugging Face</option>
+                  <option value="openai">OpenAI</option>
+                  <option value="gemini">Gemini</option>
                 </Select>
               </div>
               <Button

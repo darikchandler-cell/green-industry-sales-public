@@ -93,6 +93,14 @@ CRITICAL RULES:
 5. For "best customer" or "top customer", calculate revenue from orders, not customers.total_revenue
 6. For "most sold SKU", use order_items.quantity JOIN orders with status filter
 
+MANDATORY SQL STRUCTURE:
+- EVERY query MUST start with SELECT
+- EVERY query MUST have a FROM clause that defines the primary table
+- If you use table aliases (like "c" for customers or "o" for orders), they MUST be defined in the FROM or JOIN clause
+- Example: "SELECT c.id, SUM(o.total_gross) FROM customers c JOIN orders o ON c.id = o.customer_id" - notice "c" and "o" are defined in FROM/JOIN
+- NEVER reference a table alias that hasn't been defined in FROM or JOIN
+- Always use proper JOIN syntax: FROM table1 alias1 JOIN table2 alias2 ON condition
+
 Generate a valid PostgreSQL SELECT query that answers this question.
 - Use proper JOINs when needed (customers JOIN orders, order_items JOIN orders)
 - Always filter orders by status when using orders table
@@ -201,12 +209,15 @@ async function generateWithGroq(question: string, model: string): Promise<string
     result = result.substring(selectStart);
     
     // Enhanced pattern to capture complete SQL query including FROM, JOIN, WHERE, GROUP BY, ORDER BY, LIMIT
-    // This ensures we capture the full FROM clause and all JOINs
+    // Use a comprehensive regex that captures all SQL clauses
     const sqlPattern = /SELECT[\s\S]*?FROM[\s\S]*?(?:JOIN[\s\S]*?)*?(?:WHERE[\s\S]*?)?(?:GROUP\s+BY[\s\S]*?)?(?:ORDER\s+BY[\s\S]*?)?(?:LIMIT\s+\d+)?/i;
     const match = result.match(sqlPattern);
     
     if (match) {
       result = match[0].trim();
+      
+      // Clean up: remove trailing semicolons and extra whitespace
+      result = result.replace(/;+$/, '').trim();
       
       // Validate that FROM clause exists and is complete
       const upperResult = result.toUpperCase();
@@ -214,7 +225,7 @@ async function generateWithGroq(question: string, model: string): Promise<string
         throw new Error('Generated SQL is missing FROM clause');
       }
       
-      // Extract table aliases used in the query
+      // Extract table aliases used in the query (pattern: alias.column)
       const aliasPattern = /\b([a-z])\.[a-z_]+/gi;
       const usedAliases = new Set<string>();
       let aliasMatch;
@@ -223,10 +234,22 @@ async function generateWithGroq(question: string, model: string): Promise<string
       }
       
       // Check that FROM/JOIN clauses define all used aliases
-      const fromJoinPattern = /(?:FROM|JOIN)\s+[a-z_]+\s+([a-z])/gi;
+      // Pattern matches: FROM table_name alias, FROM table_name AS alias, JOIN table_name alias, etc.
+      // More flexible pattern that handles various formats
+      const fromJoinPattern = /(?:FROM|(?:LEFT|RIGHT|INNER|FULL|CROSS)?\s+JOIN)\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s|$|ON)/gi;
       const definedAliases = new Set<string>();
       while ((aliasMatch = fromJoinPattern.exec(result)) !== null) {
-        definedAliases.add(aliasMatch[1].toLowerCase());
+        if (aliasMatch[1]) {
+          definedAliases.add(aliasMatch[1].toLowerCase());
+        }
+      }
+      
+      // Also check for table aliases in JOIN ON clauses: JOIN table alias ON alias.column
+      const joinOnPattern = /JOIN\s+[a-z_]+\s+(?:AS\s+)?([a-z])\s+ON/gi;
+      while ((aliasMatch = joinOnPattern.exec(result)) !== null) {
+        if (aliasMatch[1]) {
+          definedAliases.add(aliasMatch[1].toLowerCase());
+        }
       }
       
       // Validate all used aliases are defined
@@ -236,17 +259,17 @@ async function generateWithGroq(question: string, model: string): Promise<string
         }
       }
     } else {
-      // Fallback: try simpler pattern
+      // Fallback: try simpler pattern that at least captures FROM
       const simpleMatch = result.match(/(SELECT[\s\S]*?FROM[\s\S]*?)(?:;|\n\n|\n[A-Z]{2,}|$)/i);
       if (simpleMatch) {
         result = simpleMatch[1].trim();
       }
+      
+      // Final validation: ensure FROM clause exists
+      if (result && !result.toUpperCase().includes('FROM')) {
+        throw new Error('Generated SQL is missing FROM clause');
+      }
     }
-  }
-  
-  // Final validation: ensure FROM clause exists
-  if (result && !result.toUpperCase().includes('FROM')) {
-    throw new Error('Generated SQL is missing FROM clause');
   }
   
   return result;
@@ -428,19 +451,35 @@ export async function generateSQL(question: string, requestedProvider?: string):
     }
 
     // Validate that all table aliases used are defined in FROM/JOIN clauses
+    // Pattern: matches alias.column (e.g., "o.total_gross", "c.id")
     const aliasPattern = /\b([a-z])\.[a-z_]+/gi;
     const usedAliases = new Set<string>();
     let aliasMatch;
-    while ((aliasMatch = aliasPattern.exec(sql)) !== null) {
+    const aliasRegex = new RegExp(aliasPattern.source, aliasPattern.flags);
+    while ((aliasMatch = aliasRegex.exec(sql)) !== null) {
       usedAliases.add(aliasMatch[1].toLowerCase());
     }
     
     if (usedAliases.size > 0) {
       // Extract defined aliases from FROM/JOIN clauses
-      const fromJoinPattern = /(?:FROM|JOIN)\s+[a-z_]+\s+([a-z])/gi;
+      // Pattern matches: FROM table_name alias, FROM table_name AS alias, JOIN table_name alias, etc.
+      // More flexible pattern that handles various formats
+      const fromJoinPattern = /(?:FROM|(?:LEFT|RIGHT|INNER|FULL|CROSS)?\s+JOIN)\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s|$|ON)/gi;
       const definedAliases = new Set<string>();
-      while ((aliasMatch = fromJoinPattern.exec(sql)) !== null) {
-        definedAliases.add(aliasMatch[1].toLowerCase());
+      const fromJoinRegex = new RegExp(fromJoinPattern.source, fromJoinPattern.flags);
+      while ((aliasMatch = fromJoinRegex.exec(sql)) !== null) {
+        if (aliasMatch[1]) {
+          definedAliases.add(aliasMatch[1].toLowerCase());
+        }
+      }
+      
+      // Also check for table aliases in JOIN ON clauses: JOIN table alias ON alias.column
+      const joinOnPattern = /JOIN\s+[a-z_]+\s+(?:AS\s+)?([a-z])\s+ON/gi;
+      const joinOnRegex = new RegExp(joinOnPattern.source, joinOnPattern.flags);
+      while ((aliasMatch = joinOnRegex.exec(sql)) !== null) {
+        if (aliasMatch[1]) {
+          definedAliases.add(aliasMatch[1].toLowerCase());
+        }
       }
       
       // Check for undefined aliases
@@ -448,7 +487,7 @@ export async function generateSQL(question: string, requestedProvider?: string):
       if (undefinedAliases.length > 0) {
         return {
           sql: '',
-          explanation: `Generated SQL uses table aliases that are not defined in FROM/JOIN clauses: ${undefinedAliases.join(', ')}. Raw response: ${rawSQL.substring(0, 200)}...`,
+          explanation: `Generated SQL uses table aliases that are not defined in FROM/JOIN clauses: ${undefinedAliases.join(', ')}. Make sure all table aliases are defined in FROM or JOIN clauses. Raw response: ${rawSQL.substring(0, 200)}...`,
           error: `Missing FROM-clause entry for table${undefinedAliases.length > 1 ? 's' : ''}: ${undefinedAliases.join(', ')}`,
         };
       }

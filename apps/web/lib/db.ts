@@ -68,9 +68,12 @@ function isRetryableError(error: unknown): boolean {
 
 /**
  * Validate and get connection string with detailed error messages
+ * Falls back to DATABASE_URL if NEON_DATABASE_URL is not set
  */
 function getConnectionString(): string {
-  const connectionString = process.env.NEON_DATABASE_URL;
+  // Try NEON_DATABASE_URL first, then fall back to DATABASE_URL
+  let connectionString = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
+  const usedEnvVar = process.env.NEON_DATABASE_URL ? 'NEON_DATABASE_URL' : 'DATABASE_URL';
   
   if (!connectionString) {
     const diagnostics = {
@@ -80,16 +83,17 @@ function getConnectionString(): string {
       // Check for common alternative names
       hasDatabaseUrl: !!process.env.DATABASE_URL,
       hasPostgresUrl: !!process.env.POSTGRES_URL,
+      hasNeonDatabaseUrl: !!process.env.NEON_DATABASE_URL,
     };
     
-    logger.error('Database connection failed: Missing NEON_DATABASE_URL', undefined, {
+    logger.error('Database connection failed: Missing database URL', undefined, {
       context: 'database',
       diagnostics,
     });
     
     const error = new Error(
-      'NEON_DATABASE_URL environment variable is required. ' +
-      'Please check your environment configuration (Vercel settings or .env.local file).'
+      'Database connection string is required. Please set NEON_DATABASE_URL or DATABASE_URL environment variable. ' +
+      'Check your environment configuration (Vercel settings or .env.local file).'
     );
     (error as any).code = 'MISSING_ENV_VAR';
     (error as any).diagnostics = diagnostics;
@@ -99,7 +103,7 @@ function getConnectionString(): string {
   // Validate connection string format
   if (!connectionString.startsWith('postgresql://') && !connectionString.startsWith('postgres://')) {
     const error = new Error(
-      `Invalid NEON_DATABASE_URL format. Must start with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://. ` +
+      `Invalid database URL format. Must start with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://. ` +
       `Received: ${connectionString.substring(0, 20)}...`
     );
     (error as any).code = 'INVALID_CONNECTION_STRING';
@@ -108,8 +112,16 @@ function getConnectionString(): string {
       hasConnectionString: true,
       connectionStringLength: connectionString.length,
       connectionStringPrefix: connectionString.substring(0, 20),
+      usedEnvVar,
     });
     throw error;
+  }
+  
+  // Log which environment variable was used (for debugging)
+  if (usedEnvVar === 'DATABASE_URL' && process.env.NODE_ENV === 'development') {
+    logger.info('Using DATABASE_URL fallback (NEON_DATABASE_URL not set)', {
+      context: 'database',
+    });
   }
   
   return connectionString;
@@ -140,6 +152,16 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
     }
   }
   
+  // Reset error state to allow retry
+  if (connectionState === 'error') {
+    logger.info('Retrying database connection after previous error', {
+      context: 'database',
+      lastError: lastConnectionError?.message,
+    });
+    connectionState = 'uninitialized';
+    sql = null;
+  }
+  
   connectionState = 'initializing';
   lastConnectionError = null;
   
@@ -149,10 +171,20 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
   
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     try {
-      sql = neon(connectionString);
+      sql = neon(connectionString, {
+        // Add fetch options for better timeout handling
+        fetchOptions: {
+          cache: 'no-store',
+        },
+      });
       
-      // Test the connection with a simple query
-      await sql('SELECT 1 as test');
+      // Test the connection with a simple query (with timeout)
+      const testQuery = sql('SELECT 1 as test');
+      const timeoutPromise = new Promise((_, reject) => 
+        setTimeout(() => reject(new Error('Connection test timeout')), 10000)
+      );
+      
+      await Promise.race([testQuery, timeoutPromise]);
       
       connectionState = 'ready';
       lastConnectionError = null;
@@ -171,12 +203,16 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
       const isRetryable = isRetryableError(error);
       const isLastAttempt = attempt === MAX_RETRIES - 1;
       
+      // Treat timeout as retryable
+      const isTimeout = lastError.message.includes('timeout') || lastError.message.includes('Timeout');
+      const shouldRetry = isRetryable || isTimeout;
+      
       logger.warn('Database connection attempt failed', {
         context: 'database',
         attempt: attempt + 1,
         maxRetries: MAX_RETRIES,
-        isRetryable,
-        willRetry: isRetryable && !isLastAttempt,
+        isRetryable: shouldRetry,
+        willRetry: shouldRetry && !isLastAttempt,
         error: lastError ? {
           name: lastError.name,
           message: lastError.message,
@@ -184,7 +220,7 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
         } : undefined,
       });
       
-      if (!isRetryable || isLastAttempt) {
+      if (!shouldRetry || isLastAttempt) {
         break;
       }
       
@@ -281,7 +317,9 @@ export async function testConnection(): Promise<{
       healthy: true,
       diagnostics: {
         connectionState,
-        hasConnectionString: !!process.env.NEON_DATABASE_URL,
+        hasConnectionString: !!(process.env.NEON_DATABASE_URL || process.env.DATABASE_URL),
+        hasNeonDatabaseUrl: !!process.env.NEON_DATABASE_URL,
+        hasDatabaseUrl: !!process.env.DATABASE_URL,
         nodeEnv: process.env.NODE_ENV,
       },
     };
@@ -293,7 +331,9 @@ export async function testConnection(): Promise<{
       diagnostics: {
         connectionState,
         lastError: lastConnectionError?.message,
-        hasConnectionString: !!process.env.NEON_DATABASE_URL,
+        hasConnectionString: !!(process.env.NEON_DATABASE_URL || process.env.DATABASE_URL),
+        hasNeonDatabaseUrl: !!process.env.NEON_DATABASE_URL,
+        hasDatabaseUrl: !!process.env.DATABASE_URL,
         nodeEnv: process.env.NODE_ENV,
         errorCode: (error as any)?.code,
       },

@@ -57,17 +57,17 @@ export async function GET(request: NextRequest) {
       let recoverySteps: string[] = [];
       
       if (errorCode === 'MISSING_ENV_VAR') {
-        userMessage = 'Database configuration is missing. NEON_DATABASE_URL environment variable is required.';
+        userMessage = 'Database configuration is missing. NEON_DATABASE_URL or DATABASE_URL environment variable is required.';
         recoverySteps = [
           'Check your Vercel project settings → Environment Variables',
-          'Ensure NEON_DATABASE_URL is set for the correct environment (Production/Preview/Development)',
+          'Ensure NEON_DATABASE_URL (or DATABASE_URL) is set for the correct environment (Production/Preview/Development)',
           'If using local development, check your .env.local file',
           'Redeploy after adding the environment variable',
         ];
       } else if (errorCode === 'INVALID_CONNECTION_STRING') {
         userMessage = 'Database connection string format is invalid.';
         recoverySteps = [
-          'Verify NEON_DATABASE_URL starts with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://',
+          'Verify the database URL starts with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://',
           'Check for any extra spaces or characters in the connection string',
           'Ensure the connection string is properly escaped if needed',
         ];
@@ -314,13 +314,13 @@ export async function GET(request: NextRequest) {
         userMessage = 'Database configuration is missing.';
         recoverySteps = [
           'Check your environment variables (Vercel settings or .env.local)',
-          'Ensure NEON_DATABASE_URL is properly configured',
+          'Ensure NEON_DATABASE_URL or DATABASE_URL is properly configured',
           'Redeploy after fixing the configuration',
         ];
       } else if (errorCode === 'INVALID_CONNECTION_STRING') {
         userMessage = 'Database connection string is invalid.';
         recoverySteps = [
-          'Verify the NEON_DATABASE_URL format',
+          'Verify the database URL format (must start with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://)',
           'Check for any formatting issues in the connection string',
         ];
       } else if (errorCode === 'CONNECTION_FAILED') {
