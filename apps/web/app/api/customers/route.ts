@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { protectAPI } from '../middleware';
+import { logger } from '@/lib/logger';
 import { z } from 'zod';
 import type { Customer, PaginatedResponse } from '@/lib/types';
 
@@ -159,11 +160,20 @@ export async function GET(request: NextRequest) {
 
     // Debug: Log phone number statistics
     const customersWithPhone = customers.filter(c => c.phone && c.phone.trim() !== '').length;
-    console.log(`[Customers API] Returning ${customers.length} customers, ${customersWithPhone} with phone numbers`);
+    logger.debug('Customers API response', {
+      totalCustomers: customers.length,
+      customersWithPhone,
+      context: 'api.customers',
+    });
     if (customers.length > 0 && customersWithPhone === 0) {
       // Log first customer to debug
       const firstCustomer = customers[0];
-      console.log(`[Customers API] Sample customer: id=${firstCustomer.id}, email=${firstCustomer.email}, phone=${firstCustomer.phone}`);
+      logger.debug('Sample customer without phone', {
+        customerId: firstCustomer.id,
+        email: firstCustomer.email,
+        phone: firstCustomer.phone,
+        context: 'api.customers',
+      });
     }
 
     const response: PaginatedResponse<Customer> = {
