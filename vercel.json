@@ -1,8 +1,7 @@
 {
   "buildCommand": "cd apps/web && npm run build",
-  "devCommand": "cd apps/web && npm run dev",
   "installCommand": "npm install",
-  "framework": "nextjs",
-  "outputDirectory": "apps/web/.next"
+  "outputDirectory": "apps/web/.next",
+  "framework": null
 }
 
