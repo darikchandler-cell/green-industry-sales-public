@@ -29,10 +29,12 @@ export async function sendAlert(alert: Omit<AlertData, 'timestamp'>): Promise<vo
 
     await sendEmail(
       [ALERT_EMAIL],
-      `[${alert.severity.toUpperCase()}] ${alert.title} - Green Industry Sales`,
+      `[${alert.severity.toUpperCase()}] ${alert.title} - Revnitic Alerts`,
       html,
       text,
-      config.alertEmailFrom
+      config.alertEmailFrom,
+      undefined,
+      'Revnitic Alerts'
     );
 
     log.info('Alert sent successfully', { title: alert.title, severity: alert.severity });
