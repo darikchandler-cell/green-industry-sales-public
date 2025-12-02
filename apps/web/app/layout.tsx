@@ -1,13 +1,14 @@
 import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import { Noto_Sans } from 'next/font/google'
 import './globals.css'
 import { Providers } from '@/components/providers'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
 
-const inter = Inter({ 
+const notoSans = Noto_Sans({ 
   subsets: ['latin'],
   display: 'swap',
-  variable: '--font-inter',
+  variable: '--font-noto-sans',
+  weight: ['400', '500', '600', '700'],
 })
 
 export const metadata: Metadata = {
@@ -22,7 +23,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning className="dark">
-      <body className={`${inter.variable} font-sans bg-background text-foreground transition-colors`}>
+      <body className={`${notoSans.variable} font-sans bg-background text-foreground transition-colors`}>
         <ThemeProvider>
           <Providers>{children}</Providers>
         </ThemeProvider>
