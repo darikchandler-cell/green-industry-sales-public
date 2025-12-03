@@ -36,65 +36,22 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
-    // Pre-flight connection check
-    try {
-      await ensureDatabaseConnection();
-    } catch (connectionError) {
-      const connectionTest = await testConnection();
-      const errorCode = (connectionError as any)?.code;
-      
-      logger.error('Database connection pre-flight check failed', connectionError instanceof Error ? connectionError : undefined, {
-        context: 'api.orders',
-        connectionTest,
-        errorCode,
-      });
-      
-      // Provide detailed error information
+    // Validate connection string exists (but don't test connection - let queries handle errors)
+    const connectionString = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
+    if (!connectionString) {
       const isDevelopment = process.env.NODE_ENV === 'development';
-      const errorMessage = connectionError instanceof Error ? connectionError.message : 'Database connection failed';
-      
-      let userMessage = 'Database connection failed. Please check your database configuration.';
-      let recoverySteps: string[] = [];
-      
-      if (errorCode === 'MISSING_ENV_VAR') {
-        userMessage = 'Database configuration is missing. NEON_DATABASE_URL or DATABASE_URL environment variable is required.';
-        recoverySteps = [
-          'Check your Vercel project settings → Environment Variables',
-          'Ensure NEON_DATABASE_URL (or DATABASE_URL) is set for the correct environment (Production/Preview/Development)',
-          'If using local development, check your .env.local file',
-          'Redeploy after adding the environment variable',
-        ];
-      } else if (errorCode === 'INVALID_CONNECTION_STRING') {
-        userMessage = 'Database connection string format is invalid.';
-        recoverySteps = [
-          'Verify the database URL starts with postgresql://user:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requireser:password@host/database?sslmode=requirestgres://',
-          'Check for any extra spaces or characters in the connection string',
-          'Ensure the connection string is properly escaped if needed',
-        ];
-      } else if (errorCode === 'CONNECTION_FAILED') {
-        userMessage = 'Unable to connect to the database. This may be a temporary network issue.';
-        recoverySteps = [
-          'Check if your Neon database is running and accessible',
-          'Verify your network connection',
-          'Check Neon dashboard for any service alerts',
-          'Try again in a few moments',
-        ];
-      }
-      
       return NextResponse.json(
         {
           success: false,
-          error: isDevelopment ? errorMessage : userMessage,
-          ...(isDevelopment && {
-            details: {
-              errorCode,
-              connectionTest,
-              diagnostics: (connectionError as any)?.diagnostics,
-            },
-          }),
-          ...(recoverySteps.length > 0 && { recoverySteps }),
+          error: 'Database configuration is missing. NEON_DATABASE_URL or DATABASE_URL environment variable is required.',
+          recoverySteps: [
+            'Check your Vercel project settings → Environment Variables',
+            'Ensure NEON_DATABASE_URL (or DATABASE_URL) is set for the correct environment',
+            'If using local development, check your .env.local file',
+            'Redeploy after adding the environment variable',
+          ],
         },
-        { status: 503 } // Service Unavailable for connection issues
+        { status: 503 }
       );
     }
     

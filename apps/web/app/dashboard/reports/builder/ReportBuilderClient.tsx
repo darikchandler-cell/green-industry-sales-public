@@ -82,15 +82,17 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
       }
       return response.json();
     },
-    onSuccess: () => {
-      // Refresh saved reports list
-      // Show success message
-      alert('Report saved successfully!');
-    },
-    onError: (error: Error) => {
-      setError(error.message);
-    },
   });
+
+  // Handle save report success/error
+  useEffect(() => {
+    if (saveReport.isSuccess) {
+      alert('Report saved successfully!');
+    }
+    if (saveReport.isError && saveReport.error) {
+      setError(saveReport.error.message);
+    }
+  }, [saveReport.isSuccess, saveReport.isError, saveReport.error]);
 
   // Execute query mutation
   const executeQuery = useMutation({
@@ -106,15 +108,19 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
       }
       return response.json();
     },
-    onSuccess: (data) => {
-      setQueryResult(data.data);
-      setError(null);
-    },
-    onError: (error: Error) => {
-      setError(error.message);
-      setQueryResult(null);
-    },
   });
+
+  // Handle execute query success/error
+  useEffect(() => {
+    if (executeQuery.isSuccess && executeQuery.data) {
+      setQueryResult(executeQuery.data.data);
+      setError(null);
+    }
+    if (executeQuery.isError && executeQuery.error) {
+      setError(executeQuery.error.message);
+      setQueryResult(null);
+    }
+  }, [executeQuery.isSuccess, executeQuery.isError, executeQuery.data, executeQuery.error]);
 
   const handleExecute = () => {
     if (selectedTables.length === 0 || columns.length === 0) {

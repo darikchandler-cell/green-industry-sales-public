@@ -128,136 +128,53 @@ function getConnectionString(): string {
 }
 
 /**
- * Initialize database connection with retry logic
+ * Initialize database connection
+ * Neon serverless is stateless, so we just create the client
+ * No need for connection testing - errors will surface on first query
  */
 async function initializeConnection(): Promise<ReturnType<typeof neon>> {
+  // Return cached connection if available
   if (connectionState === 'ready' && sql) {
     return sql;
   }
   
-  if (connectionState === 'initializing') {
-    // Wait for ongoing initialization (with timeout)
-    const maxWait = 5000; // 5 seconds
-    const startTime = Date.now();
-    while (connectionState === 'initializing' && Date.now() - startTime < maxWait) {
-      await sleep(100);
-    }
-    // After waiting, check if connection is ready
-    // Break type narrowing by reading state through a function call
-    const checkState = (): 'uninitialized' | 'initializing' | 'ready' | 'error' => connectionState;
-    const currentState = checkState();
-    const currentSql = sql;
-    if (currentSql && currentState === 'ready') {
-      return currentSql;
-    }
-  }
-  
-  // Reset error state to allow retry
-  if (connectionState === 'error') {
-    logger.info('Retrying database connection after previous error', {
-      context: 'database',
-      lastError: lastConnectionError?.message,
-    });
-    connectionState = 'uninitialized';
-    sql = null;
-  }
-  
-  connectionState = 'initializing';
-  lastConnectionError = null;
-  
+  // Get connection string (will throw if missing/invalid)
   const connectionString = getConnectionString();
   
-  let lastError: Error | null = null;
-  
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    try {
-      sql = neon(connectionString, {
-        // Add fetch options for better timeout handling
-        fetchOptions: {
-          cache: 'no-store',
-        },
-      });
-      
-      // Test the connection with a simple query (with timeout)
-      const testQuery = sql('SELECT 1 as test');
-      const timeoutPromise = new Promise((_, reject) => 
-        setTimeout(() => reject(new Error('Connection test timeout')), 10000)
-      );
-      
-      await Promise.race([testQuery, timeoutPromise]);
-      
-      connectionState = 'ready';
-      lastConnectionError = null;
-      
-      logger.info('Database connection initialized successfully', {
-        context: 'database',
-        attempt: attempt + 1,
-        connectionStringPresent: true,
-      });
-      
-      return sql;
-    } catch (error) {
-      lastError = error instanceof Error ? error : new Error(String(error));
-      lastConnectionError = lastError;
-      
-      const isRetryable = isRetryableError(error);
-      const isLastAttempt = attempt === MAX_RETRIES - 1;
-      
-      // Treat timeout as retryable
-      const isTimeout = lastError.message.includes('timeout') || lastError.message.includes('Timeout');
-      const shouldRetry = isRetryable || isTimeout;
-      
-      logger.warn('Database connection attempt failed', {
-        context: 'database',
-        attempt: attempt + 1,
-        maxRetries: MAX_RETRIES,
-        isRetryable: shouldRetry,
-        willRetry: shouldRetry && !isLastAttempt,
-        error: lastError ? {
-          name: lastError.name,
-          message: lastError.message,
-          stack: lastError.stack,
-        } : undefined,
-      });
-      
-      if (!shouldRetry || isLastAttempt) {
-        break;
-      }
-      
-      // Wait before retry with exponential backoff
-      const delay = getRetryDelay(attempt);
-      await sleep(delay);
-    }
+  // Create Neon client (stateless, no actual connection is made)
+  // Errors will only occur when we actually execute a query
+  try {
+    sql = neon(connectionString, {
+      fetchOptions: {
+        cache: 'no-store',
+      },
+    });
+    
+    connectionState = 'ready';
+    lastConnectionError = null;
+    
+    logger.info('Database client initialized', {
+      context: 'database',
+      connectionStringPresent: true,
+    });
+    
+    return sql;
+  } catch (error) {
+    connectionState = 'error';
+    lastConnectionError = error instanceof Error ? error : new Error(String(error));
+    
+    const enhancedError = new Error(
+      `Failed to create database client: ${lastConnectionError.message}`
+    );
+    (enhancedError as any).code = 'CONNECTION_FAILED';
+    (enhancedError as any).originalError = lastConnectionError;
+    
+    logger.error('Database client initialization failed', enhancedError, {
+      context: 'database',
+    });
+    
+    throw enhancedError;
   }
-  
-  connectionState = 'error';
-  
-  // Create enhanced error with diagnostics
-  const errorMessage = lastError?.message || 'Unknown connection error';
-  const enhancedError = new Error(
-    `Failed to initialize database connection after ${MAX_RETRIES} attempts: ${errorMessage}`
-  );
-  
-  if (lastError) {
-    (enhancedError as any).originalError = lastError;
-    (enhancedError as any).stack = lastError.stack;
-  }
-  
-  (enhancedError as any).code = 'CONNECTION_FAILED';
-  (enhancedError as any).diagnostics = {
-    attempts: MAX_RETRIES,
-    connectionStringPresent: !!connectionString,
-    connectionStringLength: connectionString?.length || 0,
-    nodeEnv: process.env.NODE_ENV,
-    vercel: !!process.env.VERCEL,
-  };
-  
-  logger.error('Database connection initialization failed', enhancedError, {
-    context: 'database',
-    attempts: MAX_RETRIES,
-  });
-  
-  throw enhancedError;
 }
 
 /**
@@ -277,11 +194,21 @@ function getDatabase(): ReturnType<typeof neon> {
 }
 
 /**
- * Ensure database connection is ready (with retry logic)
+ * Ensure database connection is ready
  * Call this before executing queries for better error handling
+ * For Neon serverless, this just ensures the client is created
  */
 export async function ensureDatabaseConnection(): Promise<ReturnType<typeof neon>> {
-  return await initializeConnection();
+  try {
+    return await initializeConnection();
+  } catch (error) {
+    // Reset state to allow retry on next call
+    if (connectionState === 'error') {
+      connectionState = 'uninitialized';
+      sql = null;
+    }
+    throw error;
+  }
 }
 
 /**
@@ -312,6 +239,7 @@ export async function testConnection(): Promise<{
 }> {
   try {
     const db = await ensureDatabaseConnection();
+    // Actually test with a query (this is where connection errors will surface)
     await db('SELECT 1 as health_check');
     return {
       healthy: true,
@@ -325,6 +253,10 @@ export async function testConnection(): Promise<{
     };
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : String(error);
+    // Reset state on test failure to allow retry
+    connectionState = 'uninitialized';
+    sql = null;
+    
     return {
       healthy: false,
       error: errorMessage,

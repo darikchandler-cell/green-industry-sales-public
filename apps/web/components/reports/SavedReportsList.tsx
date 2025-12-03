@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -35,10 +35,14 @@ export function SavedReportsList({ onLoadReport, onEditReport }: SavedReportsLis
       if (!response.ok) throw new Error('Failed to delete report');
       return response.json();
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['custom-reports'] });
-    },
   });
+
+  // Invalidate queries when deletion succeeds
+  useEffect(() => {
+    if (deleteMutation.isSuccess) {
+      queryClient.invalidateQueries({ queryKey: ['custom-reports'] });
+    }
+  }, [deleteMutation.isSuccess, queryClient]);
 
   if (isLoading) {
     return (

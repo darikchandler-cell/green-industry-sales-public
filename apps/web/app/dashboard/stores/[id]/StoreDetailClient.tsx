@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -76,18 +76,22 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
 
   const deleteMutation = useMutation({
     mutationFn: deleteStore,
-    onSuccess: () => {
+  });
+
+  // Handle delete mutation success/error
+  useEffect(() => {
+    if (deleteMutation.isSuccess) {
       toast.success('Store deleted successfully');
       queryClient.invalidateQueries({ queryKey: ['stores'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
       router.push('/dashboard/analytics');
-    },
-    onError: (error) => {
+    }
+    if (deleteMutation.isError && deleteMutation.error) {
       toast.error('Failed to delete store', {
-        description: error instanceof Error ? error.message : 'Unknown error',
+        description: deleteMutation.error instanceof Error ? deleteMutation.error.message : 'Unknown error',
       });
-    },
-  });
+    }
+  }, [deleteMutation.isSuccess, deleteMutation.isError, deleteMutation.error, queryClient, router]);
 
   return (
     <div className="space-y-6">

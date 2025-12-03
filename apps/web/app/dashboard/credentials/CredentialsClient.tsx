@@ -313,9 +313,36 @@ export function CredentialsClient() {
     }
   }, [editingCredential, editingId]);
 
+  const syncMutation = useMutation({
+    mutationFn: triggerSync,
+  });
+
+  // Handle sync mutation success/error
+  useEffect(() => {
+    if (syncMutation.isSuccess && syncMutation.data) {
+      toast.success('Sync triggered!', {
+        description: syncMutation.data.message || 'Orders are being synced. Check back in a few moments.',
+        duration: 5000,
+      });
+      // Invalidate sync status queries
+      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+      queryClient.invalidateQueries({ queryKey: ['orders'] });
+    }
+    if (syncMutation.isError && syncMutation.error) {
+      toast.error('Failed to trigger sync', {
+        description: syncMutation.error instanceof Error ? syncMutation.error.message : 'Unknown error',
+        duration: 5000,
+      });
+    }
+  }, [syncMutation.isSuccess, syncMutation.isError, syncMutation.data, syncMutation.error, queryClient]);
+
   const createMutation = useMutation({
     mutationFn: createCredential,
-    onSuccess: () => {
+  });
+
+  // Handle create mutation success
+  useEffect(() => {
+    if (createMutation.isSuccess) {
       queryClient.invalidateQueries({ queryKey: ['credentials'] });
       setShowCreateForm(false);
       setFormData({
@@ -329,53 +356,42 @@ export function CredentialsClient() {
       // Auto-trigger sync after creating credentials
       toast.info('Credential saved. Starting sync...', { duration: 3000 });
       syncMutation.mutate();
-    },
-  });
+    }
+  }, [createMutation.isSuccess, queryClient, syncMutation]);
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => updateCredential(id, data),
-    onSuccess: (_, variables) => {
+  });
+
+  // Handle update mutation success
+  useEffect(() => {
+    if (updateMutation.isSuccess && updateMutation.variables) {
       queryClient.invalidateQueries({ queryKey: ['credentials'] });
       queryClient.invalidateQueries({ queryKey: ['credential'] });
       setEditingId(null);
       // Auto-trigger sync after updating credentials (only if credentials were actually updated)
       // Check if credentials were provided and not empty
-      const hasCredentials = variables.data.credentials && 
-        Object.keys(variables.data.credentials).length > 0;
+      const hasCredentials = updateMutation.variables.data.credentials && 
+        Object.keys(updateMutation.variables.data.credentials).length > 0;
       if (hasCredentials) {
         toast.info('Credential updated. Starting sync...', { duration: 3000 });
         syncMutation.mutate();
       } else {
         toast.success('Credential updated successfully');
       }
-    },
-  });
+    }
+  }, [updateMutation.isSuccess, updateMutation.variables, queryClient, syncMutation]);
 
   const deleteMutation = useMutation({
     mutationFn: deleteCredential,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['credentials'] });
-    },
   });
 
-  const syncMutation = useMutation({
-    mutationFn: triggerSync,
-    onSuccess: (data) => {
-      toast.success('Sync triggered!', {
-        description: data.message || 'Orders are being synced. Check back in a few moments.',
-        duration: 5000,
-      });
-      // Invalidate sync status queries
-      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
-      queryClient.invalidateQueries({ queryKey: ['orders'] });
-    },
-    onError: (error) => {
-      toast.error('Failed to trigger sync', {
-        description: error instanceof Error ? error.message : 'Unknown error',
-        duration: 5000,
-      });
-    },
-  });
+  // Handle delete mutation success
+  useEffect(() => {
+    if (deleteMutation.isSuccess) {
+      queryClient.invalidateQueries({ queryKey: ['credentials'] });
+    }
+  }, [deleteMutation.isSuccess, queryClient]);
 
   const groupedCredentials = credentials?.reduce((acc, cred) => {
     if (!acc[cred.providerType]) {

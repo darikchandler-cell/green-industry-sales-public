@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -83,20 +83,28 @@ export function SkuAliasesClient() {
 
   const createMutation = useMutation({
     mutationFn: () => createAlias(newRawSku, newNormalizedSku),
-    onSuccess: () => {
+  });
+
+  // Handle create mutation success
+  useEffect(() => {
+    if (createMutation.isSuccess) {
       queryClient.invalidateQueries({ queryKey: ['skuAliases'] });
       setShowAddForm(false);
       setNewRawSku('');
       setNewNormalizedSku('');
-    },
-  });
+    }
+  }, [createMutation.isSuccess, queryClient]);
 
   const deleteMutation = useMutation({
     mutationFn: deleteAlias,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['skuAliases'] });
-    },
   });
+
+  // Handle delete mutation success
+  useEffect(() => {
+    if (deleteMutation.isSuccess) {
+      queryClient.invalidateQueries({ queryKey: ['skuAliases'] });
+    }
+  }, [deleteMutation.isSuccess, queryClient]);
 
   const handleAdd = () => {
     if (!newRawSku.trim() || !newNormalizedSku.trim()) return;

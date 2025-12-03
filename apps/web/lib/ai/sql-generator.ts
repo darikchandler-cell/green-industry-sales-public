@@ -116,65 +116,6 @@ Generate a valid PostgreSQL SELECT query that answers this question.
 SQL Query:`;
 }
 
-async function generateWithOllama(question: string, model: string): Promise<string> {
-  const prompt = buildPrompt(question);
-  
-  try {
-    const response = await fetch(`${OLLAMA_URL}/api/generate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model,
-        prompt,
-        stream: false,
-        options: {
-          temperature: 0.1,
-          num_predict: 300, // Increased for more complete queries
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => response.statusText);
-      throw new Error(`Ollama API error (${response.status}): ${errorText}. Make sure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
-    }
-
-    const data = await response.json();
-    let result = data.response?.trim() || '';
-    
-    // Extract and validate SQL similar to Groq
-    result = extractAndValidateSQL(result);
-    
-    return result;
-  } catch (error) {
-    // Handle network errors (connection refused, fetch failed, etc.)
-    if (error instanceof TypeError && (error.message.includes('fetch') || error.message.includes('ECONNREFUSED'))) {
-      throw new Error(`Cannot connect to Ollama at ${OLLAMA_URL}. Please ensure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
-    }
-    // Re-throw other errors (including validation errors from extractAndValidateSQL)
-    throw error;
-  }
-}
-
-async function generateWithHuggingFace(question: string, model: string): Promise<string> {
-  if (!hf) {
-    throw new Error('Hugging Face not configured. Set HUGGINGFACE_API_KEY.');
-  }
-
-  const prompt = buildPrompt(question);
-  const response = await hf.textGeneration({
-    model,
-    inputs: prompt,
-    parameters: {
-      max_new_tokens: 200,
-      temperature: 0.1,
-      return_full_text: false,
-    },
-  });
-
-  return response.generated_text.trim();
-}
-
 /**
  * Extract and validate SQL from AI response
  * Handles markdown code blocks, explanations, and validates query structure
@@ -257,6 +198,65 @@ function extractAndValidateSQL(rawResult: string): string {
   }
   
   return result;
+}
+
+async function generateWithOllama(question: string, model: string): Promise<string> {
+  const prompt = buildPrompt(question);
+  
+  try {
+    const response = await fetch(`${OLLAMA_URL}/api/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model,
+        prompt,
+        stream: false,
+        options: {
+          temperature: 0.1,
+          num_predict: 300, // Increased for more complete queries
+        },
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text().catch(() => response.statusText);
+      throw new Error(`Ollama API error (${response.status}): ${errorText}. Make sure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
+    }
+
+    const data = await response.json();
+    let result = data.response?.trim() || '';
+    
+    // Extract and validate SQL similar to Groq
+    result = extractAndValidateSQL(result);
+    
+    return result;
+  } catch (error) {
+    // Handle network errors (connection refused, fetch failed, etc.)
+    if (error instanceof TypeError && (error.message.includes('fetch') || error.message.includes('ECONNREFUSED'))) {
+      throw new Error(`Cannot connect to Ollama at ${OLLAMA_URL}. Please ensure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
+    }
+    // Re-throw other errors (including validation errors from extractAndValidateSQL)
+    throw error;
+  }
+}
+
+async function generateWithHuggingFace(question: string, model: string): Promise<string> {
+  if (!hf) {
+    throw new Error('Hugging Face not configured. Set HUGGINGFACE_API_KEY.');
+  }
+
+  const prompt = buildPrompt(question);
+  const response = await hf.textGeneration({
+    model,
+    inputs: prompt,
+    parameters: {
+      max_new_tokens: 200,
+      temperature: 0.1,
+      return_full_text: false,
+    },
+  });
+
+  return response.generated_text.trim();
 }
 
 async function generateWithGroq(question: string, model: string): Promise<string> {
