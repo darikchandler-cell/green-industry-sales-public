@@ -69,10 +69,11 @@ router.get('/', async (req: Request, res: Response) => {
     paramIndex++;
   }
   
-  // Get total count (use subquery column name, not table alias)
-  const countSql = `SELECT COUNT(DISTINCT id) as count FROM (${sql}) as subquery`;
-  const countResult = await queryOne<{ count: string }>(countSql, params);
-  const total = parseInt(countResult?.count || '0');
+  // Get total count (build count query before adding pagination)
+  // The subquery selects o.id as "id", so we count distinct id from the subquery result
+  const countQuery = `SELECT COUNT(DISTINCT id) as count FROM (${sql}) as subquery`;
+  const countResult = await queryOne<{ count: string }>(countQuery, params);
+  const total = countResult ? parseInt(countResult.count || '0', 10) : 0;
   
   // Get orders with pagination
   sql += ` ORDER BY o.placed_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;

@@ -74,6 +74,13 @@ cat > /tmp/lambda-policy.json <<EOF
         "secretsmanager:DescribeSecret"
       ],
       "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:PutMetricData"
+      ],
+      "Resource": "*"
     }
   ]
 }

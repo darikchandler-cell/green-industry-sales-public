@@ -11,6 +11,21 @@ import { ValidationError } from '../../utils/errors.js';
 const router = Router();
 
 /**
+ * GET /metrics
+ * List available metrics endpoints
+ */
+router.get('/', (req: Request, res: Response) => {
+  res.json({
+    success: true,
+    message: 'Metrics API - Available endpoints',
+    endpoints: {
+      '/metrics/summary': 'GET - Get sales summary for date range (requires: ?from=YYYY-MM-DD&to=YYYY-MM-DD)',
+      '/metrics/sku/:normalizedSku': 'GET - Get per-SKU metrics for date range (requires: ?from=YYYY-MM-DD&to=YYYY-MM-DD)',
+    },
+  });
+});
+
+/**
  * GET /metrics/summary
  * Get sales summary for date range
  */
