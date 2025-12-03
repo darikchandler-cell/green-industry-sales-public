@@ -641,6 +641,62 @@ export function CredentialsClient() {
                 className="w-full px-3 py-2 border rounded-md bg-background"
               />
             </div>
+            <div className="border-t pt-4 mt-4">
+              <h3 className="text-sm font-semibold mb-3 text-muted-foreground">AWS Credentials (Required for SP-API)</h3>
+              <div>
+                <label className="block text-sm font-medium mb-1">AWS Access Key ID</label>
+                <input
+                  type="text"
+                  value={(formData.credentials?.awsAccessKeyId as string) || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      credentials: { ...formData.credentials, awsAccessKeyId: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded-md bg-background"
+                  placeholder="AKIA..."
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  Required for AWS Signature V4 signing
+                </p>
+              </div>
+              <div className="mt-3">
+                <label className="block text-sm font-medium mb-1">AWS Secret Access Key</label>
+                <input
+                  type="password"
+                  value={(formData.credentials?.awsSecretAccessKey as string) || ''}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      credentials: { ...formData.credentials, awsSecretAccessKey: e.target.value },
+                    })
+                  }
+                  className="w-full px-3 py-2 border rounded-md bg-background"
+                  placeholder="Secret key..."
+                />
+              </div>
+              <div className="mt-3">
+                <label className="block text-sm font-medium mb-1">IAM Role ARN</label>
+                <input
+                  type="text"
+                  value={(formData.credentials?.iamRoleArn as string) || (formData.metadata?.iamRoleArn as string) || ''}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setFormData({
+                      ...formData,
+                      credentials: { ...formData.credentials, iamRoleArn: value },
+                      metadata: { ...formData.metadata, iamRoleArn: value },
+                    });
+                  }}
+                  className="w-full px-3 py-2 border rounded-md bg-background"
+                  placeholder="arn:aws:iam::123456789012:role/SellingPartnerAPIRole"
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  IAM role ARN for SP-API access. Must be authorized in Amazon Seller Central.
+                </p>
+              </div>
+            </div>
             <div>
               <label className="block text-sm font-medium mb-1">Region</label>
               <select

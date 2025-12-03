@@ -137,16 +137,28 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
           const clientId = (decrypted.clientId as string) || '';
           const clientSecret = (decrypted.clientSecret as string) || '';
           const refreshToken = (decrypted.refreshToken as string) || '';
+          const awsAccessKeyId = (decrypted.awsAccessKeyId as string) || '';
+          const awsSecretAccessKey = (decrypted.awsSecretAccessKey as string) || '';
+          const iamRoleArn = (decrypted.iamRoleArn as string) || (cred.metadata?.iamRoleArn as string) || '';
           const sellerId = (cred.metadata?.sellerId as string) || '';
 
           if (!clientId || !clientSecret || !refreshToken) {
-            log.warn('Skipping Amazon credential with missing fields', {
+            log.warn('Skipping Amazon credential with missing LWA fields', {
               code: cred.code,
               hasClientId: !!clientId,
               hasClientSecret: !!clientSecret,
               hasRefreshToken: !!refreshToken,
             });
             break;
+          }
+
+          if (!awsAccessKeyId || !awsSecretAccessKey || !iamRoleArn) {
+            log.warn('Amazon credential missing AWS credentials (will fail without Signature V4)', {
+              code: cred.code,
+              hasAwsAccessKey: !!awsAccessKeyId,
+              hasAwsSecretKey: !!awsSecretAccessKey,
+              hasRoleArn: !!iamRoleArn,
+            });
           }
 
           // Amazon config uses credentialsEnvPrefix to read from environment
@@ -156,7 +168,7 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
           result.amazonStores.push({
             code: cred.code,
             name: cred.name,
-            region: (cred.metadata?.region as string) || 'us-east-1',
+            region: (cred.metadata?.region as string) || 'na', // Default to North America geographic code
             marketplaceIds: (cred.metadata?.marketplaceIds as string[]) || ['ATVPDKIKX0DER'],
             credentialsEnvPrefix: envPrefix,
           });
@@ -165,6 +177,15 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
           process.env[`${envPrefix}_CLIENT_ID`] = clientId;
           process.env[`${envPrefix}_CLIENT_SECRET`] = clientSecret;
           process.env[`${envPrefix}_REFRESH_TOKEN`] = refreshToken;
+          if (awsAccessKeyId) {
+            process.env[`${envPrefix}_AWS_ACCESS_KEY_ID`] = awsAccessKeyId;
+          }
+          if (awsSecretAccessKey) {
+            process.env[`${envPrefix}_AWS_SECRET_ACCESS_KEY`] = awsSecretAccessKey;
+          }
+          if (iamRoleArn) {
+            process.env[`${envPrefix}_IAM_ROLE_ARN`] = iamRoleArn;
+          }
           if (sellerId) {
             process.env[`${envPrefix}_SELLER_ID`] = sellerId;
           }
@@ -174,6 +195,7 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
             name: cred.name,
             envPrefix,
             hasSellerId: !!sellerId,
+            hasAwsCredentials: !!(awsAccessKeyId && awsSecretAccessKey && iamRoleArn),
           });
           break;
         }

@@ -151,25 +151,34 @@ export function Sidebar() {
                     isCollapsed ? 'justify-center px-2 py-3' : 'justify-start px-4 py-3'
                   )}
                 >
-                  <Icon className="h-5 w-5 flex-shrink-0" />
+                  <Icon className={cn('h-5 w-5 flex-shrink-0', isCollapsed && 'mx-auto')} />
                   {!isCollapsed && <span>{item.name}</span>}
                 </Link>
               );
 
-              // Tooltip content with icon and text
+              // Tooltip content - matches the link styling
               const tooltipContent = (
-                <div className="flex items-center gap-2">
-                  <Icon className="h-4 w-4" />
+                <div className={cn(
+                  'flex items-center gap-2 rounded-lg text-sm font-medium py-3 px-4',
+                  isActive
+                    ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md'
+                    : 'bg-popover text-popover-foreground'
+                )}>
+                  <Icon className="h-5 w-5 flex-shrink-0" />
                   <span>{item.name}</span>
                 </div>
               );
 
-              // Always wrap with tooltip (shows on hover)
-              return (
-                <Tooltip key={item.name} content={tooltipContent} side="right">
-                  {linkContent}
-                </Tooltip>
-              );
+              // Only show tooltip when sidebar is collapsed
+              if (isCollapsed) {
+                return (
+                  <Tooltip key={item.name} content={tooltipContent} side="right">
+                    {linkContent}
+                  </Tooltip>
+                );
+              }
+
+              return <div key={item.name}>{linkContent}</div>;
             })}
           </nav>
         </div>
