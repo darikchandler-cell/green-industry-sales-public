@@ -103,13 +103,13 @@ async function populateCategoryAliases() {
   console.log('📊 Analyzing existing categories...');
 
   // Get all unique categories from sku_catalog
-  const existingCategories = await sql<{ category: string | null; count: number }>`
-    SELECT category, COUNT(*) as count
+  const existingCategories = await sql`
+    SELECT category, COUNT(*)::int as count
     FROM sku_catalog
     WHERE category IS NOT NULL
     GROUP BY category
     ORDER BY count DESC
-  `;
+  ` as Array<{ category: string | null; count: number }>;
 
   console.log(`Found ${existingCategories.length} unique categories`);
   console.log('\nTop categories:');
@@ -196,19 +196,19 @@ async function populateCategoryAliases() {
   }
 
   // Show summary
-  const totalMappings = await sql<{ count: number }>`
-    SELECT COUNT(*) as count FROM category_aliases
-  `;
+  const totalMappings = await sql`
+    SELECT COUNT(*)::int as count FROM category_aliases
+  ` as Array<{ count: number }>;
 
   console.log(`\n📊 Total category mappings: ${totalMappings[0].count}`);
 
   // Show some example mappings
-  const examples = await sql<{ raw_category: string; normalized_category: string }>`
+  const examples = await sql`
     SELECT raw_category, normalized_category
     FROM category_aliases
     ORDER BY raw_category
     LIMIT 20
-  `;
+  ` as Array<{ raw_category: string; normalized_category: string }>;
 
   console.log('\nExample mappings:');
   examples.forEach(ex => {
