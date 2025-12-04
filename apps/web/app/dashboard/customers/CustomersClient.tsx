@@ -11,9 +11,12 @@ import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import type { Customer, PaginatedResponse, APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
 import { toTitleCase } from '@/lib/utils';
+import { formatPhoneNumber } from '@/lib/utils/phoneFormatter';
+import { Download, RefreshCw, X } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
-type SortField = 'name' | 'email' | 'phone' | 'city' | 'state' | 'country' | 'orders' | 'revenue' | null;
-type SortOrder = 'asc' | 'desc';
+type SortField = 'name' | 'email' | 'phone' | 'city' | 'state' | 'country' | 'orders' | 'revenue';
+type SortDirection = 'asc' | 'desc';
 
 // Convert ISO 3166-1 alpha-2 country code to flag emoji
 function getCountryFlag(countryCode: string | null): string {
@@ -44,7 +47,14 @@ async function fetchCustomers(params: {
   limit?: number;
   offset?: number;
   sortBy?: SortField;
-  sortOrder?: SortOrder;
+  sortOrder?: SortDirection;
+  city?: string;
+  state?: string;
+  country?: string;
+  minOrders?: number;
+  maxOrders?: number;
+  minRevenue?: number;
+  maxRevenue?: number;
 }): Promise<PaginatedResponse<Customer>> {
   const queryParams = new URLSearchParams();
   queryParams.set('limit', (params.limit || 50).toString());
@@ -54,6 +64,27 @@ async function fetchCustomers(params: {
   }
   if (params.sortOrder) {
     queryParams.set('sortOrder', params.sortOrder);
+  }
+  if (params.city) {
+    queryParams.set('city', params.city);
+  }
+  if (params.state) {
+    queryParams.set('state', params.state);
+  }
+  if (params.country) {
+    queryParams.set('country', params.country);
+  }
+  if (params.minOrders !== undefined) {
+    queryParams.set('minOrders', params.minOrders.toString());
+  }
+  if (params.maxOrders !== undefined) {
+    queryParams.set('maxOrders', params.maxOrders.toString());
+  }
+  if (params.minRevenue !== undefined) {
+    queryParams.set('minRevenue', params.minRevenue.toString());
+  }
+  if (params.maxRevenue !== undefined) {
+    queryParams.set('maxRevenue', params.maxRevenue.toString());
   }
 
   const response = await fetch(`/api/customers?${queryParams}`);
@@ -66,19 +97,99 @@ async function fetchCustomers(params: {
 
 export function CustomersClient() {
   const [page, setPage] = useState(0);
-  const [sortBy, setSortBy] = useState<SortField>('revenue');
-  const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+  // Multi-sort state: array of { field, direction }
+  const [sorts, setSorts] = useState<Array<{ field: SortField; direction: SortDirection }>>([
+    { field: 'revenue', direction: 'desc' }
+  ]);
   const limit = 50;
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['customers', page, sortBy, sortOrder],
+  // Filter state
+  const [filters, setFilters] = useState({
+    city: '',
+    state: '',
+    country: '',
+    minOrders: '',
+    maxOrders: '',
+    minRevenue: '',
+    maxRevenue: '',
+  });
+
+  // Get primary sort for API (backward compatibility)
+  const primarySort = sorts[0] || { field: 'revenue' as SortField, direction: 'desc' as SortDirection };
+
+  const { data: rawData, isLoading, refetch } = useQuery({
+    queryKey: ['customers', page, primarySort.field, primarySort.direction, filters],
     queryFn: () => fetchCustomers({ 
       limit, 
       offset: page * limit,
-      sortBy: sortBy || undefined,
-      sortOrder,
+      sortBy: primarySort.field,
+      sortOrder: primarySort.direction,
+      city: filters.city || undefined,
+      state: filters.state || undefined,
+      country: filters.country || undefined,
+      minOrders: filters.minOrders ? parseInt(filters.minOrders) : undefined,
+      maxOrders: filters.maxOrders ? parseInt(filters.maxOrders) : undefined,
+      minRevenue: filters.minRevenue ? parseFloat(filters.minRevenue) : undefined,
+      maxRevenue: filters.maxRevenue ? parseFloat(filters.maxRevenue) : undefined,
     }),
   });
+
+  // Apply client-side multi-sort
+  const data = rawData ? {
+    ...rawData,
+    items: [...rawData.items].sort((a, b) => {
+      if (sorts.length === 0) return 0;
+      
+      for (const sort of sorts) {
+        let comparison = 0;
+        
+        switch (sort.field) {
+          case 'name':
+            const aName = (a.firstName || '') + ' ' + (a.lastName || '');
+            const bName = (b.firstName || '') + ' ' + (b.lastName || '');
+            comparison = aName.trim().localeCompare(bName.trim());
+            break;
+          case 'email':
+            const aEmail = a.email || '';
+            const bEmail = b.email || '';
+            comparison = aEmail.localeCompare(bEmail);
+            break;
+          case 'phone':
+            const aPhone = a.phone || '';
+            const bPhone = b.phone || '';
+            comparison = aPhone.localeCompare(bPhone);
+            break;
+          case 'city':
+            const aCity = a.shippingCity || a.billingCity || '';
+            const bCity = b.shippingCity || b.billingCity || '';
+            comparison = aCity.localeCompare(bCity);
+            break;
+          case 'state':
+            const aState = a.shippingState || a.billingState || '';
+            const bState = b.shippingState || b.billingState || '';
+            comparison = aState.localeCompare(bState);
+            break;
+          case 'country':
+            const aCountry = a.shippingCountry || a.billingCountry || '';
+            const bCountry = b.shippingCountry || b.billingCountry || '';
+            comparison = aCountry.localeCompare(bCountry);
+            break;
+          case 'orders':
+            comparison = a.totalOrders - b.totalOrders;
+            break;
+          case 'revenue':
+            comparison = a.totalRevenue - b.totalRevenue;
+            break;
+        }
+        
+        if (comparison !== 0) {
+          return sort.direction === 'asc' ? comparison : -comparison;
+        }
+      }
+      
+      return 0;
+    })
+  } : rawData;
 
   // Debug: Log phone number data when data changes
   useEffect(() => {
@@ -93,25 +204,54 @@ export function CustomersClient() {
   }, [data]);
 
   const handleSort = (field: SortField) => {
-    if (sortBy === field) {
-      // Toggle sort order if clicking the same field
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-    } else {
-      // Set new sort field with default descending order
-      setSortBy(field);
-      setSortOrder('desc');
-    }
-    // Reset to first page when sorting changes
+    setSorts((currentSorts) => {
+      const existingIndex = currentSorts.findIndex(s => s.field === field);
+      
+      if (existingIndex >= 0) {
+        const existing = currentSorts[existingIndex];
+        // Cycle: asc -> desc -> remove
+        if (existing.direction === 'asc') {
+          // Change to desc
+          const newSorts = [...currentSorts];
+          newSorts[existingIndex] = { ...existing, direction: 'desc' };
+          return newSorts;
+        } else {
+          // Remove this sort
+          return currentSorts.filter((_, i) => i !== existingIndex);
+        }
+      } else {
+        // Add new sort (asc by default)
+        return [...currentSorts, { field, direction: 'asc' }];
+      }
+    });
     setPage(0);
   };
 
-  const SortIcon = ({ field }: { field: SortField }) => {
-    if (sortBy !== field) {
-      return <ArrowUpDown className="h-4 w-4 ml-1 opacity-50" />;
-    }
-    return sortOrder === 'asc' 
-      ? <ArrowUp className="h-4 w-4 ml-1" />
-      : <ArrowDown className="h-4 w-4 ml-1" />;
+  const handleFilterChange = (key: keyof typeof filters, value: string) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+    setPage(0);
+  };
+
+  const clearFilters = () => {
+    setFilters({
+      city: '',
+      state: '',
+      country: '',
+      minOrders: '',
+      maxOrders: '',
+      minRevenue: '',
+      maxRevenue: '',
+    });
+    setPage(0);
+  };
+
+  const hasActiveFilters = Object.values(filters).some(v => v !== '');
+
+  const getSortIcon = (field: SortField) => {
+    const sort = sorts.find(s => s.field === field);
+    if (!sort) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-50" />;
+    if (sort.direction === 'asc') return <ArrowUp className="h-3 w-3 ml-1" />;
+    return <ArrowDown className="h-3 w-3 ml-1" />;
   };
 
   const formatCurrency = (value: number) => {
@@ -123,20 +263,143 @@ export function CustomersClient() {
     }).format(value);
   };
 
+  const handleExport = async () => {
+    try {
+      const response = await fetch('/api/export/customers');
+      if (!response.ok) {
+        throw new Error('Failed to export customers');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `customers-${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Export failed:', error);
+      alert('Failed to export customers. Please try again.');
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight">Customers</h2>
-        <p className="text-muted-foreground">
-          View customer information and lifetime value
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Customers</h2>
+          <p className="text-muted-foreground">
+            View customer information and lifetime value
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button 
+            onClick={() => refetch()} 
+            variant="outline" 
+            size="sm"
+            title="Refresh data"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+          <Button onClick={handleExport} variant="outline" size="sm" title="Export CSV">
+            <Download className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>All Customers</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle>All Customers</CardTitle>
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearFilters}
+                className="h-8"
+              >
+                <X className="h-4 w-4 mr-1" />
+                Clear Filters
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
+          {/* Filters */}
+          <div className="mb-6 p-4 border rounded-lg bg-muted/30">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-muted-foreground">City</div>
+                <Input
+                  placeholder="Filter by city"
+                  value={filters.city}
+                  onChange={(e) => handleFilterChange('city', e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-muted-foreground">State</div>
+                <Input
+                  placeholder="Filter by state"
+                  value={filters.state}
+                  onChange={(e) => handleFilterChange('state', e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-muted-foreground">Country</div>
+                <Input
+                  placeholder="Filter by country"
+                  value={filters.country}
+                  onChange={(e) => handleFilterChange('country', e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-muted-foreground">Min Orders</div>
+                <Input
+                  type="number"
+                  placeholder="Min"
+                  value={filters.minOrders}
+                  onChange={(e) => handleFilterChange('minOrders', e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-muted-foreground">Max Orders</div>
+                <Input
+                  type="number"
+                  placeholder="Max"
+                  value={filters.maxOrders}
+                  onChange={(e) => handleFilterChange('maxOrders', e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <div className="text-xs font-medium text-muted-foreground">Min LTV</div>
+                <Input
+                  type="number"
+                  placeholder="Min $"
+                  value={filters.minRevenue}
+                  onChange={(e) => handleFilterChange('minRevenue', e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+            <div className="mt-3 flex gap-2">
+              <div className="space-y-1.5 flex-1">
+                <div className="text-xs font-medium text-muted-foreground">Max LTV</div>
+                <Input
+                  type="number"
+                  placeholder="Max $"
+                  value={filters.maxRevenue}
+                  onChange={(e) => handleFilterChange('maxRevenue', e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+          </div>
           {isLoading ? (
             <div className="space-y-4">
               {[...Array(5)].map((_, i) => (
@@ -146,80 +409,80 @@ export function CustomersClient() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+                <table className="w-full">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-left p-2">
-                        <button
-                          onClick={() => handleSort('name')}
-                          className="flex items-center hover:text-foreground transition-colors"
-                        >
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('name')}
+                      >
+                        <div className="flex items-center">
                           Name
-                          <SortIcon field="name" />
-                        </button>
+                          {getSortIcon('name')}
+                        </div>
                       </th>
-                      <th className="text-left p-2">
-                        <button
-                          onClick={() => handleSort('email')}
-                          className="flex items-center hover:text-foreground transition-colors"
-                        >
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('email')}
+                      >
+                        <div className="flex items-center">
                           Email
-                          <SortIcon field="email" />
-                        </button>
+                          {getSortIcon('email')}
+                        </div>
                       </th>
-                      <th className="text-left p-2">
-                        <button
-                          onClick={() => handleSort('phone')}
-                          className="flex items-center hover:text-foreground transition-colors"
-                        >
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('phone')}
+                      >
+                        <div className="flex items-center">
                           Phone
-                          <SortIcon field="phone" />
-                        </button>
+                          {getSortIcon('phone')}
+                        </div>
                       </th>
-                      <th className="text-left p-2">
-                        <button
-                          onClick={() => handleSort('city')}
-                          className="flex items-center hover:text-foreground transition-colors"
-                        >
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('city')}
+                      >
+                        <div className="flex items-center">
                           City
-                          <SortIcon field="city" />
-                        </button>
+                          {getSortIcon('city')}
+                        </div>
                       </th>
-                      <th className="text-left p-2">
-                        <button
-                          onClick={() => handleSort('state')}
-                          className="flex items-center hover:text-foreground transition-colors"
-                        >
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('state')}
+                      >
+                        <div className="flex items-center">
                           State
-                          <SortIcon field="state" />
-                        </button>
+                          {getSortIcon('state')}
+                        </div>
                       </th>
-                      <th className="text-left p-2">
-                        <button
-                          onClick={() => handleSort('country')}
-                          className="flex items-center hover:text-foreground transition-colors"
-                        >
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('country')}
+                      >
+                        <div className="flex items-center">
                           Country
-                          <SortIcon field="country" />
-                        </button>
+                          {getSortIcon('country')}
+                        </div>
                       </th>
-                      <th className="text-right p-2">
-                        <button
-                          onClick={() => handleSort('orders')}
-                          className="flex items-center justify-end ml-auto hover:text-foreground transition-colors"
-                        >
+                      <th 
+                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('orders')}
+                      >
+                        <div className="flex items-center justify-end">
                           Orders
-                          <SortIcon field="orders" />
-                        </button>
+                          {getSortIcon('orders')}
+                        </div>
                       </th>
-                      <th className="text-right p-2">
-                        <button
-                          onClick={() => handleSort('revenue')}
-                          className="flex items-center justify-end ml-auto hover:text-foreground transition-colors"
-                        >
+                      <th 
+                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('revenue')}
+                      >
+                        <div className="flex items-center justify-end">
                           LTV
-                          <SortIcon field="revenue" />
-                        </button>
+                          {getSortIcon('revenue')}
+                        </div>
                       </th>
                     </tr>
                   </thead>
@@ -237,7 +500,7 @@ export function CustomersClient() {
                       const flag = countryCode ? getCountryFlag(countryCode) : '';
                       return (
                         <tr key={customer.id} className="border-b hover:bg-muted/50 transition-colors">
-                          <td className="p-2 text-foreground align-middle">
+                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">
                             <div className="flex flex-col py-1 min-h-[3rem] justify-center">
                               <Link
                                 href={`/dashboard/customers/${customer.id}`}
@@ -254,32 +517,32 @@ export function CustomersClient() {
                               )}
                             </div>
                           </td>
-                          <td className="p-2 text-foreground align-middle">
+                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">
                             <CopyableText value={customer.email || null}>
                               {customer.email || '—'}
                             </CopyableText>
                           </td>
-                          <td className="p-2 text-foreground align-middle">
+                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">
                             <CopyableText value={customer.phone || null}>
-                              {customer.phone || '—'}
+                              {customer.phone ? formatPhoneNumber(customer.phone) : '—'}
                             </CopyableText>
                           </td>
-                          <td className="p-2 text-foreground align-middle">{city}</td>
-                          <td className="p-2 text-foreground align-middle">{state}</td>
-                          <td className="p-2 text-foreground align-middle">
+                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">{city}</td>
+                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">{state}</td>
+                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">
                             {countryCode ? (
                               <div className="flex items-center gap-1.5">
                                 <span className="text-lg">{flag}</span>
                                 <CopyableText value={countryCode}>
-                                  <span className="text-sm font-mono">{countryCode}</span>
+                                  <span className="text-xs font-mono">{countryCode}</span>
                                 </CopyableText>
                               </div>
                             ) : (
                               '—'
                             )}
                           </td>
-                          <td className="p-2 text-right text-foreground align-middle">{customer.totalOrders}</td>
-                          <td className="p-2 text-right text-foreground align-middle">
+                          <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal align-middle">{customer.totalOrders}</td>
+                          <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal align-middle">
                             <CopyableText value={customer.totalRevenue} copyRawValue>
                               {formatCurrency(customer.totalRevenue)}
                             </CopyableText>

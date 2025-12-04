@@ -6,7 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { ExportButton } from '@/components/dashboard/ExportButton';
+import { Download, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { format, subDays, startOfToday } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
@@ -194,22 +196,22 @@ export function AnalyticsClient() {
     queryFn: () => fetchStores(dateFrom, dateTo),
   });
 
-  const { data: customers, isLoading: customersLoading } = useQuery({
+  const { data: customers, isLoading: customersLoading, refetch: refetchCustomers } = useQuery({
     queryKey: ['customers'],
     queryFn: () => fetchCustomers(),
   });
 
-  const { data: geographic, isLoading: geographicLoading } = useQuery({
+  const { data: geographic, isLoading: geographicLoading, refetch: refetchGeographic } = useQuery({
     queryKey: ['geographic', dateFrom, dateTo],
     queryFn: () => fetchGeographic(dateFrom, dateTo),
   });
 
-  const { data: orderStatus, isLoading: orderStatusLoading } = useQuery({
+  const { data: orderStatus, isLoading: orderStatusLoading, refetch: refetchOrderStatus } = useQuery({
     queryKey: ['orderStatus', dateFrom, dateTo],
     queryFn: () => fetchOrderStatus(dateFrom, dateTo),
   });
 
-  const { data: topSkus, isLoading: topSkusLoading } = useQuery({
+  const { data: topSkus, isLoading: topSkusLoading, refetch: refetchTopSkus } = useQuery({
     queryKey: ['topSkus', dateFrom, dateTo],
     queryFn: () => fetchTopSkus(dateFrom, dateTo),
   });
@@ -219,7 +221,7 @@ export function AnalyticsClient() {
     queryFn: () => fetchSkuProfitability(dateFrom, dateTo),
   });
 
-  const { data: taxReport, isLoading: taxReportLoading } = useQuery({
+  const { data: taxReport, isLoading: taxReportLoading, refetch: refetchTaxReport } = useQuery({
     queryKey: ['taxReport', dateFrom, dateTo],
     queryFn: () => fetchTaxReport(dateFrom, dateTo),
   });
@@ -317,7 +319,44 @@ export function AnalyticsClient() {
         {/* Top Customers */}
         <Card>
           <CardHeader>
-            <CardTitle>Top Customers</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Top Customers</CardTitle>
+              <div className="flex items-center gap-2">
+                <Button 
+                  onClick={() => refetchCustomers()} 
+                  variant="outline" 
+                  size="sm"
+                  title="Refresh data"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      const response = await fetch(`/api/export/analytics?type=customers&from=${dateFrom}&to=${dateTo}`);
+                      if (!response.ok) throw new Error('Export failed');
+                      const blob = await response.blob();
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = `top-customers-${dateFrom}-${dateTo}.csv`;
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                      URL.revokeObjectURL(url);
+                    } catch (error) {
+                      console.error('Export failed:', error);
+                      alert('Failed to export. Please try again.');
+                    }
+                  }}
+                  title="Export CSV"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             {customersLoading ? (
@@ -367,7 +406,44 @@ export function AnalyticsClient() {
         {/* Order Status Breakdown */}
         <Card>
           <CardHeader>
-            <CardTitle>Order Status Breakdown</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle>Order Status Breakdown</CardTitle>
+              <div className="flex items-center gap-2">
+                <Button 
+                  onClick={() => refetchOrderStatus()} 
+                  variant="outline" 
+                  size="sm"
+                  title="Refresh data"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={async () => {
+                    try {
+                      const response = await fetch(`/api/export/analytics?type=status&from=${dateFrom}&to=${dateTo}`);
+                      if (!response.ok) throw new Error('Export failed');
+                      const blob = await response.blob();
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = `order-status-${dateFrom}-${dateTo}.csv`;
+                      document.body.appendChild(link);
+                      link.click();
+                      document.body.removeChild(link);
+                      URL.revokeObjectURL(url);
+                    } catch (error) {
+                      console.error('Export failed:', error);
+                      alert('Failed to export. Please try again.');
+                    }
+                  }}
+                  title="Export CSV"
+                >
+                  <Download className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             {orderStatusLoading ? (
@@ -498,7 +574,44 @@ export function AnalyticsClient() {
       {/* Top SKUs (Revenue Only) */}
       <Card>
         <CardHeader>
-          <CardTitle>Top Selling Products by Revenue</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle>Top Selling Products by Revenue</CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                onClick={() => refetchTopSkus()} 
+                variant="outline" 
+                size="sm"
+                title="Refresh data"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const response = await fetch(`/api/export/analytics?type=skus&from=${dateFrom}&to=${dateTo}`);
+                    if (!response.ok) throw new Error('Export failed');
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `top-skus-${dateFrom}-${dateTo}.csv`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                  } catch (error) {
+                    console.error('Export failed:', error);
+                    alert('Failed to export. Please try again.');
+                  }
+                }}
+                title="Export CSV"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {topSkusLoading ? (
@@ -547,7 +660,44 @@ export function AnalyticsClient() {
       {/* Tax Reporting */}
       <Card>
         <CardHeader>
-          <CardTitle>Sales Tax Report</CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle>Sales Tax Report</CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                onClick={() => refetchTaxReport()} 
+                variant="outline" 
+                size="sm"
+                title="Refresh data"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const response = await fetch(`/api/export/analytics?type=tax&from=${dateFrom}&to=${dateTo}`);
+                    if (!response.ok) throw new Error('Export failed');
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `tax-report-${dateFrom}-${dateTo}.csv`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                  } catch (error) {
+                    console.error('Export failed:', error);
+                    alert('Failed to export. Please try again.');
+                  }
+                }}
+                title="Export CSV"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {taxReportLoading ? (
@@ -634,7 +784,46 @@ export function AnalyticsClient() {
       </Card>
 
       {/* Geographic Breakdown */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold">Geographic Distribution</h3>
+          <div className="flex items-center gap-2">
+            <Button 
+              onClick={() => refetchGeographic()} 
+              variant="outline" 
+              size="sm"
+              title="Refresh data"
+            >
+              <RefreshCw className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={async () => {
+                try {
+                  const response = await fetch(`/api/export/analytics?type=geographic&from=${dateFrom}&to=${dateTo}`);
+                  if (!response.ok) throw new Error('Export failed');
+                  const blob = await response.blob();
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `geographic-analytics-${dateFrom}-${dateTo}.csv`;
+                  document.body.appendChild(link);
+                  link.click();
+                  document.body.removeChild(link);
+                  URL.revokeObjectURL(url);
+                } catch (error) {
+                  console.error('Export failed:', error);
+                  alert('Failed to export. Please try again.');
+                }
+              }}
+              title="Export CSV"
+            >
+              <Download className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader>
             <CardTitle>Sales by Country (Shipping)</CardTitle>
@@ -789,6 +978,7 @@ export function AnalyticsClient() {
             )}
           </CardContent>
         </Card>
+        </div>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { format } from 'date-fns';
+import { Download, RefreshCw } from 'lucide-react';
 import type { CustomOrder, PaginatedResponse, APIResponse } from '@/lib/types';
 
 async function fetchCustomOrders(params: {
@@ -29,7 +30,7 @@ export function CustomOrdersClient() {
   const [page, setPage] = useState(0);
   const limit = 50;
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ['customOrders', page],
     queryFn: () => fetchCustomOrders({ limit, offset: page * limit }),
   });
@@ -56,13 +57,49 @@ export function CustomOrdersClient() {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      const response = await fetch('/api/export/custom-orders');
+      if (!response.ok) {
+        throw new Error('Failed to export custom orders');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `custom-orders-${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Export failed:', error);
+      alert('Failed to export custom orders. Please try again.');
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight">Custom Orders</h2>
-        <p className="text-muted-foreground">
-          Stripe paylinks and invoices
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Custom Orders</h2>
+          <p className="text-muted-foreground">
+            Stripe paylinks and invoices
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button 
+            onClick={() => refetch()} 
+            variant="outline" 
+            size="sm"
+            title="Refresh data"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+          <Button onClick={handleExport} variant="outline" size="sm" title="Export CSV">
+            <Download className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       <Card>

@@ -13,7 +13,7 @@ import Link from 'next/link';
 import type { OrderWithItems, PaginatedResponse, APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Eye, ExternalLink, Package, FileText } from 'lucide-react';
+import { Eye, ExternalLink, Package, FileText, Download, ArrowUpDown, ArrowUp, ArrowDown, RefreshCw } from 'lucide-react';
 
 async function fetchOrders(params: {
   from?: string;
@@ -53,6 +53,10 @@ export function OrdersClient() {
   const [dateTo, setDateTo] = useState<string | undefined>(undefined);
   // Default filter to "paid" status (normalized)
   const [filters, setFilters] = useState<FilterState>({ status: ['paid'] });
+  // Multi-sort state: array of { column, direction }
+  type SortColumn = 'orderNumber' | 'platform' | 'customerName' | 'placedAt' | 'status' | 'totalGross';
+  type SortDirection = 'asc' | 'desc';
+  const [sorts, setSorts] = useState<Array<{ column: SortColumn; direction: SortDirection }>>([]);
   const limit = 50;
 
   // Fetch all available statuses from API
@@ -87,7 +91,7 @@ export function OrdersClient() {
 
   const availablePlatforms = ['woocommerce', 'shopify', 'amazon', 'walmart', 'stripe'];
 
-  const { data, isLoading, error } = useQuery({
+  const { data: rawData, isLoading, error, refetch } = useQuery({
     queryKey: ['orders', page, dateFrom, dateTo, filters.status, filters.platform],
     queryFn: () => fetchOrders({
       from: filters.dateFrom || dateFrom,
@@ -98,6 +102,55 @@ export function OrdersClient() {
       offset: page * limit,
     }),
   });
+
+  // Apply client-side sorting
+  const data = rawData ? {
+    ...rawData,
+    items: [...rawData.items].sort((a, b) => {
+      if (sorts.length === 0) return 0;
+      
+      for (const sort of sorts) {
+        let comparison = 0;
+        
+        switch (sort.column) {
+          case 'orderNumber':
+            const aOrderNum = a.orderNumber || a.externalOrderId || '';
+            const bOrderNum = b.orderNumber || b.externalOrderId || '';
+            comparison = aOrderNum.localeCompare(bOrderNum);
+            break;
+          case 'platform':
+            const aPlatform = a.platform || '';
+            const bPlatform = b.platform || '';
+            comparison = aPlatform.localeCompare(bPlatform);
+            break;
+          case 'customerName':
+            const aCustomer = a.customerName || a.customerEmail || '';
+            const bCustomer = b.customerName || b.customerEmail || '';
+            comparison = aCustomer.localeCompare(bCustomer);
+            break;
+          case 'placedAt':
+            comparison = new Date(a.placedAt).getTime() - new Date(b.placedAt).getTime();
+            break;
+          case 'status':
+            const aStatus = a.status || '';
+            const bStatus = b.status || '';
+            comparison = aStatus.localeCompare(bStatus);
+            break;
+          case 'totalGross':
+            const aTotal = a.totalGross ?? 0;
+            const bTotal = b.totalGross ?? 0;
+            comparison = aTotal - bTotal;
+            break;
+        }
+        
+        if (comparison !== 0) {
+          return sort.direction === 'asc' ? comparison : -comparison;
+        }
+      }
+      
+      return 0;
+    })
+  } : rawData;
 
   const formatCurrency = (value: number | null) => {
     if (value === null) return '—';
@@ -150,6 +203,38 @@ export function OrdersClient() {
     return 'bg-gray-100 text-gray-800 border-gray-300';
   };
 
+  // Handle column sort
+  const handleSort = (column: SortColumn) => {
+    setSorts((currentSorts) => {
+      const existingIndex = currentSorts.findIndex(s => s.column === column);
+      
+      if (existingIndex >= 0) {
+        const existing = currentSorts[existingIndex];
+        // Cycle: asc -> desc -> remove
+        if (existing.direction === 'asc') {
+          // Change to desc
+          const newSorts = [...currentSorts];
+          newSorts[existingIndex] = { ...existing, direction: 'desc' };
+          return newSorts;
+        } else {
+          // Remove this sort
+          return currentSorts.filter((_, i) => i !== existingIndex);
+        }
+      } else {
+        // Add new sort (asc by default)
+        return [...currentSorts, { column, direction: 'asc' }];
+      }
+    });
+  };
+
+  // Get sort icon for a column
+  const getSortIcon = (column: SortColumn) => {
+    const sort = sorts.find(s => s.column === column);
+    if (!sort) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-50" />;
+    if (sort.direction === 'asc') return <ArrowUp className="h-3 w-3 ml-1" />;
+    return <ArrowDown className="h-3 w-3 ml-1" />;
+  };
+
   // Get external order URL
   const getExternalOrderUrl = (order: OrderWithItems): string | null => {
     if (!order.platform) return null;
@@ -176,13 +261,63 @@ export function OrdersClient() {
     return null;
   };
 
+  const handleExport = async () => {
+    try {
+      const queryParams = new URLSearchParams();
+      if (filters.dateFrom || dateFrom) {
+        queryParams.set('from', filters.dateFrom || dateFrom || defaultFrom);
+      }
+      if (filters.dateTo || dateTo) {
+        queryParams.set('to', filters.dateTo || dateTo || defaultTo);
+      }
+      if (filters.status && filters.status.length > 0) {
+        queryParams.set('statuses', filters.status.join(','));
+      }
+      if (filters.platform && filters.platform.length > 0) {
+        queryParams.set('platforms', filters.platform.join(','));
+      }
+
+      const response = await fetch(`/api/export/orders?${queryParams}`);
+      if (!response.ok) {
+        throw new Error('Failed to export orders');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `orders-${new Date().toISOString().split('T')[0]}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      console.error('Export failed:', error);
+      alert('Failed to export orders. Please try again.');
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight">Orders</h2>
-        <p className="text-muted-foreground">
-          View and manage all orders
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">Orders</h2>
+          <p className="text-muted-foreground">
+            View and manage all orders
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button 
+            onClick={() => refetch()} 
+            variant="outline" 
+            size="sm"
+            title="Refresh data"
+          >
+            <RefreshCw className="h-4 w-4" />
+          </Button>
+          <Button onClick={handleExport} variant="outline" size="sm" title="Export CSV">
+            <Download className="h-4 w-4" />
+          </Button>
+        </div>
       </div>
 
       <div className="space-y-4">
@@ -246,13 +381,67 @@ export function OrdersClient() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-left p-2">Order #</th>
-                      <th className="text-left p-2">Source</th>
-                      <th className="text-left p-2">Customer</th>
-                      <th className="text-left p-2">Date</th>
-                      <th className="text-left p-2">Status</th>
-                      <th className="text-right p-2">Total</th>
-                      <th className="text-center p-2 w-12"></th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('orderNumber')}
+                      >
+                        <div className="flex items-center">
+                          Order #
+                          {getSortIcon('orderNumber')}
+                        </div>
+                      </th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('platform')}
+                      >
+                        <div className="flex items-center">
+                          Source
+                          {getSortIcon('platform')}
+                        </div>
+                      </th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('customerName')}
+                      >
+                        <div className="flex items-center">
+                          Customer
+                          {getSortIcon('customerName')}
+                        </div>
+                      </th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('placedAt')}
+                      >
+                        <div className="flex items-center">
+                          Date
+                          {getSortIcon('placedAt')}
+                        </div>
+                      </th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('status')}
+                      >
+                        <div className="flex items-center">
+                          Status
+                          {getSortIcon('status')}
+                        </div>
+                      </th>
+                      <th className="text-right px-1.5 py-1.5 text-xs font-normal">
+                        Total
+                      </th>
+                      <th className="text-right px-1.5 py-1.5 text-xs font-normal">
+                        Margin %
+                      </th>
+                      <th 
+                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('totalGross')}
+                      >
+                        <div className="flex items-center justify-end">
+                          Total
+                          {getSortIcon('totalGross')}
+                        </div>
+                      </th>
+                      <th className="text-center px-1.5 py-1.5 w-12"></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -263,7 +452,7 @@ export function OrdersClient() {
                       
                       return (
                         <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
-                          <td className="p-2 font-mono text-sm text-foreground">
+                          <td className="px-1.5 py-1.5 text-xs font-mono text-foreground font-normal">
                             <Link
                               href={`/dashboard/orders/${order.id}`}
                               className="text-primary hover:underline"
@@ -271,38 +460,50 @@ export function OrdersClient() {
                               {order.orderNumber || order.externalOrderId || `#${order.id}`}
                             </Link>
                           </td>
-                          <td className="p-2">
+                          <td className="px-1.5 py-1.5">
                             <Badge 
-                              className={`${platformInfo.color} border font-semibold min-w-[48px] text-center`}
+                              className={`${platformInfo.color} border font-normal min-w-[48px] text-center text-xs`}
                             >
                               {platformInfo.label}
                             </Badge>
                           </td>
-                          <td className="p-2 text-foreground">
+                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">
                             <CopyableText value={order.customerName || order.customerEmail || null}>
                               {order.customerName || order.customerEmail || '—'}
                             </CopyableText>
                           </td>
-                          <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
-                          <td className="p-2">
-                            <Badge className={`${statusColor} border`}>
+                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
+                          <td className="px-1.5 py-1.5">
+                            <Badge className={`${statusColor} border text-xs font-normal`}>
                               {getStatusLabel(order.status || 'unknown')}
                             </Badge>
                           </td>
-                          <td className="p-2 text-right font-semibold text-foreground">
+                          <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal">
                             <CopyableText value={order.totalGross} copyRawValue>
                               {formatCurrency(order.totalGross)}
                             </CopyableText>
                           </td>
-                          <td className="p-2 text-center">
+                          <td className="px-1.5 py-1.5 text-right">
+                            {order.marginPercent !== undefined ? (
+                              <Badge
+                                variant={order.marginPercent >= 30 ? 'default' : order.marginPercent >= 0 ? 'outline' : 'destructive'}
+                                className={`text-xs font-normal ${order.marginPercent >= 30 ? 'bg-emerald-500' : ''}`}
+                              >
+                                {order.marginPercent.toFixed(1)}%
+                              </Badge>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
+                          </td>
+                          <td className="px-1.5 py-1.5 text-center">
                             <DropdownMenu
                               trigger={
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="h-8 w-8 p-0"
+                                  className="h-7 w-7 p-0"
                                 >
-                                  <Eye className="h-4 w-4" />
+                                  <Eye className="h-3.5 w-3.5" />
                                 </Button>
                               }
                             >

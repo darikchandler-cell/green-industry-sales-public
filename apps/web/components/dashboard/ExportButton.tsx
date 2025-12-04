@@ -61,9 +61,9 @@ export function ExportButton({ data, filename, headers, disabled }: ExportButton
       size="sm"
       onClick={handleExport}
       disabled={disabled || exporting || !data || data.length === 0}
+      title="Export CSV"
     >
-      <Download className="h-4 w-4 mr-2" />
-      {exporting ? 'Exporting...' : 'Export CSV'}
+      <Download className="h-4 w-4" />
     </Button>
   );
 }

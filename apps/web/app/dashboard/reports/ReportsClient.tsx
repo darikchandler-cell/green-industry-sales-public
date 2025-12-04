@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Button } from '@/components/ui/button';
+import { Download, RefreshCw } from 'lucide-react';
 import { format, subDays, startOfToday } from 'date-fns';
 import { 
   TrendingDown, 
@@ -274,27 +276,27 @@ export function ReportsClient() {
   const [dateFrom, setDateFrom] = useState(defaultFrom);
   const [dateTo, setDateTo] = useState(defaultTo);
 
-  const { data: refunds, isLoading: refundsLoading } = useQuery({
+  const { data: refunds, isLoading: refundsLoading, refetch: refetchRefunds } = useQuery({
     queryKey: ['refunds', dateFrom, dateTo],
     queryFn: () => fetchRefunds(dateFrom, dateTo),
   });
 
-  const { data: segmentation, isLoading: segmentationLoading } = useQuery({
+  const { data: segmentation, isLoading: segmentationLoading, refetch: refetchSegmentation } = useQuery({
     queryKey: ['segmentation', dateFrom, dateTo],
     queryFn: () => fetchCustomerSegmentation(dateFrom, dateTo),
   });
 
-  const { data: platformComparison, isLoading: platformLoading } = useQuery({
+  const { data: platformComparison, isLoading: platformLoading, refetch: refetchPlatform } = useQuery({
     queryKey: ['platformComparison', dateFrom, dateTo],
     queryFn: () => fetchPlatformComparison(dateFrom, dateTo),
   });
 
-  const { data: catalog, isLoading: catalogLoading } = useQuery({
+  const { data: catalog, isLoading: catalogLoading, refetch: refetchCatalog } = useQuery({
     queryKey: ['catalog'],
     queryFn: () => fetchCatalog(),
   });
 
-  const { data: syncStatus, isLoading: syncLoading } = useQuery({
+  const { data: syncStatus, isLoading: syncLoading, refetch: refetchSyncStatus } = useQuery({
     queryKey: ['syncStatus'],
     queryFn: () => fetchSyncStatus(),
     refetchInterval: 30000, // Refresh every 30 seconds
@@ -340,10 +342,47 @@ export function ReportsClient() {
       {/* Refund & Fulfillment Analysis */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingDown className="h-5 w-5" />
-            Refund & Order Fulfillment Analysis
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <TrendingDown className="h-5 w-5" />
+              Refund & Order Fulfillment Analysis
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                onClick={() => refetchRefunds()} 
+                variant="outline" 
+                size="sm"
+                title="Refresh data"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const response = await fetch(`/api/export/reports?type=refunds&from=${dateFrom}&to=${dateTo}`);
+                    if (!response.ok) throw new Error('Export failed');
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `refunds-report-${dateFrom}-${dateTo}.csv`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                  } catch (error) {
+                    console.error('Export failed:', error);
+                    alert('Failed to export. Please try again.');
+                  }
+                }}
+                title="Export CSV"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {refundsLoading ? (
@@ -412,10 +451,47 @@ export function ReportsClient() {
       {/* Customer Segmentation */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Customer Segmentation
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Users className="h-5 w-5" />
+              Customer Segmentation
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                onClick={() => refetchSegmentation()} 
+                variant="outline" 
+                size="sm"
+                title="Refresh data"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const response = await fetch(`/api/export/reports?type=segmentation&from=${dateFrom}&to=${dateTo}`);
+                    if (!response.ok) throw new Error('Export failed');
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `customer-segmentation-${dateFrom}-${dateTo}.csv`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                  } catch (error) {
+                    console.error('Export failed:', error);
+                    alert('Failed to export. Please try again.');
+                  }
+                }}
+                title="Export CSV"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {segmentationLoading ? (
@@ -463,10 +539,47 @@ export function ReportsClient() {
       {/* Platform Comparison */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Store className="h-5 w-5" />
-            Platform & Store Performance
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Store className="h-5 w-5" />
+              Platform & Store Performance
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                onClick={() => refetchPlatform()} 
+                variant="outline" 
+                size="sm"
+                title="Refresh data"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const response = await fetch(`/api/export/reports?type=platform&from=${dateFrom}&to=${dateTo}`);
+                    if (!response.ok) throw new Error('Export failed');
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `platform-comparison-${dateFrom}-${dateTo}.csv`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                  } catch (error) {
+                    console.error('Export failed:', error);
+                    alert('Failed to export. Please try again.');
+                  }
+                }}
+                title="Export CSV"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {platformLoading ? (
@@ -559,10 +672,47 @@ export function ReportsClient() {
       {/* Catalog Analysis */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Package className="h-5 w-5" />
-            Product Catalog Analysis
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <Package className="h-5 w-5" />
+              Product Catalog Analysis
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                onClick={() => refetchCatalog()} 
+                variant="outline" 
+                size="sm"
+                title="Refresh data"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const response = await fetch(`/api/export/reports?type=catalog`);
+                    if (!response.ok) throw new Error('Export failed');
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `catalog-report-${new Date().toISOString().split('T')[0]}.csv`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                  } catch (error) {
+                    console.error('Export failed:', error);
+                    alert('Failed to export. Please try again.');
+                  }
+                }}
+                title="Export CSV"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {catalogLoading ? (
@@ -729,10 +879,47 @@ export function ReportsClient() {
       {/* Sync Status Monitoring */}
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertCircle className="h-5 w-5" />
-            Sync Status & Health Monitoring
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5" />
+              Sync Status & Health Monitoring
+            </CardTitle>
+            <div className="flex items-center gap-2">
+              <Button 
+                onClick={() => refetchSyncStatus()} 
+                variant="outline" 
+                size="sm"
+                title="Refresh data"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    const response = await fetch(`/api/export/reports?type=sync`);
+                    if (!response.ok) throw new Error('Export failed');
+                    const blob = await response.blob();
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `sync-status-${new Date().toISOString().split('T')[0]}.csv`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                  } catch (error) {
+                    console.error('Export failed:', error);
+                    alert('Failed to export. Please try again.');
+                  }
+                }}
+                title="Export CSV"
+              >
+                <Download className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           {syncLoading ? (
