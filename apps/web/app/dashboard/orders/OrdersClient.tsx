@@ -12,6 +12,8 @@ import { format, subDays, startOfToday } from 'date-fns';
 import Link from 'next/link';
 import type { OrderWithItems, PaginatedResponse, APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
+import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { Eye, ExternalLink, Package, FileText } from 'lucide-react';
 
 async function fetchOrders(params: {
   from?: string;
@@ -49,7 +51,8 @@ export function OrdersClient() {
   const [page, setPage] = useState(0);
   const [dateFrom, setDateFrom] = useState<string | undefined>(undefined);
   const [dateTo, setDateTo] = useState<string | undefined>(undefined);
-  const [filters, setFilters] = useState<FilterState>({});
+  // Default filter to "Paid" status
+  const [filters, setFilters] = useState<FilterState>({ status: ['Paid'] });
   const limit = 50;
 
   // Get unique statuses and platforms from data for filter options
@@ -83,6 +86,66 @@ export function OrdersClient() {
       style: 'currency',
       currency: 'USD',
     }).format(value);
+  };
+
+  // Get platform label and color
+  const getPlatformInfo = (platform: string | null | undefined) => {
+    switch (platform?.toLowerCase()) {
+      case 'woocommerce':
+        return { label: 'WOO', color: 'bg-purple-600 text-white border-purple-700' };
+      case 'shopify':
+        return { label: 'SHOP', color: 'bg-green-600 text-white border-green-700' };
+      case 'walmart':
+        return { label: 'WMT', color: 'bg-blue-600 text-white border-blue-700' };
+      case 'amazon':
+        return { label: 'AMZ', color: 'bg-orange-600 text-white border-orange-700' };
+      default:
+        return { label: '—', color: 'bg-gray-100 text-gray-800 border-gray-300' };
+    }
+  };
+
+  // Get status color
+  const getStatusColor = (status: string) => {
+    const statusLower = status.toLowerCase();
+    if (statusLower.includes('paid') || statusLower.includes('completed') || statusLower === 'fulfilled') {
+      return 'bg-green-100 text-green-800 border-green-300';
+    }
+    if (statusLower.includes('pending') || statusLower.includes('processing')) {
+      return 'bg-yellow-100 text-yellow-800 border-yellow-300';
+    }
+    if (statusLower.includes('cancelled') || statusLower.includes('canceled') || statusLower.includes('refunded')) {
+      return 'bg-red-100 text-red-800 border-red-300';
+    }
+    if (statusLower.includes('shipped') || statusLower.includes('delivered')) {
+      return 'bg-blue-100 text-blue-800 border-blue-300';
+    }
+    return 'bg-gray-100 text-gray-800 border-gray-300';
+  };
+
+  // Get external order URL
+  const getExternalOrderUrl = (order: OrderWithItems): string | null => {
+    if (!order.platform) return null;
+    
+    const platform = order.platform.toLowerCase();
+    const orderNumber = order.orderNumber || order.externalOrderId;
+    
+    if (platform === 'shopify') {
+      // Shopify admin URL format: https://{store}.myshopify.com/admin/orders/{order_id}
+      // We'd need store domain from store config, but for now return null
+      return null;
+    }
+    if (platform === 'woocommerce') {
+      // WooCommerce admin URL format: {store_url}/wp-admin/post.php?post={order_id}&action=edit
+      // We'd need store URL from store config, but for now return null
+      return null;
+    }
+    if (platform === 'amazon') {
+      return `https://sellercentral.amazon.com/orders-v3/order/${orderNumber}`;
+    }
+    if (platform === 'walmart') {
+      return `https://seller.walmart.com/orders/${orderNumber}`;
+    }
+    return null;
   };
 
   return (
@@ -151,39 +214,99 @@ export function OrdersClient() {
                   <thead>
                     <tr className="border-b">
                       <th className="text-left p-2">Order #</th>
+                      <th className="text-left p-2">Source</th>
                       <th className="text-left p-2">Customer</th>
                       <th className="text-left p-2">Date</th>
                       <th className="text-left p-2">Status</th>
                       <th className="text-right p-2">Total</th>
+                      <th className="text-center p-2 w-12"></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items.map((order) => (
-                      <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
-                        <td className="p-2 font-mono text-sm text-foreground">
-                          <Link
-                            href={`/dashboard/orders/${order.id}`}
-                            className="text-primary hover:underline"
-                          >
-                            {order.orderNumber || order.externalOrderId || `#${order.id}`}
-                          </Link>
-                        </td>
-                        <td className="p-2 text-foreground">
-                          <CopyableText value={order.customerName || order.customerEmail || null}>
-                            {order.customerName || order.customerEmail || '—'}
-                          </CopyableText>
-                        </td>
-                        <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
-                        <td className="p-2">
-                          <Badge variant="outline">{order.status || 'unknown'}</Badge>
-                        </td>
-                        <td className="p-2 text-right font-semibold text-foreground">
-                          <CopyableText value={order.totalGross} copyRawValue>
-                            {formatCurrency(order.totalGross)}
-                          </CopyableText>
-                        </td>
-                      </tr>
-                    ))}
+                    {data.items.map((order) => {
+                      const platformInfo = getPlatformInfo(order.platform);
+                      const statusColor = getStatusColor(order.status || 'unknown');
+                      const externalUrl = getExternalOrderUrl(order);
+                      
+                      return (
+                        <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
+                          <td className="p-2 font-mono text-sm text-foreground">
+                            <Link
+                              href={`/dashboard/orders/${order.id}`}
+                              className="text-primary hover:underline"
+                            >
+                              {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                            </Link>
+                          </td>
+                          <td className="p-2">
+                            <Badge 
+                              className={`${platformInfo.color} border font-semibold min-w-[48px] text-center`}
+                            >
+                              {platformInfo.label}
+                            </Badge>
+                          </td>
+                          <td className="p-2 text-foreground">
+                            <CopyableText value={order.customerName || order.customerEmail || null}>
+                              {order.customerName || order.customerEmail || '—'}
+                            </CopyableText>
+                          </td>
+                          <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
+                          <td className="p-2">
+                            <Badge className={`${statusColor} border`}>
+                              {order.status || 'unknown'}
+                            </Badge>
+                          </td>
+                          <td className="p-2 text-right font-semibold text-foreground">
+                            <CopyableText value={order.totalGross} copyRawValue>
+                              {formatCurrency(order.totalGross)}
+                            </CopyableText>
+                          </td>
+                          <td className="p-2 text-center">
+                            <DropdownMenu
+                              trigger={
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-8 w-8 p-0"
+                                >
+                                  <Eye className="h-4 w-4" />
+                                </Button>
+                              }
+                            >
+                              <DropdownMenuItem
+                                onClick={() => window.open(`/dashboard/orders/${order.id}`, '_blank')}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <FileText className="h-4 w-4" />
+                                  <span>Order Details</span>
+                                </div>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => {
+                                  // Scroll to items section on order detail page
+                                  window.open(`/dashboard/orders/${order.id}#items`, '_blank');
+                                }}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <Package className="h-4 w-4" />
+                                  <span>View Items</span>
+                                </div>
+                              </DropdownMenuItem>
+                              {externalUrl && (
+                                <DropdownMenuItem
+                                  onClick={() => window.open(externalUrl, '_blank')}
+                                >
+                                  <div className="flex items-center gap-2">
+                                    <ExternalLink className="h-4 w-4" />
+                                    <span>View in {order.platform === 'amazon' ? 'Seller Central' : order.platform === 'walmart' ? 'Walmart Seller' : order.platform}</span>
+                                  </div>
+                                </DropdownMenuItem>
+                              )}
+                            </DropdownMenu>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

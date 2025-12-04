@@ -13,6 +13,8 @@ import type { Order, OrderItem, OrderWithItems, PaginatedResponse } from '@/lib/
 // Ensure this route uses Node.js runtime (not Edge) for Neon compatibility
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+// Increase timeout to 30 seconds for Vercel Pro plan (default is 10s for Hobby)
+export const maxDuration = 30;
 
 const querySchema = z.object({
   from: z.string().optional(),
@@ -35,6 +37,8 @@ export async function GET(request: NextRequest) {
   const authResponse = await protectAPI(request);
   if (authResponse) return authResponse;
 
+  const requestStartTime = Date.now();
+  
   try {
     // Validate connection string exists (but don't test connection - let queries handle errors)
     const connectionString = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
@@ -77,9 +81,10 @@ export async function GET(request: NextRequest) {
         o.customer_name as "customerName", o.shipping_country as "shippingCountry",
         o.shipping_state as "shippingState", o.shipping_city as "shippingCity",
         o.shipping_postcode as "shippingPostcode", o.created_at as "createdAt",
-        o.updated_row_at as "updatedRowAt"
+        o.updated_row_at as "updatedRowAt", s.platform
       FROM orders o
       LEFT JOIN order_items oi ON oi.order_id = o.id
+      LEFT JOIN stores s ON s.id = o.store_id
       WHERE 1=1
     `;
 
@@ -167,40 +172,98 @@ export async function GET(request: NextRequest) {
       paramIndex++;
     }
 
-    // Get total count (before adding LIMIT/OFFSET)
-    // Count distinct orders using the same WHERE conditions
-    const countSql = `SELECT COUNT(DISTINCT o.id) as count FROM (${sql}) as subquery`;
-    const countResult = await queryOne<{ count: string }>(countSql, queryParams);
+    // Optimize COUNT query - use COUNT(DISTINCT) directly instead of subquery
+    // Build count query by replacing SELECT clause and removing ORDER BY/LIMIT
+    // This avoids subquery overhead while maintaining the same WHERE conditions
+    const countSql = sql
+      .replace(
+        /SELECT DISTINCT[\s\S]*?FROM orders o/,
+        'SELECT COUNT(DISTINCT o.id) as count FROM orders o'
+      )
+      .replace(/\s+ORDER BY[\s\S]*$/, ''); // Remove any ORDER BY clause if present
+    
+    // Get orders with pagination (build query params for orders query separately)
+    const ordersSql = sql + ` ORDER BY o.placed_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
+    const ordersQueryParams = [...queryParams, params.limit, params.offset];
+
+    // Execute count and orders queries in parallel for better performance
+    const countStartTime = Date.now();
+    const ordersStartTime = Date.now();
+    
+    const [countResult, orders] = await Promise.all([
+      // Count query with timeout protection
+      Promise.race([
+        queryOne<{ count: string }>(countSql, queryParams),
+        new Promise<null>((_, reject) =>
+          setTimeout(() => reject(new Error('Count query timeout (10s)')), 10000)
+        ),
+      ]),
+      // Orders query with timeout protection
+      Promise.race([
+        query<Order>(ordersSql, ordersQueryParams),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Orders query timeout (15s)')), 15000)
+        ),
+      ]),
+    ]);
+    
+    const countDuration = Date.now() - countStartTime;
+    const ordersDuration = Date.now() - ordersStartTime;
     const total = parseInt(countResult?.count || '0');
 
-    // Get orders with pagination
-    sql += ` ORDER BY o.placed_at DESC LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
-    queryParams.push(params.limit, params.offset);
-
-    const orders = await query<Order>(sql, queryParams);
-
-    // Get items for each order
-    const ordersWithItems: OrderWithItems[] = await Promise.all(
-      orders.map(async (order) => {
-        const items = await query<OrderItem>(
+    // Fix N+1 problem: Fetch all items for all orders in a single query
+    const orderIds = orders.map(o => o.id);
+    let items: OrderItem[] = [];
+    
+    if (orderIds.length > 0) {
+      // Execute items query with timeout protection
+      const itemsStartTime = Date.now();
+      items = await Promise.race([
+        query<OrderItem>(
           `SELECT
             id, order_id as "orderId", raw_sku as "rawSku",
             normalized_sku as "normalizedSku", title, quantity,
             price_per_unit as "pricePerUnit", line_subtotal as "lineSubtotal",
             line_total as "lineTotal", created_at as "createdAt"
           FROM order_items
-          WHERE order_id = $1
-          ORDER BY id`,
-          [order.id]
-        );
+          WHERE order_id = ANY($1::bigint[])
+          ORDER BY order_id, id`,
+          [orderIds]
+        ),
+        new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('Items query timeout (10s)')), 10000)
+        ),
+      ]);
+      const itemsDuration = Date.now() - itemsStartTime;
+      
+      logger.info('Orders API query performance', {
+        context: 'api.orders',
+        countDuration: `${countDuration}ms`,
+        ordersDuration: `${ordersDuration}ms`,
+        itemsDuration: `${itemsDuration}ms`,
+        orderCount: orders.length,
+        itemCount: items.length,
+      });
+    }
+    
+    // Group items by order_id
+    const itemsByOrderId = new Map<number, OrderItem[]>();
+    for (const item of items) {
+      const orderId = item.orderId;
+      if (!itemsByOrderId.has(orderId)) {
+        itemsByOrderId.set(orderId, []);
+      }
+      itemsByOrderId.get(orderId)!.push(item);
+    }
+    
+    // Combine orders with their items
+    const ordersWithItems: OrderWithItems[] = orders.map(order => ({
+      ...order,
+      items: itemsByOrderId.get(order.id) || [],
+    }));
 
-        return {
-          ...order,
-          items,
-        };
-      })
-    );
-
+    const totalDuration = Date.now() - requestStartTime;
+    
     const response: PaginatedResponse<OrderWithItems> = {
       items: ordersWithItems,
       total,
@@ -208,11 +271,22 @@ export async function GET(request: NextRequest) {
       offset: params.offset,
     };
 
+    logger.info('Orders API request completed', {
+      context: 'api.orders',
+      totalDuration: `${totalDuration}ms`,
+      orderCount: ordersWithItems.length,
+      total,
+      limit: params.limit,
+      offset: params.offset,
+    });
+
     return NextResponse.json({
       success: true,
       data: response,
     });
   } catch (error) {
+    const totalDuration = Date.now() - requestStartTime;
+    
     // Log full error details for debugging
     const isDevelopment = process.env.NODE_ENV === 'development';
     const errorDetails = error instanceof Error ? {
@@ -226,6 +300,8 @@ export async function GET(request: NextRequest) {
     logger.error('Error fetching orders', error instanceof Error ? error : undefined, {
       context: 'api.orders',
       errorDetails,
+      totalDuration: `${totalDuration}ms`,
+      requestUrl: request.url,
     });
     
     // Handle validation errors
@@ -236,9 +312,10 @@ export async function GET(request: NextRequest) {
       );
     }
     
-    // Check if it's a database connection error
+    // Check if it's a database connection error or timeout
     const errorMessage = error instanceof Error ? error.message : 'Failed to fetch orders';
     const errorCode = (error as any)?.code;
+    const isTimeout = errorMessage.includes('timeout') || errorMessage.includes('Timeout');
     
     const isDatabaseError = errorCode === 'MISSING_ENV_VAR' ||
                            errorCode === 'INVALID_CONNECTION_STRING' ||
@@ -254,7 +331,9 @@ export async function GET(request: NextRequest) {
     
     // Determine appropriate HTTP status code
     let statusCode = 500;
-    if (errorCode === 'MISSING_ENV_VAR' || errorCode === 'INVALID_CONNECTION_STRING') {
+    if (isTimeout) {
+      statusCode = 504; // Gateway Timeout
+    } else if (errorCode === 'MISSING_ENV_VAR' || errorCode === 'INVALID_CONNECTION_STRING') {
       statusCode = 503; // Service Unavailable
     } else if (errorCode === 'CONNECTION_FAILED') {
       statusCode = 503;
@@ -266,7 +345,15 @@ export async function GET(request: NextRequest) {
     let userMessage = 'Failed to fetch orders';
     let recoverySteps: string[] = [];
     
-    if (isDatabaseError) {
+    if (isTimeout) {
+      userMessage = 'Request timed out. The query took too long to execute.';
+      recoverySteps = [
+        'Try reducing the limit parameter (e.g., limit=25 instead of 50)',
+        'Add date filters to narrow the query scope',
+        'Check if your database is experiencing high load',
+        'Try again in a few moments',
+      ];
+    } else if (isDatabaseError) {
       if (errorCode === 'MISSING_ENV_VAR') {
         userMessage = 'Database configuration is missing.';
         recoverySteps = [

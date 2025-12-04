@@ -144,9 +144,12 @@ async function initializeConnection(): Promise<ReturnType<typeof neon>> {
   // Create Neon client (stateless, no actual connection is made)
   // Errors will only occur when we actually execute a query
   try {
+    // In development, allow caching for better performance
+    // In production, use no-store for fresh data
+    const isDevelopment = process.env.NODE_ENV === 'development';
     sql = neon(connectionString, {
       fetchOptions: {
-        cache: 'no-store',
+        cache: isDevelopment ? 'default' : 'no-store',
       },
     });
     
