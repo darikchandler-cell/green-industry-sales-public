@@ -63,3 +63,4 @@ echo ""
 echo "Use logWithFallback() helper for gradual migration"
 echo "Example: Replace console.log('message', data) with logWithFallback('info', 'message', data)"
 
+

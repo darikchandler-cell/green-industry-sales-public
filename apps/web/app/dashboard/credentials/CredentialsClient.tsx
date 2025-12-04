@@ -22,6 +22,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Select } from '@/components/ui/select';
 import { toast } from 'sonner';
 
 interface Credential {
@@ -573,7 +574,7 @@ export function CredentialsClient() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Environment</label>
-              <select
+              <Select
                 value={(formData.metadata?.environment as string) || 'production'}
                 onChange={(e) =>
                   setFormData({
@@ -581,11 +582,11 @@ export function CredentialsClient() {
                     metadata: { ...formData.metadata, environment: e.target.value },
                   })
                 }
-                className="w-full px-3 py-2 border rounded-md bg-background"
+                className="w-full"
               >
                 <option value="sandbox">Sandbox</option>
                 <option value="production">Production</option>
-              </select>
+              </Select>
             </div>
           </>
         );
@@ -699,7 +700,7 @@ export function CredentialsClient() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Region</label>
-              <select
+              <Select
                 value={currentRegion}
                 onChange={(e) =>
                   setFormData({
@@ -707,7 +708,7 @@ export function CredentialsClient() {
                     metadata: { ...formData.metadata, region: e.target.value },
                   })
                 }
-                className="w-full px-3 py-2 border rounded-md bg-background"
+                className="w-full"
               >
                 <option value="us-east-1">US East (N. Virginia) - us-east-1</option>
                 <option value="us-west-2">US West (Oregon) - us-west-2</option>
@@ -715,7 +716,7 @@ export function CredentialsClient() {
                 <option value="eu-central-1">Europe (Frankfurt) - eu-central-1</option>
                 <option value="ap-southeast-1">Asia Pacific (Singapore) - ap-southeast-1</option>
                 <option value="ap-northeast-1">Asia Pacific (Tokyo) - ap-northeast-1</option>
-              </select>
+              </Select>
               <p className="text-xs text-muted-foreground mt-1">
                 Select the AWS region for your Amazon SP-API endpoint. North America stores typically use us-east-1.
               </p>
@@ -838,17 +839,17 @@ export function CredentialsClient() {
           <button
             onClick={() => syncMutation.mutate()}
             disabled={syncMutation.isPending}
-            className="flex items-center gap-2 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/90 transition-colors disabled:opacity-50"
+            className="flex items-center justify-center px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/90 transition-colors disabled:opacity-50"
+            aria-label={syncMutation.isPending ? 'Syncing...' : 'Sync Now'}
           >
             <RefreshCw className={`h-5 w-5 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
-            {syncMutation.isPending ? 'Syncing...' : 'Sync Now'}
           </button>
           <button
             onClick={() => setShowCreateForm(true)}
-            className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+            className="flex items-center justify-center px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+            aria-label="Add Credential"
           >
             <Plus className="h-5 w-5" />
-            Add Credential
           </button>
         </div>
       </div>
@@ -891,7 +892,7 @@ export function CredentialsClient() {
             )}
             <div>
               <label className="block text-sm font-medium mb-1">Provider Type</label>
-              <select
+              <Select
                 value={formData.providerType}
                 onChange={(e) => {
                   const newProviderType = e.target.value;
@@ -910,7 +911,7 @@ export function CredentialsClient() {
                     setFormData({ ...formData, providerType: newProviderType, credentials: {}, metadata: {} });
                   }
                 }}
-                className="w-full px-3 py-2 border rounded-md bg-background"
+                className="w-full"
                 disabled={!!editingId}
               >
                 <option value="woocommerce">WooCommerce</option>
@@ -919,7 +920,7 @@ export function CredentialsClient() {
                 <option value="amazon">Amazon</option>
                 <option value="shippo">Shippo</option>
                 <option value="stripe">Stripe</option>
-              </select>
+              </Select>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1">Name</label>
@@ -965,7 +966,7 @@ export function CredentialsClient() {
               </button>
               <button
                 onClick={handleCancel}
-                className="px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors"
+                className="px-4 py-2 border border-border rounded-lg hover:bg-muted transition-colors"
               >
                 Cancel
               </button>
@@ -1080,7 +1081,7 @@ export function CredentialsClient() {
                 return (
                   <div
                     key={cred.id}
-                    className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-accent/50 transition-colors"
+                    className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 transition-colors"
                   >
                     <div className="flex-1">
                       <div className="flex items-center gap-2">

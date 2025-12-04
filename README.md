@@ -26,6 +26,49 @@ A comprehensive sales intelligence platform that aggregates order data from mult
 - **Frontend**: Next.js 14+ with Tailwind CSS
 - **Security**: All secrets in environment variables, parameterized SQL queries, API token authentication
 
+## Quick Start
+
+### Local Development
+
+1. **Verify your setup:**
+   ```bash
+   npm run verify:local
+   ```
+
+2. **Start both servers:**
+   ```bash
+   npm run dev:all
+   ```
+   Or start individually:
+   ```bash
+   # Terminal 1: Backend
+   npm run dev:backend
+   
+   # Terminal 2: Frontend
+   npm run dev:web
+   ```
+
+3. **Access your app:**
+   - Frontend: http://localhost:3003
+   - Backend API: http://localhost:3002
+
+**For complete local development guide, see:** [LOCAL_DEVELOPMENT_WORKFLOW.md](./LOCAL_DEVELOPMENT_WORKFLOW.md)
+
+### Deploy to Vercel
+
+1. **Run pre-deployment checks:**
+   ```bash
+   npm run pre-deploy
+   ```
+
+2. **Push to main branch:**
+   ```bash
+   git push origin main
+   ```
+   Vercel will automatically deploy.
+
+**For complete deployment guide, see:** [VERCEL_DEPLOYMENT_GUIDE.md](./VERCEL_DEPLOYMENT_GUIDE.md)
+
 ## Prerequisites
 
 - Node.js 18+
@@ -118,13 +161,13 @@ API_AUTH_TOKEN=your-secure-random-token-here
 
 # AWS Configuration
 AWS_REGION=us-west-2
-CORS_ORIGIN=http://localhost:3000
+CORS_ORIGIN=http://localhost:3003
 ```
 
 #### `apps/web/.env.local`
 
 ```bash
-NEXT_PUBLIC_API_BASE_URL=http://localhost:3001
+NEXT_PUBLIC_API_BASE_URL=http://localhost:3002
 ```
 
 ### 5. Local Development
@@ -136,7 +179,7 @@ cd apps/backend
 npm run dev
 ```
 
-API will be available at `http://localhost:3001`
+API will be available at `http://localhost:3002`
 
 #### Frontend
 
@@ -145,7 +188,7 @@ cd apps/web
 npm run dev
 ```
 
-Frontend will be available at `http://localhost:3000`
+Frontend will be available at `http://localhost:3003`
 
 ### 6. Test Order Sync
 
@@ -231,15 +274,15 @@ Get SKU details with aggregated stats.
 ```bash
 # Get orders
 curl -H "Authorization: Bearer your-token" \
-  "http://localhost:3001/orders?from=2024-01-01&to=2024-01-31"
+  "http://localhost:3002/orders?from=2024-01-01&to=2024-01-31"
 
 # Search SKUs
 curl -H "Authorization: Bearer your-token" \
-  "http://localhost:3001/sku/search?q=P2C"
+  "http://localhost:3002/sku/search?q=P2C"
 
 # Get metrics
 curl -H "Authorization: Bearer your-token" \
-  "http://localhost:3001/metrics/summary?from=2024-01-01&to=2024-01-31"
+  "http://localhost:3002/metrics/summary?from=2024-01-01&to=2024-01-31"
 ```
 
 ## AWS Lambda Deployment
@@ -285,6 +328,37 @@ Set up a cron job or scheduled Lambda to run this daily.
 - ✅ Unique IDs (UUIDs) for all records
 - ✅ Foreign key constraints for data integrity
 
+## Development Workflow
+
+### Local Development
+
+- **[LOCAL_DEVELOPMENT_WORKFLOW.md](./LOCAL_DEVELOPMENT_WORKFLOW.md)** - Complete guide for local development
+- **[PRE_DEPLOYMENT_CHECKLIST.md](./PRE_DEPLOYMENT_CHECKLIST.md)** - Checklist before deploying
+- **[VERCEL_DEPLOYMENT_GUIDE.md](./VERCEL_DEPLOYMENT_GUIDE.md)** - Step-by-step Vercel deployment
+- **[VERCEL_ENV_VARS.md](./VERCEL_ENV_VARS.md)** - Environment variable mapping
+
+### Available Scripts
+
+```bash
+# Development
+npm run dev:all          # Start both backend and frontend
+npm run dev:backend       # Start backend only (port 3002)
+npm run dev:web           # Start frontend only (port 3003)
+
+# Verification
+npm run verify:local      # Verify local setup is correct
+npm run pre-deploy        # Run pre-deployment checks
+
+# Building
+npm run build:all         # Build both apps
+npm run build:backend     # Build backend only
+npm run build:web          # Build frontend only
+
+# Testing
+npm run typecheck         # Type check both apps
+npm run test:local        # Run backend tests
+```
+
 ## Project Structure
 
 ```
@@ -308,6 +382,8 @@ green-industry-sales/
 │       ├── components/         # React components
 │       └── lib/                # API client
 ├── scripts/
+│   ├── verify-local.sh         # Local setup verification
+│   ├── pre-deploy-check.sh     # Pre-deployment checks
 │   ├── setup-neon.sh          # Neon database setup
 │   ├── setup-aws.sh           # AWS resources setup
 │   └── README.md              # Setup instructions

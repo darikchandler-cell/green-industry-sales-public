@@ -9,8 +9,6 @@
  */
 
 import fetch from 'node-fetch';
-import { SignatureV4 } from '@aws-sdk/signature-v4';
-import { HttpRequest } from '@aws-sdk/protocol-http';
 import { logger } from '../utils/logger.js';
 import type { StoreAmazonConfig } from '../config.js';
 import type { Order, OrderItem } from '../models.js';
@@ -123,73 +121,14 @@ function getSPApiEndpoint(region: string): string {
 }
 
 /**
- * Sign SP-API request with AWS Signature V4
+ * Create SP-API request headers
+ * 
+ * SP-API requires x-amz-access-token header (Authorization Bearer is optional)
  */
-async function signRequest(
-  url: string,
-  method: string,
-  accessToken: string,
-  awsAccessKeyId?: string,
-  awsSecretAccessKey?: string,
-  iamRoleArn?: string
-): Promise<RequestInit> {
-  // If AWS credentials are not provided, use basic auth (may fail but allows testing)
-  if (!awsAccessKeyId || !awsSecretAccessKey) {
-    return {
-      method,
-      headers: {
-        'Authorization': `Bearer ${accessToken}`,
-        'x-amz-access-token': accessToken,
-        'Content-Type': 'application/json',
-      },
-    };
-  }
-
-  // Parse URL to get host and path
-  const urlObj = new URL(url);
-  const host = urlObj.hostname;
-  const path = urlObj.pathname + urlObj.search;
-  
-  // Determine AWS region from endpoint
-  // sellingpartnerapi-na.amazon.com -> us-east-1
-  // sellingpartnerapi-eu.amazon.com -> eu-west-1
-  // sellingpartnerapi-fe.amazon.com -> us-west-2 (or ap-southeast-1)
-  let awsRegion = 'us-east-1';
-  if (host.includes('-eu.')) {
-    awsRegion = 'eu-west-1';
-  } else if (host.includes('-fe.')) {
-    awsRegion = 'us-west-2';
-  }
-
-  // Create HTTP request
-  const request = new HttpRequest({
-    method,
-    protocol: urlObj.protocol,
-    hostname: host,
-    path,
-    headers: {
-      'host': host,
-      'x-amz-access-token': accessToken,
-      'Content-Type': 'application/json',
-    },
-  });
-
-  // Sign the request
-  const signer = new SignatureV4({
-    credentials: {
-      accessKeyId: awsAccessKeyId,
-      secretAccessKey: awsSecretAccessKey,
-    },
-    region: awsRegion,
-    service: 'execute-api',
-  });
-
-  const signedRequest = await signer.sign(request);
-
-  // Convert to fetch-compatible format
+function createRequestHeaders(accessToken: string): Record<string, string> {
   return {
-    method: signedRequest.method,
-    headers: signedRequest.headers as Record<string, string>,
+    'x-amz-access-token': accessToken,
+    'Content-Type': 'application/json',
   };
 }
 
@@ -199,9 +138,6 @@ async function signRequest(
 async function fetchAmazonOrdersPage(
   store: StoreAmazonConfig,
   accessToken: string,
-  awsAccessKeyId?: string,
-  awsSecretAccessKey?: string,
-  iamRoleArn?: string,
   createdAfter?: Date,
   createdBefore?: Date,
   nextToken?: string
@@ -227,17 +163,13 @@ async function fetchAmazonOrdersPage(
     url.searchParams.set('MaxResultsPerPage', '100');
   }
   
-  // Sign the request
-  const requestInit = await signRequest(
-    url.toString(),
-    'GET',
-    accessToken,
-    awsAccessKeyId,
-    awsSecretAccessKey,
-    iamRoleArn
-  );
+  // Create request headers (SP-API no longer requires AWS Signature V4 as of Oct 2023)
+  const headers = createRequestHeaders(accessToken);
   
-  const response = await fetch(url.toString(), requestInit);
+  const response = await fetch(url.toString(), {
+    method: 'GET',
+    headers,
+  });
   
   if (!response.ok) {
     const errorText = await response.text();
@@ -263,10 +195,7 @@ async function fetchAmazonOrdersPage(
 async function fetchAmazonOrderItems(
   store: StoreAmazonConfig,
   accessToken: string,
-  orderId: string,
-  awsAccessKeyId?: string,
-  awsSecretAccessKey?: string,
-  iamRoleArn?: string
+  orderId: string
 ): Promise<AmazonOrder['OrderItems']> {
   // Use the same region as the orders endpoint
   const region = store.region || 'na';
@@ -275,17 +204,13 @@ async function fetchAmazonOrderItems(
     `${baseUrl}/orders/v0/orders/${orderId}/orderItems`
   );
   
-  // Sign the request
-  const requestInit = await signRequest(
-    url.toString(),
-    'GET',
-    accessToken,
-    awsAccessKeyId,
-    awsSecretAccessKey,
-    iamRoleArn
-  );
+  // Create request headers (SP-API no longer requires AWS Signature V4 as of Oct 2023)
+  const headers = createRequestHeaders(accessToken);
   
-  const response = await fetch(url.toString(), requestInit);
+  const response = await fetch(url.toString(), {
+    method: 'GET',
+    headers,
+  });
   
   if (!response.ok) {
     const errorText = await response.text();
@@ -330,22 +255,12 @@ export async function fetchOrders(
   const clientId = process.env[`${store.credentialsEnvPrefix}_CLIENT_ID`];
   const clientSecret = process.env[`${store.credentialsEnvPrefix}_CLIENT_SECRET`];
   const refreshToken = process.env[`${store.credentialsEnvPrefix}_REFRESH_TOKEN`];
-  const awsAccessKeyId = process.env[`${store.credentialsEnvPrefix}_AWS_ACCESS_KEY_ID`];
-  const awsSecretAccessKey = process.env[`${store.credentialsEnvPrefix}_AWS_SECRET_ACCESS_KEY`];
-  const iamRoleArn = process.env[`${store.credentialsEnvPrefix}_IAM_ROLE_ARN`];
   
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error(
       `Missing Amazon credentials. Need ${store.credentialsEnvPrefix}_CLIENT_ID, ` +
       `${store.credentialsEnvPrefix}_CLIENT_SECRET, and ${store.credentialsEnvPrefix}_REFRESH_TOKEN`
     );
-  }
-  
-  if (!awsAccessKeyId || !awsSecretAccessKey) {
-    log.warn('AWS credentials not found - requests may fail without Signature V4 signing', {
-      hasAwsAccessKey: !!awsAccessKeyId,
-      hasAwsSecretKey: !!awsSecretAccessKey,
-    });
   }
   
   // Get access token
@@ -360,9 +275,6 @@ export async function fetchOrders(
       const result = await fetchAmazonOrdersPage(
         store, 
         accessToken, 
-        awsAccessKeyId, 
-        awsSecretAccessKey, 
-        iamRoleArn,
         since, 
         until, 
         nextToken
@@ -377,10 +289,7 @@ export async function fetchOrders(
             const items = await fetchAmazonOrderItems(
               store, 
               accessToken, 
-              order.AmazonOrderId,
-              awsAccessKeyId,
-              awsSecretAccessKey,
-              iamRoleArn
+              order.AmazonOrderId
             );
             order.OrderItems = items;
           } catch (error) {

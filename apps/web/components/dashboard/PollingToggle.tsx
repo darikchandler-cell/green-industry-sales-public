@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { RefreshCw, Pause } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 
 interface PollingToggleProps {
   enabled: boolean;
@@ -19,24 +18,14 @@ export function PollingToggle({ enabled, onToggle, interval = 30 }: PollingToggl
         size="sm"
         onClick={() => onToggle(!enabled)}
         className="gap-2"
+        title={enabled ? 'Auto-refresh enabled' : 'Auto-refresh paused'}
       >
         {enabled ? (
-          <>
-            <RefreshCw className="h-4 w-4 animate-spin" />
-            Auto-refresh
-          </>
+          <RefreshCw className="h-4 w-4 animate-spin" />
         ) : (
-          <>
-            <Pause className="h-4 w-4" />
-            Paused
-          </>
+          <Pause className="h-4 w-4" />
         )}
       </Button>
-      {enabled && (
-        <Badge variant="secondary" className="text-xs">
-          Every {interval}s
-        </Badge>
-      )}
     </div>
   );
 }

@@ -173,7 +173,7 @@ if (process.env.NODE_ENV !== 'production') {
   const config = loadConfig();
   initDatabase(config.databaseUrl);
   
-  const port = process.env.PORT || 3001;
+  const port = process.env.PORT || 3002;
   app.listen(port, () => {
     logger.info(`API server listening on port ${port}`);
   });

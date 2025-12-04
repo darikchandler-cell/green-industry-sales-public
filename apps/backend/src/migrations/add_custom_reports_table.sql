@@ -19,3 +19,4 @@ CREATE INDEX IF NOT EXISTS idx_custom_reports_user_id ON custom_reports(user_id)
 CREATE INDEX IF NOT EXISTS idx_custom_reports_name ON custom_reports(name);
 CREATE INDEX IF NOT EXISTS idx_custom_reports_created_at ON custom_reports(created_at DESC);
 
+

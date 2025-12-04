@@ -8,3 +8,4 @@ ADD COLUMN IF NOT EXISTS brand TEXT;
 -- Create index on brand for query performance
 CREATE INDEX IF NOT EXISTS idx_sku_catalog_brand ON sku_catalog(brand);
 
+

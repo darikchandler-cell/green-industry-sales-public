@@ -228,8 +228,11 @@ export function DashboardClient() {
       {profitability && (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Card className="border-0 shadow-lg">
-            <CardHeader className="pb-2">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
+              <div className="p-2 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-500 bg-opacity-10">
+                <Percent className="h-5 w-5 text-emerald-500" />
+              </div>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
@@ -242,8 +245,11 @@ export function DashboardClient() {
           </Card>
 
           <Card className="border-0 shadow-lg">
-            <CardHeader className="pb-2">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Net Margin</CardTitle>
+              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 bg-opacity-10">
+                <TrendingUp className="h-5 w-5 text-green-500" />
+              </div>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
@@ -256,8 +262,11 @@ export function DashboardClient() {
           </Card>
 
           <Card className="border-0 shadow-lg">
-            <CardHeader className="pb-2">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">COGS</CardTitle>
+              <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500 to-red-500 bg-opacity-10">
+                <Receipt className="h-5 w-5 text-orange-500" />
+              </div>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent">
@@ -270,8 +279,11 @@ export function DashboardClient() {
           </Card>
 
           <Card className="border-0 shadow-lg">
-            <CardHeader className="pb-2">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Shipping Profit</CardTitle>
+              <div className="p-2 rounded-lg bg-gradient-to-br from-teal-500 to-cyan-500 bg-opacity-10">
+                <Truck className="h-5 w-5 text-teal-500" />
+              </div>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">

@@ -81,30 +81,42 @@ router.get('/', async (req: Request, res: Response) => {
   
   const orders = await query<Order>(sql, params);
   
-  // Get items for each order
-  const ordersWithItems: OrderWithItems[] = await Promise.all(
-    orders.map(async (order) => {
-      const items = await query<OrderItem>(
-        `SELECT
-          id, order_id as "orderId", raw_sku as "rawSku",
-          normalized_sku as "normalizedSku", title, quantity,
-          price_per_unit as "pricePerUnit", line_subtotal as "lineSubtotal",
-          line_total as "lineTotal"
-        FROM order_items
-        WHERE order_id = $1
-        ORDER BY id`,
-        [order.id]
-      );
-      
-      return {
-        ...order,
-        items: items.map(item => ({
-          ...item,
-          createdAt: new Date(),
-        })),
-      };
-    })
-  );
+  // Fetch all items for all orders in a single query (fixes N+1 problem)
+  const orderIds = orders.map(o => o.id);
+  let items: OrderItem[] = [];
+  
+  if (orderIds.length > 0) {
+    items = await query<OrderItem>(
+      `SELECT
+        id, order_id as "orderId", raw_sku as "rawSku",
+        normalized_sku as "normalizedSku", title, quantity,
+        price_per_unit as "pricePerUnit", line_subtotal as "lineSubtotal",
+        line_total as "lineTotal"
+      FROM order_items
+      WHERE order_id = ANY($1::bigint[])
+      ORDER BY order_id, id`,
+      [orderIds]
+    );
+  }
+  
+  // Group items by order_id
+  const itemsByOrderId = new Map<number, OrderItem[]>();
+  for (const item of items) {
+    const orderId = item.orderId;
+    if (!itemsByOrderId.has(orderId)) {
+      itemsByOrderId.set(orderId, []);
+    }
+    itemsByOrderId.get(orderId)!.push({
+      ...item,
+      createdAt: new Date(),
+    });
+  }
+  
+  // Combine orders with their items
+  const ordersWithItems: OrderWithItems[] = orders.map(order => ({
+    ...order,
+    items: itemsByOrderId.get(order.id) || [],
+  }));
   
   const response: PaginatedResponse<OrderWithItems> = {
     items: ordersWithItems,

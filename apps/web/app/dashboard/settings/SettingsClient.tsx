@@ -2,11 +2,9 @@
 
 import { useSession } from 'next-auth/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { User, Mail, Calendar, Shield, LogOut } from 'lucide-react';
-import { signOut } from 'next-auth/react';
+import { User, Mail, Calendar, Shield } from 'lucide-react';
 import { format } from 'date-fns';
 
 export function SettingsClient() {
@@ -124,25 +122,6 @@ export function SettingsClient() {
               <span className="text-muted-foreground">Last Updated:</span>
               <span>{format(new Date(), 'MMM dd, yyyy HH:mm')}</span>
             </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Actions */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Account Actions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col gap-3">
-            <Button
-              variant="outline"
-              onClick={() => signOut({ callbackUrl: '/login' })}
-              className="w-full sm:w-auto"
-            >
-              <LogOut className="h-4 w-4 mr-2" />
-              Sign Out
-            </Button>
           </div>
         </CardContent>
       </Card>

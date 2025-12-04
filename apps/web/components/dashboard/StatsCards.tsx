@@ -33,6 +33,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       icon: DollarSign,
       gradient: 'from-emerald-500 to-teal-600',
       bgGradient: 'from-emerald-500/10 to-teal-600/10',
+      iconColor: 'text-emerald-300',
     },
     {
       title: 'Gross Profit',
@@ -40,6 +41,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       icon: TrendingUp,
       gradient: 'from-green-500 to-emerald-600',
       bgGradient: 'from-green-500/10 to-emerald-600/10',
+      iconColor: 'text-green-300',
     },
     {
       title: 'Units Sold',
@@ -47,6 +49,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       icon: Package,
       gradient: 'from-teal-500 to-cyan-600',
       bgGradient: 'from-teal-500/10 to-cyan-600/10',
+      iconColor: 'text-teal-300',
     },
     {
       title: 'Total Orders',
@@ -54,6 +57,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       icon: ShoppingCart,
       gradient: 'from-lime-500 to-green-600',
       bgGradient: 'from-lime-500/10 to-green-600/10',
+      iconColor: 'text-lime-300',
     },
   ];
 
@@ -87,8 +91,8 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
             <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgGradient} opacity-50`} />
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">{stat.title}</CardTitle>
-              <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.gradient} bg-opacity-10`}>
-                <Icon className={`h-5 w-5 bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`} />
+              <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.gradient} bg-opacity-20 flex items-center justify-center relative z-20`} style={{ minWidth: '36px', minHeight: '36px' }}>
+                <Icon className={`h-5 w-5 ${stat.iconColor} flex-shrink-0`} strokeWidth={3} style={{ display: 'block', opacity: 1 }} />
               </div>
             </CardHeader>
             <CardContent className="relative z-10">

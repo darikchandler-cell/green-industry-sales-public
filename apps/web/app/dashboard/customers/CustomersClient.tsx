@@ -10,6 +10,7 @@ import { format } from 'date-fns';
 import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import type { Customer, PaginatedResponse, APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
+import { toTitleCase } from '@/lib/utils';
 
 type SortField = 'name' | 'email' | 'phone' | 'city' | 'state' | 'country' | 'orders' | 'revenue' | null;
 type SortOrder = 'asc' | 'desc';
@@ -145,7 +146,7 @@ export function CustomersClient() {
           ) : (
             <>
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full text-sm">
                   <thead>
                     <tr className="border-b">
                       <th className="text-left p-2">
@@ -225,9 +226,11 @@ export function CustomersClient() {
                   <tbody>
                     {data?.items.map((customer) => {
                       const name = customer.firstName || customer.lastName
-                        ? `${customer.firstName || ''} ${customer.lastName || ''}`.trim()
+                        ? toTitleCase(`${customer.firstName || ''} ${customer.lastName || ''}`.trim())
                         : '—';
-                      const city = customer.shippingCity || customer.billingCity || '—';
+                      const city = customer.shippingCity || customer.billingCity 
+                        ? toTitleCase(customer.shippingCity || customer.billingCity || '')
+                        : '—';
                       const state = customer.shippingState || customer.billingState || '—';
                       const country = customer.shippingCountry || customer.billingCountry || null;
                       const countryCode = country ? country.toUpperCase().slice(0, 2) : null;

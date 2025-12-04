@@ -89,3 +89,4 @@ export function AreaChart({ data, xAxis, yAxis, title, loading }: AreaChartProps
   );
 }
 
+

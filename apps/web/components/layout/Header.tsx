@@ -1,7 +1,7 @@
 'use client';
 
 import { signOut } from 'next-auth/react';
-import { LogOut, ChevronLeft, Search } from 'lucide-react';
+import { LogOut, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { GlobalSearch } from '@/components/dashboard/GlobalSearch';
@@ -61,7 +61,7 @@ async function fetchSearchResults(query: string): Promise<SearchResult> {
 
 export function Header() {
   const { data: session } = useSession();
-  const { isCollapsed, toggleCollapse } = useSidebar();
+  const { isCollapsed } = useSidebar();
   const [isMobileSearchOpen, setIsMobileSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const mobileSearchRef = useRef<HTMLDivElement>(null);
@@ -96,25 +96,14 @@ export function Header() {
   }, [isMobileSearchOpen]);
 
   return (
-    <header className="sticky top-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80 border-b border-border">
+    <header className="sticky top-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div
         className={cn(
-          'flex h-16 items-center pr-4 sm:pl-6 sm:pr-6 transition-all duration-300',
+          'flex h-16 items-center pr-4 sm:pl-6 sm:pr-6 transition-all duration-300 border-b border-border',
           isCollapsed ? 'lg:pl-20' : 'lg:pl-64',
           'lg:pr-8'
         )}
       >
-        {/* Collapse/Expand Button - Desktop only */}
-        <button
-          onClick={toggleCollapse}
-          className={cn(
-            'hidden lg:flex absolute left-4 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-card border border-border shadow-md hover:bg-accent transition-colors items-center justify-center z-10',
-            isCollapsed ? 'rotate-180' : ''
-          )}
-          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          <ChevronLeft className="h-4 w-4 text-muted-foreground" />
-        </button>
         {/* Logo - Centered on mobile, left-aligned on desktop */}
         <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent absolute left-1/2 transform -translate-x-1/2 lg:static lg:transform-none lg:ml-0 whitespace-nowrap lg:hidden">
           Revnitic Light
@@ -141,8 +130,7 @@ export function Header() {
             size="sm"
             onClick={() => signOut({ callbackUrl: '/login' })}
           >
-            <LogOut className="h-4 w-4 lg:mr-2" />
-            <span className="hidden lg:inline">Sign Out</span>
+            <LogOut className="h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -198,7 +186,7 @@ export function Header() {
                               setIsMobileSearchOpen(false);
                               setSearchQuery('');
                             }}
-                            className="block px-4 py-2 hover:bg-accent rounded-md transition-colors"
+                            className="block px-4 py-2 hover:bg-muted rounded-md transition-colors"
                           >
                             <div className="flex items-center justify-between">
                               <div>
@@ -228,7 +216,7 @@ export function Header() {
                               setIsMobileSearchOpen(false);
                               setSearchQuery('');
                             }}
-                            className="block px-4 py-2 hover:bg-accent rounded-md transition-colors"
+                            className="block px-4 py-2 hover:bg-muted rounded-md transition-colors"
                           >
                             <div className="flex items-center justify-between">
                               <div>
@@ -254,7 +242,7 @@ export function Header() {
                         {searchResults.skus.slice(0, 5).map((sku) => (
                           <div
                             key={sku.normalizedSku}
-                            className="px-4 py-2 hover:bg-accent rounded-md transition-colors"
+                            className="px-4 py-2 hover:bg-muted rounded-md transition-colors"
                           >
                             <p className="font-medium">{sku.normalizedSku}</p>
                             {sku.title && <p className="text-sm text-muted-foreground">{sku.title}</p>}

@@ -183,7 +183,7 @@ export function GlobalSearch() {
                             key={order.id}
                             href={`/dashboard/orders?orderId=${order.id}`}
                             onClick={() => setIsOpen(false)}
-                            className="block p-2 rounded hover:bg-accent transition-colors"
+                            className="block p-2 rounded hover:bg-muted transition-colors"
                           >
                             <div className="flex items-center justify-between">
                               <div>
@@ -215,7 +215,7 @@ export function GlobalSearch() {
                             key={order.id}
                             href={`/dashboard/custom-orders?orderId=${order.id}`}
                             onClick={() => setIsOpen(false)}
-                            className="block p-2 rounded hover:bg-accent transition-colors"
+                            className="block p-2 rounded hover:bg-muted transition-colors"
                           >
                             <div className="flex items-center justify-between">
                               <div>
@@ -247,7 +247,7 @@ export function GlobalSearch() {
                             key={customer.id}
                             href={`/dashboard/customers/${customer.id}`}
                             onClick={() => setIsOpen(false)}
-                            className="block p-2 rounded hover:bg-accent transition-colors"
+                            className="block p-2 rounded hover:bg-muted transition-colors"
                           >
                             <div className="flex items-center justify-between">
                               <div>
@@ -280,7 +280,7 @@ export function GlobalSearch() {
                             key={sku.normalizedSku}
                             href={`/dashboard/skus/${encodeURIComponent(sku.normalizedSku)}`}
                             onClick={() => setIsOpen(false)}
-                            className="block p-2 rounded hover:bg-accent transition-colors"
+                            className="block p-2 rounded hover:bg-muted transition-colors"
                           >
                             <div className="flex items-center justify-between">
                               <div>

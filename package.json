@@ -9,12 +9,17 @@
   "scripts": {
     "dev:backend": "cd apps/backend && npm run dev",
     "dev:web": "cd apps/web && npm run dev",
+    "dev": "./start-local.sh",
+    "dev:all": "./start-local.sh",
+    "verify:local": "./scripts/verify-local.sh",
     "build:backend": "cd apps/backend && npm run build",
     "build:web": "cd apps/web && npm run build",
-    "typecheck": "cd apps/backend && npm run typecheck && cd ../web && npm run typecheck"
+    "build:all": "npm run build:backend && npm run build:web",
+    "typecheck": "cd apps/backend && npm run typecheck && cd ../web && npm run typecheck",
+    "pre-deploy": "./scripts/pre-deploy-check.sh",
+    "test:local": "cd apps/backend && npm test"
   },
   "engines": {
     "node": ">=18.0.0"
   }
 }
-

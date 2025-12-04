@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { format } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
+import { toTitleCase } from '@/lib/utils';
 
 interface CustomerOrdersResponse {
   customer: {
@@ -99,11 +100,11 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
         <div>
           <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             <CopyableText value={customer?.name || customer?.email || null}>
-              {customer?.name || customer?.email || `Customer #${customerId}`}
+              {customer?.name ? toTitleCase(customer.name) : customer?.email || `Customer #${customerId}`}
             </CopyableText>
           </h2>
           {customer?.company && (
-            <p className="text-muted-foreground mt-1">{customer.company}</p>
+            <p className="text-muted-foreground mt-1">{toTitleCase(customer.company)}</p>
           )}
         </div>
       </div>

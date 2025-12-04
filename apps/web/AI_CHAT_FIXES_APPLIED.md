@@ -70,3 +70,4 @@ After restart, try:
 
 The AI chat should work perfectly now with both providers! 🎉
 
+

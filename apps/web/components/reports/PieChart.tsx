@@ -74,3 +74,4 @@ export function PieChart({ data, nameKey, valueKey, title, loading }: PieChartPr
   );
 }
 
+

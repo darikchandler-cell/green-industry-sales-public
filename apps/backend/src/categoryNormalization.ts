@@ -39,3 +39,4 @@ export function categoriesMatch(cat1: string | null, cat2: string | null): boole
   return normalizeCategory(cat1).toLowerCase() === normalizeCategory(cat2).toLowerCase();
 }
 
+

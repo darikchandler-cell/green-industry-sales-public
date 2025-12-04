@@ -79,3 +79,4 @@ export function BarChart({ data, xAxis, yAxis, title, loading }: BarChartProps) 
   );
 }
 
+

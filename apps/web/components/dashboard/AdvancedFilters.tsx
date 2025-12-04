@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 import { X, Filter, ChevronDown } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -136,21 +137,19 @@ export function AdvancedFilters({
               <div>
                 <label className="text-sm font-medium mb-2 block">Date Range</label>
                 <div className="grid grid-cols-2 gap-2">
-                  <input
+                  <Input
                     type="date"
                     value={filters.dateFrom || ''}
                     onChange={(e) =>
                       onFiltersChange({ ...filters, dateFrom: e.target.value || undefined })
                     }
-                    className="px-3 py-2 border rounded-md text-sm"
                   />
-                  <input
+                  <Input
                     type="date"
                     value={filters.dateTo || ''}
                     onChange={(e) =>
                       onFiltersChange({ ...filters, dateTo: e.target.value || undefined })
                     }
-                    className="px-3 py-2 border rounded-md text-sm"
                   />
                 </div>
               </div>

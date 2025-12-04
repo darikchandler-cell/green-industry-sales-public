@@ -7,3 +7,4 @@ export default function LogsPage() {
   return <LogsClient />;
 }
 
+

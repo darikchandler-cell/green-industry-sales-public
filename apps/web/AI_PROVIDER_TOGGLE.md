@@ -106,3 +106,4 @@ Users can now toggle between different AI providers directly in the chat interfa
 
 ✅ **Provider toggle is live!** Users can now switch between Ollama and Groq (and other providers) with a simple dropdown. The preference is saved and both providers work seamlessly.
 
+

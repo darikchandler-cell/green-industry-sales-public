@@ -22,6 +22,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { useSidebar } from './SidebarContext';
 
 const navigation = [
@@ -50,7 +51,7 @@ export function Sidebar() {
       <div className="lg:hidden fixed top-4 left-4 z-50 w-10 h-10">
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-          className="w-full h-full p-2 rounded-md bg-card border border-border shadow-md hover:bg-accent transition-colors z-50 flex items-center justify-center"
+          className="w-full h-full p-2 rounded-md bg-card border border-border shadow-md hover:bg-muted transition-colors z-50 flex items-center justify-center"
           aria-label="Toggle menu"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -74,7 +75,7 @@ export function Sidebar() {
                       'flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all',
                       isActive
                         ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md'
-                        : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+                        : 'text-muted-foreground hover:bg-muted hover:text-foreground'
                     )}
                   >
                     <Icon className="h-5 w-5" />
@@ -123,18 +124,18 @@ export function Sidebar() {
               </span>
             )}
           </Link>
-          {/* Collapse/Expand Button */}
-          <button
-            onClick={toggleCollapse}
-            className={cn(
-              'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-card border border-border shadow-md hover:bg-accent transition-colors flex items-center justify-center z-10',
-              isCollapsed ? 'rotate-180' : ''
-            )}
-            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            <ChevronLeft className="h-4 w-4 text-muted-foreground" />
-          </button>
         </div>
+        {/* Collapse/Expand Button - positioned on the border */}
+        <button
+          onClick={toggleCollapse}
+          className={cn(
+            'absolute right-[-12px] top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-card border border-border shadow-md hover:bg-muted transition-colors flex items-center justify-center z-10 hidden lg:flex',
+            isCollapsed ? 'rotate-180' : ''
+          )}
+          aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          <ChevronLeft className="h-4 w-4 text-muted-foreground" />
+        </button>
         <div className="flex flex-col flex-grow overflow-y-auto">
           <nav className={cn('flex-1 py-6 space-y-2', isCollapsed ? 'px-2' : 'px-4')}>
             {navigation.map((item) => {
@@ -144,11 +145,14 @@ export function Sidebar() {
                 <Link
                   href={item.href}
                   className={cn(
-                    'flex items-center gap-3 rounded-lg text-sm font-medium transition-all w-full',
+                    'flex items-center gap-3 text-sm font-medium transition-all w-full',
+                    // When collapsed: fully rounded normally, only left rounded when hovered (tooltip visible)
+                    isCollapsed 
+                      ? 'rounded-lg group-hover:rounded-l-lg group-hover:rounded-r-none group-[.tooltip-visible]:rounded-l-lg group-[.tooltip-visible]:rounded-r-none justify-center px-2 py-3' 
+                      : 'rounded-lg justify-start px-4 py-3',
                     isActive
                       ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md'
-                      : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground',
-                    isCollapsed ? 'justify-center px-2 py-3' : 'justify-start px-4 py-3'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground group-[.tooltip-visible]:bg-muted group-[.tooltip-visible]:text-foreground'
                   )}
                 >
                   <Icon className={cn('h-5 w-5 flex-shrink-0', isCollapsed && 'mx-auto')} />
@@ -156,15 +160,16 @@ export function Sidebar() {
                 </Link>
               );
 
-              // Tooltip content - matches the link styling
+              // Tooltip content - full button that matches the link styling exactly, connected seamlessly (no icon, just text)
               const tooltipContent = (
                 <div className={cn(
-                  'flex items-center gap-2 rounded-lg text-sm font-medium py-3 px-4',
+                  'flex items-center gap-3 text-sm font-medium transition-all h-full',
+                  // Remove left border radius to connect seamlessly with button
+                  'rounded-r-lg rounded-l-none',
                   isActive
-                    ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md'
-                    : 'bg-popover text-popover-foreground'
+                    ? 'bg-gradient-to-r from-primary to-secondary text-primary-foreground shadow-md px-4 py-3'
+                    : 'bg-muted text-foreground px-4 py-3 group-hover/link:bg-muted'
                 )}>
-                  <Icon className="h-5 w-5 flex-shrink-0" />
                   <span>{item.name}</span>
                 </div>
               );
@@ -172,9 +177,11 @@ export function Sidebar() {
               // Only show tooltip when sidebar is collapsed
               if (isCollapsed) {
                 return (
-                  <Tooltip key={item.name} content={tooltipContent} side="right">
-                    {linkContent}
-                  </Tooltip>
+                  <div key={item.name} className="group relative">
+                    <Tooltip content={tooltipContent} side="right">
+                      {linkContent}
+                    </Tooltip>
+                  </div>
                 );
               }
 
@@ -184,15 +191,28 @@ export function Sidebar() {
         </div>
         {/* Footer with version */}
         <div className={cn('px-4 py-4 border-t border-border', isCollapsed && 'px-2')}>
-          <p className={cn('text-xs text-muted-foreground', isCollapsed ? 'text-center' : 'text-center')}>
-            {isCollapsed ? (
-              <Tooltip content={`v${process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}`} side="right">
-                <span className="block">v</span>
-              </Tooltip>
-            ) : (
-              `v${process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}`
-            )}
-          </p>
+          {isCollapsed ? (
+            <button
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                const version = process.env.NEXT_PUBLIC_GIT_VERSION || 'dev';
+                console.log('Version button clicked:', version);
+                toast.success(`Version: ${version}`, {
+                  duration: 3000,
+                });
+              }}
+              className="w-full flex items-center justify-center text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer py-1"
+              aria-label="Show version"
+              type="button"
+            >
+              <span className="block">v</span>
+            </button>
+          ) : (
+            <p className="text-xs text-muted-foreground text-center">
+              v{process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}
+            </p>
+          )}
         </div>
       </aside>
     </>
