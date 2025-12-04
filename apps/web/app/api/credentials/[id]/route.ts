@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { queryOne, query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
 import { encryptCredentials, decryptCredentials } from '@/lib/encryption';
+import { clearAICredentialsCache } from '@/lib/ai/credentials-loader';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
 
@@ -231,6 +232,11 @@ export async function PUT(
         { success: false, error: 'Failed to update credential' },
         { status: 500 }
       );
+    }
+
+    // Clear AI credentials cache if this is an AI provider credential
+    if (['openai', 'groq', 'huggingface', 'gemini'].includes(existing.providerType)) {
+      clearAICredentialsCache();
     }
 
     return NextResponse.json({

@@ -129,25 +129,32 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
         const providers = data.providers as ProviderInfo[];
         setAvailableProviders(providers);
         
-        // If current provider is not available, switch to first available one
-        const currentProviderAvailable = providers.find(p => p.id === provider && p.available);
-        if (!currentProviderAvailable) {
+        // Keep user's selected provider - don't auto-switch
+        // Only switch if the provider doesn't exist at all (not just unavailable)
+        const providerExists = providers.find(p => p.id === provider);
+        if (!providerExists) {
+          // Provider doesn't exist in the list, switch to first available
           const firstAvailable = providers.find(p => p.available);
           if (firstAvailable) {
             setProvider(firstAvailable.id);
+          } else if (providers.length > 0) {
+            // If no available providers, use first one anyway (user can try)
+            setProvider(providers[0].id);
           }
         }
+        // Otherwise, keep the user's selection even if it's not available
       }
     } catch (error) {
       console.error('Error loading providers:', error);
-      // On error, show all providers (fallback)
+      // On error, only show Ollama as fallback (it's free/open source)
+      // Don't show cloud providers without credentials
       setAvailableProviders([
         { id: 'ollama', name: 'Ollama', description: 'Local, Free, Unlimited', available: true },
-        { id: 'groq', name: 'Groq', description: 'Fast, 14.4k/day free', available: true },
-        { id: 'huggingface', name: 'Hugging Face', description: '1k/month free', available: true },
-        { id: 'openai', name: 'OpenAI', description: '$5 free credit', available: true },
-        { id: 'gemini', name: 'Gemini', description: '1.5k/day free', available: true },
       ]);
+      // If user's provider is ollama, keep it; otherwise switch to ollama
+      if (provider !== 'ollama') {
+        setProvider('ollama');
+      }
     } finally {
       setIsLoadingProviders(false);
     }
@@ -236,6 +243,10 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
     setMessages((prev) => [...prev, userMessage]);
 
     try {
+      // Add timeout to prevent hanging
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 60000); // 60 second timeout
+      
       const response = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -244,7 +255,10 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
           conversationId: currentConversationId || undefined,
           provider, // Send selected provider
         }),
+        signal: controller.signal,
       });
+      
+      clearTimeout(timeoutId);
 
       // Check if response is OK before parsing JSON
       if (!response.ok) {
@@ -310,10 +324,14 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
     } catch (error) {
       // Handle network errors (fetch failed, connection refused, etc.)
       let errorMessage = 'Unknown error';
-      if (error instanceof TypeError && error.message.includes('fetch')) {
-        errorMessage = 'Network error: Could not connect to the server. Please check your connection and try again.';
-      } else if (error instanceof Error) {
-        errorMessage = error.message;
+      if (error instanceof Error) {
+        if (error.name === 'AbortError' || error.message.includes('aborted')) {
+          errorMessage = `Request timed out after 60 seconds. The ${PROVIDER_INFO[provider].name} API may be slow or unresponsive. Please try again or switch to another provider.`;
+        } else if (error.message.includes('fetch') || error.message.includes('ECONNREFUSED')) {
+          errorMessage = 'Network error: Could not connect to the server. Please check your connection and try again.';
+        } else {
+          errorMessage = error.message;
+        }
       }
       
       const errorMessageObj: Message = {
@@ -426,46 +444,6 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
 
         {/* Main Chat Area */}
         <Card className="flex-1 flex flex-col overflow-hidden">
-          <CardHeader className="flex flex-row items-center justify-center border-b pb-4">
-            <div className="flex items-center gap-3 w-full">
-              {/* AI Provider Selector */}
-              {isLoadingProviders ? (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-md border bg-background flex-1 h-9">
-                  <Zap className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
-                  <div className="text-sm text-muted-foreground">Loading providers...</div>
-                </div>
-              ) : (
-                <div className="flex-1 relative">
-                  <div className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
-                    <Zap className="h-3.5 w-3.5 text-muted-foreground" />
-                  </div>
-                  <Select
-                    value={provider}
-                    onChange={(e) => setProvider(e.target.value as AIProvider)}
-                    className="w-full text-sm pl-9 h-9"
-                    title="Select AI Provider"
-                  >
-                    {availableProviders
-                      .filter(p => p.available)
-                      .map((providerInfo) => (
-                        <option key={providerInfo.id} value={providerInfo.id}>
-                          {PROVIDER_INFO[providerInfo.id].name} ({PROVIDER_INFO[providerInfo.id].description})
-                        </option>
-                      ))}
-                  </Select>
-                </div>
-              )}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowSQL(!showSQL)}
-                className="gap-2 flex-1 h-9 px-3 py-2 rounded-md"
-              >
-                {showSQL ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                <span className="text-sm">{showSQL ? 'Hide' : 'Show'} SQL</span>
-              </Button>
-            </div>
-          </CardHeader>
         <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4">
@@ -600,8 +578,10 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
                   <Bot className="h-4 w-4 text-primary" />
                 </div>
                 <div className="bg-muted rounded-lg p-4">
-                  <Skeleton className="h-4 w-32 mb-2" />
-                  <Skeleton className="h-4 w-24" />
+                  <div className="flex items-center gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                    <span className="text-sm text-muted-foreground">Generating SQL query...</span>
+                  </div>
                 </div>
               </div>
             )}
@@ -610,33 +590,80 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
           </div>
 
           {/* Input */}
-          <div className="border-t p-4">
-            <div className="flex gap-2">
-              <Input
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault();
-                    handleSend();
-                  }
-                }}
-                placeholder="Ask a question about your sales data..."
-                disabled={isLoading}
-                className="flex-1"
-              />
-              <Button
-                onClick={handleSend}
-                disabled={!input.trim() || isLoading}
-                size="default"
-              >
-                {isLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+          <div className="border-t">
+            <div className="p-4 pb-2">
+              <div className="flex gap-2">
+                <Input
+                  ref={inputRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  placeholder="Ask a question about your sales data..."
+                  disabled={isLoading}
+                  className="flex-1"
+                />
+                <Button
+                  onClick={handleSend}
+                  disabled={!input.trim() || isLoading}
+                  size="default"
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+            </div>
+            
+            {/* Options at bottom - ChatGPT style */}
+            <div className="px-4 pb-3 pt-2 border-t bg-muted/30">
+              <div className="flex items-center justify-center gap-3 text-xs">
+                {/* AI Provider Selector */}
+                {isLoadingProviders ? (
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                    <span>Loading providers...</span>
+                  </div>
                 ) : (
-                  <Send className="h-4 w-4" />
+                  <>
+                    <div className="flex items-center gap-1.5">
+                      <Zap className="h-3 w-3 text-muted-foreground" />
+                      <Select
+                        value={provider}
+                        onChange={(e) => setProvider(e.target.value as AIProvider)}
+                        className="h-7 text-xs border-0 bg-transparent text-muted-foreground hover:text-foreground focus:ring-0"
+                        title="Select AI Provider"
+                      >
+                        {availableProviders.length > 0 ? (
+                          availableProviders.map((providerInfo) => (
+                            <option key={providerInfo.id} value={providerInfo.id}>
+                              {PROVIDER_INFO[providerInfo.id].name}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="" disabled>No providers available</option>
+                        )}
+                      </Select>
+                    </div>
+                    <span className="text-muted-foreground">•</span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowSQL(!showSQL)}
+                      className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    >
+                      {showSQL ? <EyeOff className="h-3 w-3 mr-1" /> : <Eye className="h-3 w-3 mr-1" />}
+                      {showSQL ? 'Hide' : 'Show'} SQL
+                    </Button>
+                  </>
                 )}
-              </Button>
+              </div>
             </div>
           </div>
         </CardContent>

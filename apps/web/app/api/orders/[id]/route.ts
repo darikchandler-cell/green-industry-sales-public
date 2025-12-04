@@ -102,7 +102,6 @@ export async function GET(
     const totalGross = order.totalGross || 0;
     const orderMarginPercent = totalGross > 0 
       ? ((totalGross - totalCogs) / totalGross) * 100 
-      : 0; ((totalGross - totalCogs) / totalGross) * 100 
       : 0;
 
     const orderWithItems: OrderWithItems = {

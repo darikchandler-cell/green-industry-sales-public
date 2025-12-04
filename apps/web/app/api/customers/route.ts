@@ -156,27 +156,30 @@ export async function GET(request: NextRequest) {
     }
 
     if (params.city && Array.isArray(params.city) && params.city.length > 0) {
-      const shippingPlaceholders = params.city.map((_, i) => `$${paramIndex + i}`).join(', ');
-      const billingPlaceholders = params.city.map((_, i) => `$${paramIndex + params.city.length + i}`).join(', ');
+      const cityArray = params.city;
+      const shippingPlaceholders = cityArray.map((_, i) => `$${paramIndex + i}`).join(', ');
+      const billingPlaceholders = cityArray.map((_, i) => `$${paramIndex + cityArray.length + i}`).join(', ');
       sql += ` AND (c.shipping_city IN (${shippingPlaceholders}) OR c.billing_city IN (${billingPlaceholders}))`;
-      queryParams.push(...params.city, ...params.city);
-      paramIndex += params.city.length * 2;
+      queryParams.push(...cityArray, ...cityArray);
+      paramIndex += cityArray.length * 2;
     }
 
     if (params.state && Array.isArray(params.state) && params.state.length > 0) {
-      const shippingPlaceholders = params.state.map((_, i) => `$${paramIndex + i}`).join(', ');
-      const billingPlaceholders = params.state.map((_, i) => `$${paramIndex + params.state.length + i}`).join(', ');
+      const stateArray = params.state;
+      const shippingPlaceholders = stateArray.map((_, i) => `$${paramIndex + i}`).join(', ');
+      const billingPlaceholders = stateArray.map((_, i) => `$${paramIndex + stateArray.length + i}`).join(', ');
       sql += ` AND (c.shipping_state IN (${shippingPlaceholders}) OR c.billing_state IN (${billingPlaceholders}))`;
-      queryParams.push(...params.state, ...params.state);
-      paramIndex += params.state.length * 2;
+      queryParams.push(...stateArray, ...stateArray);
+      paramIndex += stateArray.length * 2;
     }
 
     if (params.country && Array.isArray(params.country) && params.country.length > 0) {
-      const shippingPlaceholders = params.country.map((_, i) => `$${paramIndex + i}`).join(', ');
-      const billingPlaceholders = params.country.map((_, i) => `$${paramIndex + params.country.length + i}`).join(', ');
+      const countryArray = params.country;
+      const shippingPlaceholders = countryArray.map((_, i) => `$${paramIndex + i}`).join(', ');
+      const billingPlaceholders = countryArray.map((_, i) => `$${paramIndex + countryArray.length + i}`).join(', ');
       sql += ` AND (c.shipping_country IN (${shippingPlaceholders}) OR c.billing_country IN (${billingPlaceholders}))`;
-      queryParams.push(...params.country, ...params.country);
-      paramIndex += params.country.length * 2;
+      queryParams.push(...countryArray, ...countryArray);
+      paramIndex += countryArray.length * 2;
     }
 
     // Get total count

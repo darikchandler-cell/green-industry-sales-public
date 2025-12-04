@@ -4,6 +4,8 @@
  */
 
 import { NextResponse } from 'next/server';
+import { query } from '@/lib/db';
+import { decryptCredentials } from '@/lib/encryption';
 
 type AIProvider = 'ollama' | 'huggingface' | 'groq' | 'openai' | 'gemini';
 
@@ -82,7 +84,29 @@ async function checkOllama(): Promise<{ available: boolean; error?: string }> {
 }
 
 async function checkGroq(): Promise<{ available: boolean; error?: string }> {
-  const apiKey = process.env.GROQ_API_KEY;
+  // First check environment variable
+  let apiKey = process.env.GROQ_API_KEY;
+  
+  // If not in env, check database credentials
+  if (!apiKey) {
+    try {
+      const credential = await query<{
+        encrypted_data: string;
+      }>(
+        `SELECT encrypted_data FROM credentials 
+         WHERE provider_type = 'groq' AND is_active = true 
+         ORDER BY created_at DESC LIMIT 1`,
+        []
+      );
+      
+      if (credential && credential.length > 0) {
+        const decrypted = await decryptCredentials(credential[0].encrypted_data);
+        apiKey = decrypted.apiKey as string | undefined;
+      }
+    } catch (error) {
+      // Ignore database errors, just check env
+    }
+  }
   
   if (!apiKey) {
     return {
@@ -142,7 +166,29 @@ async function checkGroq(): Promise<{ available: boolean; error?: string }> {
 }
 
 async function checkHuggingFace(): Promise<{ available: boolean; error?: string }> {
-  const apiKey = process.env.HUGGINGFACE_API_KEY;
+  // First check environment variable
+  let apiKey = process.env.HUGGINGFACE_API_KEY;
+  
+  // If not in env, check database credentials
+  if (!apiKey) {
+    try {
+      const credential = await query<{
+        encrypted_data: string;
+      }>(
+        `SELECT encrypted_data FROM credentials 
+         WHERE provider_type = 'huggingface' AND is_active = true 
+         ORDER BY created_at DESC LIMIT 1`,
+        []
+      );
+      
+      if (credential && credential.length > 0) {
+        const decrypted = await decryptCredentials(credential[0].encrypted_data);
+        apiKey = decrypted.apiKey as string | undefined;
+      }
+    } catch (error) {
+      // Ignore database errors, just check env
+    }
+  }
   
   if (!apiKey) {
     return {
@@ -195,14 +241,60 @@ async function checkHuggingFace(): Promise<{ available: boolean; error?: string 
 }
 
 async function checkOpenAI(): Promise<{ available: boolean; error?: string }> {
-  const apiKey = process.env.OPENAI_API_KEY;
+  // First check environment variable
+  let apiKey = process.env.OPENAI_API_KEY;
+  let keySource = 'environment';
+  
+  // If not in env, check database credentials
+  if (!apiKey) {
+    try {
+      const credential = await query<{
+        encrypted_data: string;
+      }>(
+        `SELECT encrypted_data FROM credentials 
+         WHERE provider_type = 'openai' AND is_active = true 
+         ORDER BY created_at DESC LIMIT 1`,
+        []
+      );
+      
+      if (credential && credential.length > 0) {
+        try {
+          const decrypted = await decryptCredentials(credential[0].encrypted_data);
+          apiKey = decrypted.apiKey as string | undefined;
+          if (apiKey) {
+            keySource = 'database';
+            console.log('OpenAI API key loaded from database credentials');
+          } else {
+            console.warn('OpenAI credential found but apiKey field is missing or empty');
+            return {
+              available: false,
+              error: 'OpenAI credential found but API key is missing',
+            };
+          }
+        } catch (decryptError) {
+          console.error('Error decrypting OpenAI credential:', decryptError);
+          return {
+            available: false,
+            error: `Failed to decrypt OpenAI credential: ${decryptError instanceof Error ? decryptError.message : 'Unknown error'}`,
+          };
+        }
+      } else {
+        console.log('No OpenAI credential found in database');
+      }
+    } catch (error) {
+      console.error('Error checking database for OpenAI credential:', error);
+      // Continue to check env only - don't fail if DB check fails
+    }
+  }
   
   if (!apiKey) {
     return {
       available: false,
-      error: 'OPENAI_API_KEY not set',
+      error: 'OPENAI_API_KEY not set in environment or database',
     };
   }
+  
+  console.log(`Testing OpenAI API with key from ${keySource}`);
 
   try {
     // Test OpenAI API
@@ -249,7 +341,29 @@ async function checkOpenAI(): Promise<{ available: boolean; error?: string }> {
 }
 
 async function checkGemini(): Promise<{ available: boolean; error?: string }> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  // First check environment variable
+  let apiKey = process.env.GEMINI_API_KEY;
+  
+  // If not in env, check database credentials
+  if (!apiKey) {
+    try {
+      const credential = await query<{
+        encrypted_data: string;
+      }>(
+        `SELECT encrypted_data FROM credentials 
+         WHERE provider_type = 'gemini' AND is_active = true 
+         ORDER BY created_at DESC LIMIT 1`,
+        []
+      );
+      
+      if (credential && credential.length > 0) {
+        const decrypted = await decryptCredentials(credential[0].encrypted_data);
+        apiKey = decrypted.apiKey as string | undefined;
+      }
+    } catch (error) {
+      // Ignore database errors, just check env
+    }
+  }
   
   if (!apiKey) {
     return {
@@ -315,38 +429,126 @@ export async function GET() {
       checkGemini(),
     ]);
 
-    const providers: ProviderStatus[] = [
-      {
-        id: 'ollama',
-        name: PROVIDER_NAMES.ollama,
-        available: ollama.status === 'fulfilled' ? ollama.value.available : false,
-        error: ollama.status === 'fulfilled' ? ollama.value.error : ollama.reason?.message || 'Check failed',
-      },
-      {
+    // Build providers list - include all configured providers (available or not)
+    const providers: ProviderStatus[] = [];
+    
+    // Always include Ollama (it's free/open source) - show even if not running
+    const ollamaStatus = ollama.status === 'fulfilled' ? ollama.value : { available: false, error: ollama.reason?.message || 'Check failed' };
+    providers.push({
+      id: 'ollama',
+      name: PROVIDER_NAMES.ollama,
+      available: ollamaStatus.available,
+      error: ollamaStatus.available ? undefined : ollamaStatus.error,
+    });
+    
+    // Only include cloud providers if they have credentials configured (show even if API test fails)
+    const groqStatus = groq.status === 'fulfilled' ? groq.value : { available: false, error: groq.reason?.message || 'Check failed' };
+    let hasGroqCredentials = false;
+    try {
+      const envKey = process.env.GROQ_API_KEY;
+      if (envKey) {
+        hasGroqCredentials = true;
+      } else {
+        const dbCred = await query<{ id: number }>(
+          `SELECT id FROM credentials 
+           WHERE provider_type = 'groq' AND is_active = true 
+           LIMIT 1`,
+          []
+        );
+        hasGroqCredentials = dbCred && dbCred.length > 0;
+      }
+    } catch {}
+    
+    if (groqStatus.available || hasGroqCredentials) {
+      providers.push({
         id: 'groq',
         name: PROVIDER_NAMES.groq,
-        available: groq.status === 'fulfilled' ? groq.value.available : false,
-        error: groq.status === 'fulfilled' ? groq.value.error : groq.reason?.message || 'Check failed',
-      },
-      {
+        available: groqStatus.available,
+        error: groqStatus.available ? undefined : groqStatus.error,
+      });
+    }
+    
+    const huggingfaceStatus = huggingface.status === 'fulfilled' ? huggingface.value : { available: false, error: huggingface.reason?.message || 'Check failed' };
+    let hasHuggingFaceCredentials = false;
+    try {
+      const envKey = process.env.HUGGINGFACE_API_KEY;
+      if (envKey) {
+        hasHuggingFaceCredentials = true;
+      } else {
+        const dbCred = await query<{ id: number }>(
+          `SELECT id FROM credentials 
+           WHERE provider_type = 'huggingface' AND is_active = true 
+           LIMIT 1`,
+          []
+        );
+        hasHuggingFaceCredentials = dbCred && dbCred.length > 0;
+      }
+    } catch {}
+    
+    if (huggingfaceStatus.available || hasHuggingFaceCredentials) {
+      providers.push({
         id: 'huggingface',
         name: PROVIDER_NAMES.huggingface,
-        available: huggingface.status === 'fulfilled' ? huggingface.value.available : false,
-        error: huggingface.status === 'fulfilled' ? huggingface.value.error : huggingface.reason?.message || 'Check failed',
-      },
-      {
+        available: huggingfaceStatus.available,
+        error: huggingfaceStatus.available ? undefined : huggingfaceStatus.error,
+      });
+    }
+    
+    const openaiStatus = openai.status === 'fulfilled' ? openai.value : { available: false, error: openai.reason?.message || 'Check failed' };
+    // Check if OpenAI has credentials configured (even if API test failed)
+    let hasOpenAICredentials = false;
+    try {
+      const envKey = process.env.OPENAI_API_KEY;
+      if (envKey) {
+        hasOpenAICredentials = true;
+      } else {
+        const dbCred = await query<{ id: number }>(
+          `SELECT id FROM credentials 
+           WHERE provider_type = 'openai' AND is_active = true 
+           LIMIT 1`,
+          []
+        );
+        hasOpenAICredentials = dbCred && dbCred.length > 0;
+      }
+    } catch {
+      // Ignore errors
+    }
+    
+    // Show OpenAI if it's available OR if credentials are configured
+    if (openaiStatus.available || hasOpenAICredentials) {
+      providers.push({
         id: 'openai',
         name: PROVIDER_NAMES.openai,
-        available: openai.status === 'fulfilled' ? openai.value.available : false,
-        error: openai.status === 'fulfilled' ? openai.value.error : openai.reason?.message || 'Check failed',
-      },
-      {
+        available: openaiStatus.available,
+        error: openaiStatus.available ? undefined : openaiStatus.error,
+      });
+    }
+    
+    const geminiStatus = gemini.status === 'fulfilled' ? gemini.value : { available: false, error: gemini.reason?.message || 'Check failed' };
+    let hasGeminiCredentials = false;
+    try {
+      const envKey = process.env.GEMINI_API_KEY;
+      if (envKey) {
+        hasGeminiCredentials = true;
+      } else {
+        const dbCred = await query<{ id: number }>(
+          `SELECT id FROM credentials 
+           WHERE provider_type = 'gemini' AND is_active = true 
+           LIMIT 1`,
+          []
+        );
+        hasGeminiCredentials = dbCred && dbCred.length > 0;
+      }
+    } catch {}
+    
+    if (geminiStatus.available || hasGeminiCredentials) {
+      providers.push({
         id: 'gemini',
         name: PROVIDER_NAMES.gemini,
-        available: gemini.status === 'fulfilled' ? gemini.value.available : false,
-        error: gemini.status === 'fulfilled' ? gemini.value.error : gemini.reason?.message || 'Check failed',
-      },
-    ];
+        available: geminiStatus.available,
+        error: geminiStatus.available ? undefined : geminiStatus.error,
+      });
+    }
 
     return NextResponse.json({
       success: true,

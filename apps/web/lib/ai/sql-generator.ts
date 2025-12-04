@@ -391,8 +391,22 @@ async function generateWithGroq(question: string, model: string): Promise<string
 }
 
 async function generateWithOpenAI(question: string, model: string): Promise<string> {
-  if (!OPENAI_API_KEY) {
-    throw new Error('OpenAI not configured. Set OPENAI_API_KEY.');
+  // First check environment variable
+  let apiKey = OPENAI_API_KEY;
+  
+  // If not in env, check database credentials
+  if (!apiKey) {
+    try {
+      const { loadAICredentialsFromDB } = await import('./credentials-loader');
+      const credentials = await loadAICredentialsFromDB();
+      apiKey = credentials.openaiApiKey;
+    } catch (error) {
+      console.error('Error loading OpenAI credentials from database:', error);
+    }
+  }
+  
+  if (!apiKey) {
+    throw new Error('OpenAI not configured. Set OPENAI_API_KEY in environment or configure credentials in Settings.');
   }
 
   const prompt = buildPrompt(question);
@@ -402,7 +416,7 @@ async function generateWithOpenAI(question: string, model: string): Promise<stri
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+        'Authorization': `Bearer ${apiKey}`,
       },
       body: JSON.stringify({
         model,
@@ -563,14 +577,28 @@ export async function generateSQL(question: string, requestedProvider?: string):
     };
   }
 
-  if (providerToUse === 'openai' && !OPENAI_API_KEY) {
-    return {
-      sql: '',
-      explanation: isProduction
-        ? 'OpenAI not configured for production. Please set OPENAI_API_KEY in Vercel environment variables. Get an API key at https://platform.openai.com/api-keys'
-        : 'OpenAI not configured. Set OPENAI_API_KEY or switch to Ollama (free, local).',
-      error: 'AI not configured',
-    };
+  // Check OpenAI configuration (check both env and database)
+  if (providerToUse === 'openai') {
+    let hasOpenAIKey = !!OPENAI_API_KEY;
+    if (!hasOpenAIKey) {
+      try {
+        const { loadAICredentialsFromDB } = await import('./credentials-loader');
+        const credentials = await loadAICredentialsFromDB();
+        hasOpenAIKey = !!credentials.openaiApiKey;
+      } catch {
+        // Ignore errors
+      }
+    }
+    
+    if (!hasOpenAIKey) {
+      return {
+        sql: '',
+        explanation: isProduction
+          ? 'OpenAI not configured for production. Please set OPENAI_API_KEY in Vercel environment variables or configure credentials in Settings. Get an API key at https://platform.openai.com/api-keys'
+          : 'OpenAI not configured. Set OPENAI_API_KEY in environment or configure credentials in Settings. Get an API key at https://platform.openai.com/api-keys',
+        error: 'AI not configured',
+      };
+    }
   }
 
   if (providerToUse === 'gemini' && !GEMINI_API_KEY) {

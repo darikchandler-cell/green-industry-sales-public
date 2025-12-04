@@ -86,7 +86,7 @@ export function SavedReportsList({ onLoadReport, onEditReport }: SavedReportsLis
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setLoadingReportId(report.id);
+                    setLoadingReportId(String(report.id));
                     try {
                       onLoadReport(report);
                     } finally {
@@ -94,9 +94,9 @@ export function SavedReportsList({ onLoadReport, onEditReport }: SavedReportsLis
                       setTimeout(() => setLoadingReportId(null), 100);
                     }
                   }}
-                  disabled={loadingReportId === report.id}
+                  disabled={loadingReportId === String(report.id)}
                 >
-                  {loadingReportId === report.id ? (
+                  {loadingReportId === String(report.id) ? (
                     <>
                       <Loader2 className="h-4 w-4 mr-1 animate-spin" />
                       Loading...

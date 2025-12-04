@@ -3,9 +3,8 @@
  * Loads AI provider API keys from database if environment variables aren't set
  */
 
-import { queryOne } from '@/lib/db';
+import { query } from '@/lib/db';
 import { decryptCredentials } from '@/lib/encryption';
-import { auth } from '@/lib/auth';
 
 let cachedCredentials: {
   openaiApiKey?: string;
@@ -15,7 +14,7 @@ let cachedCredentials: {
 } | null = null;
 
 /**
- * Load AI credentials from database for the current user
+ * Load AI credentials from database (from credentials table)
  */
 export async function loadAICredentialsFromDB(): Promise<{
   openaiApiKey?: string;
@@ -29,41 +28,56 @@ export async function loadAICredentialsFromDB(): Promise<{
   }
 
   try {
-    const session = await auth();
-    const userId = session?.user?.id ? parseInt(session.user.id as string) : null;
+    // Get active AI provider credentials from credentials table
+    const credentials = await query<{
+      provider_type: string;
+      encrypted_data: string;
+    }>(
+      `SELECT provider_type, encrypted_data FROM credentials 
+       WHERE provider_type IN ('openai', 'groq', 'huggingface', 'gemini') 
+       AND is_active = true 
+       ORDER BY created_at DESC`,
+      []
+    );
 
-    if (!userId) {
+    if (!credentials || credentials.length === 0) {
       return {};
     }
 
-    // Check if user_settings table exists
-    try {
-      const settings = await queryOne<{
-        ai_credentials: string | null;
-      }>(
-        'SELECT ai_credentials FROM user_settings WHERE user_id = $1',
-        [userId]
-      );
+    // Decrypt and combine all AI provider credentials
+    const result: {
+      openaiApiKey?: string;
+      groqApiKey?: string;
+      huggingfaceApiKey?: string;
+      geminiApiKey?: string;
+    } = {};
 
-      if (!settings || !settings.ai_credentials) {
-        return {};
+    for (const cred of credentials) {
+      try {
+        const decrypted = await decryptCredentials(cred.encrypted_data);
+        const apiKey = decrypted.apiKey as string | undefined;
+        
+        switch (cred.provider_type) {
+          case 'openai':
+            result.openaiApiKey = apiKey;
+            break;
+          case 'groq':
+            result.groqApiKey = apiKey;
+            break;
+          case 'huggingface':
+            result.huggingfaceApiKey = apiKey;
+            break;
+          case 'gemini':
+            result.geminiApiKey = apiKey;
+            break;
+        }
+      } catch (decryptError) {
+        console.error(`Error decrypting ${cred.provider_type} credential:`, decryptError);
       }
-
-      // Decrypt credentials
-      const decrypted = await decryptCredentials(settings.ai_credentials);
-      
-      cachedCredentials = {
-        openaiApiKey: decrypted.openaiApiKey as string | undefined,
-        groqApiKey: decrypted.groqApiKey as string | undefined,
-        huggingfaceApiKey: decrypted.huggingfaceApiKey as string | undefined,
-        geminiApiKey: decrypted.geminiApiKey as string | undefined,
-      };
-
-      return cachedCredentials;
-    } catch (tableError) {
-      // Table doesn't exist yet
-      return {};
     }
+
+    cachedCredentials = result;
+    return cachedCredentials;
   } catch (error) {
     console.error('Error loading AI credentials from database:', error);
     return {};

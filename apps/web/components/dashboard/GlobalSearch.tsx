@@ -2,7 +2,8 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Search, X, Loader2 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Search, X, Loader2, Key } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -42,16 +43,24 @@ interface SearchResult {
     type: string;
     title: string | null;
   }>;
+  credentials?: Array<{
+    id: number;
+    type: string;
+    name: string;
+    providerType: string;
+    code: string;
+    isActive: boolean;
+  }>;
 }
 
 async function fetchSearchResults(query: string): Promise<SearchResult> {
   if (!query || query.length < 2) {
-    return { orders: [], customOrders: [], customers: [], skus: [] };
+    return { orders: [], customOrders: [], customers: [], skus: [], credentials: [] };
   }
   const response = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=10`);
   const result: APIResponse<SearchResult> = await response.json();
   if (!result.success || !result.data) {
-    return { orders: [], customOrders: [], customers: [], skus: [] };
+    return { orders: [], customOrders: [], customers: [], skus: [], credentials: [] };
   }
   return result.data;
 }
@@ -66,6 +75,8 @@ const formatCurrency = (value: number) => {
 };
 
 export function GlobalSearch() {
+  const pathname = usePathname();
+  const isCredentialsPage = pathname === '/dashboard/credentials';
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLDivElement>(null);
@@ -108,10 +119,29 @@ export function GlobalSearch() {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen]);
 
-  const totalResults = (results?.orders?.length || 0) +
-    (results?.customOrders?.length || 0) +
-    (results?.customers?.length || 0) +
-    (results?.skus?.length || 0);
+  // Filter results based on page
+  const filteredResults = isCredentialsPage
+    ? {
+        credentials: results?.credentials || [],
+        orders: [],
+        customOrders: [],
+        customers: [],
+        skus: [],
+      }
+    : {
+        orders: results?.orders || [],
+        customOrders: results?.customOrders || [],
+        customers: results?.customers || [],
+        skus: results?.skus || [],
+        credentials: [],
+      };
+
+  const totalResults = isCredentialsPage
+    ? (filteredResults.credentials?.length || 0)
+    : (filteredResults.orders?.length || 0) +
+      (filteredResults.customOrders?.length || 0) +
+      (filteredResults.customers?.length || 0) +
+      (filteredResults.skus?.length || 0);
 
   return (
     <div className="relative" ref={searchRef}>
@@ -139,7 +169,7 @@ export function GlobalSearch() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search orders, customers, SKUs..."
+                placeholder={isCredentialsPage ? "Search store names and types..." : "Search orders, customers, SKUs..."}
                 className="flex-1 bg-transparent outline-none text-sm"
                 autoFocus
               />
@@ -172,12 +202,63 @@ export function GlobalSearch() {
                 </div>
               ) : (
                 <div className="divide-y">
-                  {/* Orders */}
-                  {results?.orders && results.orders.length > 0 && (
+                  {/* Credentials - Only show on credentials page */}
+                  {isCredentialsPage && filteredResults.credentials && filteredResults.credentials.length > 0 && (
+                    <div className="p-4">
+                      <h3 className="text-xs font-semibold text-muted-foreground mb-2">CREDENTIALS</h3>
+                      <div className="space-y-2">
+                        {filteredResults.credentials.map((credential) => (
+                          <div
+                            key={credential.id}
+                            className="block p-2 rounded hover:bg-muted transition-colors cursor-pointer"
+                            onClick={() => {
+                              setIsOpen(false);
+                              setQuery('');
+                              // Small delay to ensure search modal is closed
+                              setTimeout(() => {
+                                // Scroll to credential in the list
+                                const element = document.querySelector(`[data-credential-id="${credential.id}"]`);
+                                if (element) {
+                                  element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                                  // Highlight the element briefly
+                                  element.classList.add('ring-2', 'ring-primary');
+                                  setTimeout(() => {
+                                    element.classList.remove('ring-2', 'ring-primary');
+                                  }, 2000);
+                                }
+                              }, 100);
+                            }}
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <Key className="h-4 w-4 text-muted-foreground" />
+                                <div>
+                                  <div className="font-medium text-sm">{credential.name}</div>
+                                  <div className="text-xs text-muted-foreground">
+                                    {credential.providerType} • {credential.code}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                {!credential.isActive && (
+                                  <Badge variant="outline" className="text-xs">
+                                    Inactive
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Orders - Only show when NOT on credentials page */}
+                  {!isCredentialsPage && filteredResults.orders && filteredResults.orders.length > 0 && (
                     <div className="p-4">
                       <h3 className="text-xs font-semibold text-muted-foreground mb-2">ORDERS</h3>
                       <div className="space-y-2">
-                        {results.orders.map((order) => (
+                        {filteredResults.orders.map((order) => (
                           <Link
                             key={order.id}
                             href={`/dashboard/orders?orderId=${order.id}`}
@@ -204,12 +285,12 @@ export function GlobalSearch() {
                     </div>
                   )}
 
-                  {/* Custom Orders */}
-                  {results?.customOrders && results.customOrders.length > 0 && (
+                  {/* Custom Orders - Only show when NOT on credentials page */}
+                  {!isCredentialsPage && filteredResults.customOrders && filteredResults.customOrders.length > 0 && (
                     <div className="p-4">
                       <h3 className="text-xs font-semibold text-muted-foreground mb-2">CUSTOM ORDERS</h3>
                       <div className="space-y-2">
-                        {results.customOrders.map((order) => (
+                        {filteredResults.customOrders.map((order) => (
                           <Link
                             key={order.id}
                             href={`/dashboard/custom-orders?orderId=${order.id}`}
@@ -236,12 +317,12 @@ export function GlobalSearch() {
                     </div>
                   )}
 
-                  {/* Customers */}
-                  {results?.customers && results.customers.length > 0 && (
+                  {/* Customers - Only show when NOT on credentials page */}
+                  {!isCredentialsPage && filteredResults.customers && filteredResults.customers.length > 0 && (
                     <div className="p-4">
                       <h3 className="text-xs font-semibold text-muted-foreground mb-2">CUSTOMERS</h3>
                       <div className="space-y-2">
-                        {results.customers.map((customer) => (
+                        {filteredResults.customers.map((customer) => (
                           <Link
                             key={customer.id}
                             href={`/dashboard/customers/${customer.id}`}
@@ -269,12 +350,12 @@ export function GlobalSearch() {
                     </div>
                   )}
 
-                  {/* SKUs */}
-                  {results?.skus && results.skus.length > 0 && (
+                  {/* SKUs - Only show when NOT on credentials page */}
+                  {!isCredentialsPage && filteredResults.skus && filteredResults.skus.length > 0 && (
                     <div className="p-4">
                       <h3 className="text-xs font-semibold text-muted-foreground mb-2">SKUs</h3>
                       <div className="space-y-2">
-                        {results.skus.map((sku) => (
+                        {filteredResults.skus.map((sku) => (
                           <Link
                             key={sku.normalizedSku}
                             href={`/dashboard/skus/${encodeURIComponent(sku.normalizedSku)}`}

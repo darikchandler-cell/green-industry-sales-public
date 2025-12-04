@@ -92,7 +92,7 @@ export async function GET(request: NextRequest) {
 
     // Determine if updating existing credential or creating new
     const isUpdate = state?.startsWith('credential_');
-    const credentialId = isUpdate ? parseInt(state.replace('credential_', '')) : null;
+    const credentialId = isUpdate && state ? parseInt(state.replace('credential_', '')) : null;
 
     // Encrypt credentials
     const credentialsToEncrypt = {

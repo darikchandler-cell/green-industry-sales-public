@@ -181,10 +181,9 @@ export function BalanceSheetClient() {
             <div className="md:col-span-2">
               <label className="block text-sm font-medium mb-1">Date Range</label>
               <DateRangePicker
-                from={dateRange.from}
-                to={dateRange.to}
-                onFromChange={(from) => setDateRange({ ...dateRange, from })}
-                onToChange={(to) => setDateRange({ ...dateRange, to })}
+                from={format(dateRange.from, 'yyyy-MM-dd')}
+                to={format(dateRange.to, 'yyyy-MM-dd')}
+                onChange={(from, to) => setDateRange({ from: new Date(from), to: new Date(to) })}
               />
             </div>
           </div>

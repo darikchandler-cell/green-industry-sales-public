@@ -125,12 +125,16 @@ function getSPApiEndpoint(region: string): string {
 /**
  * Create SP-API request headers
  * 
- * SP-API requires x-amz-access-token header (Authorization Bearer is optional)
+ * SP-API requires x-amz-access-token header.
+ * Per Amazon SP-API specification, we include standard headers.
  */
 function createRequestHeaders(accessToken: string): Record<string, string> {
   return {
     'x-amz-access-token': accessToken,
+    'Authorization': `Bearer ${accessToken}`, // Include both headers for compatibility
     'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'User-Agent': 'SalesDataSync/1.0 (Language=TypeScript)',
   };
 }
 
@@ -144,6 +148,8 @@ async function fetchAmazonOrdersPage(
   createdBefore?: Date,
   nextToken?: string
 ): Promise<{ orders: AmazonOrder[]; nextToken?: string }> {
+  const log = logger.child({ store: store.code, platform: 'amazon', operation: 'fetchOrdersPage' });
+  
   // Amazon SP-API uses geographic region endpoints
   // Format: https://sellingpartnerapi-{geo}.amazon.com
   // Valid geographic codes: na (North America), eu (Europe), fe (Far East)
@@ -152,10 +158,14 @@ async function fetchAmazonOrdersPage(
   const baseUrl = getSPApiEndpoint(region);
   const url = new URL(`${baseUrl}/orders/v0/orders`);
   
+  // Always set MarketplaceIds (required parameter)
+  url.searchParams.set('MarketplaceIds', store.marketplaceIds.join(','));
+  
   if (nextToken) {
+    // When using NextToken, only NextToken is needed (per Amazon spec)
     url.searchParams.set('NextToken', nextToken);
   } else {
-    url.searchParams.set('MarketplaceIds', store.marketplaceIds.join(','));
+    // Initial request - set date filters and page size
     if (createdAfter) {
       url.searchParams.set('CreatedAfter', createdAfter.toISOString());
     }
@@ -168,6 +178,12 @@ async function fetchAmazonOrdersPage(
   // Create request headers (SP-API no longer requires AWS Signature V4 as of Oct 2023)
   const headers = createRequestHeaders(accessToken);
   
+  log.debug('Making Amazon SP-API request', {
+    url: url.toString(),
+    method: 'GET',
+    hasNextToken: !!nextToken,
+  });
+  
   const response = await fetch(url.toString(), {
     method: 'GET',
     headers,
@@ -175,6 +191,17 @@ async function fetchAmazonOrdersPage(
   
   if (!response.ok) {
     const errorText = await response.text();
+    const errorHeaders = Object.fromEntries(response.headers.entries());
+    
+    // Log detailed error information for debugging
+    log.error('Amazon SP-API request failed', new Error(errorText), {
+      status: response.status,
+      statusText: response.statusText,
+      url: url.toString(),
+      headers: errorHeaders,
+      errorBody: errorText,
+    });
+    
     throw new Error(`Amazon SP-API error (${response.status}): ${errorText}`);
   }
   
@@ -305,6 +332,22 @@ export async function fetchOrders(
     const placedAt = new Date(amazonOrder.PurchaseDate);
     const updatedAt = new Date(amazonOrder.LastUpdateDate);
     
+    // Calculate order-level totals from line items
+    const orderItems = amazonOrder.OrderItems || [];
+    let totalTax = 0;
+    let totalShipping = 0;
+    
+    for (const item of orderItems) {
+      // Sum tax from all items (tax is per item, not per quantity)
+      if (item.ItemTax?.Amount) {
+        totalTax += parseFloat(item.ItemTax.Amount) * (item.QuantityOrdered || 1);
+      }
+      // Sum shipping from all items (shipping is per item, not per quantity)
+      if (item.ShippingPrice?.Amount) {
+        totalShipping += parseFloat(item.ShippingPrice.Amount) * (item.QuantityOrdered || 1);
+      }
+    }
+    
     const order: Order = {
       id: 0,
       storeId: 0,
@@ -316,9 +359,9 @@ export async function fetchOrders(
       updatedAt,
       currency: amazonOrder.OrderTotal?.CurrencyCode || null,
       totalGross: parseFloat(amazonOrder.OrderTotal?.Amount || '0') || null,
-      totalTax: null, // Amazon doesn't provide this at order level
-      totalShipping: null, // Amazon doesn't provide this at order level
-      totalDiscount: null,
+      totalTax: totalTax > 0 ? totalTax : null,
+      totalShipping: totalShipping > 0 ? totalShipping : null,
+      totalDiscount: null, // Amazon doesn't provide discount at order or item level
       shippingCostActual: null, // Will be set by Shippo sync
       shippingProfit: null, // Will be set by Shippo sync
       customerEmail: amazonOrder.BuyerInfo?.BuyerEmail || null,
@@ -332,7 +375,7 @@ export async function fetchOrders(
       updatedRowAt: new Date(),
     };
     
-    const items: OrderItem[] = (amazonOrder.OrderItems || []).map(amazonItem => ({
+    const items: OrderItem[] = orderItems.map(amazonItem => ({
       id: 0,
       orderId: 0,
       rawSku: amazonItem.SellerSKU || '',

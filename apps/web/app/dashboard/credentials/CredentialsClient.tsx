@@ -23,6 +23,7 @@ import {
   AlertCircle,
   TrendingUp,
   Link2,
+  Bot,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Select } from '@/components/ui/select';
@@ -33,7 +34,7 @@ import { StoreAssociationsManager as ShippoStoreAssociationsManager } from '@/co
 interface Credential {
   id: number;
   uuid: string;
-  providerType: 'woocommerce' | 'shopify' | 'walmart' | 'amazon' | 'shippo' | 'stripe' | 'google-ads';
+  providerType: 'woocommerce' | 'shopify' | 'walmart' | 'amazon' | 'shippo' | 'stripe' | 'google-ads' | 'openai' | 'groq' | 'huggingface' | 'gemini';
   name: string;
   code: string;
   isActive: boolean;
@@ -161,6 +162,10 @@ const providerIcons: Record<string, typeof Globe> = {
   shippo: Truck,
   stripe: CreditCard,
   'google-ads': TrendingUp,
+  openai: Bot,
+  groq: Bot,
+  huggingface: Bot,
+  gemini: Bot,
 };
 
 const providerColors: Record<string, string> = {
@@ -171,6 +176,10 @@ const providerColors: Record<string, string> = {
   shippo: 'bg-teal-500',
   stripe: 'bg-emerald-500',
   'google-ads': 'bg-blue-400',
+  openai: 'bg-green-600',
+  groq: 'bg-purple-500',
+  huggingface: 'bg-yellow-500',
+  gemini: 'bg-blue-500',
 };
 
 // Helper function to get placeholder text based on provider type
@@ -183,6 +192,10 @@ function getPlaceholderName(providerType: string): string {
     shippo: 'Shippo Account',
     stripe: 'Stripe Account',
     'google-ads': 'Google Ads Account',
+    openai: 'OpenAI API Key',
+    groq: 'Groq API Key',
+    huggingface: 'Hugging Face API Key',
+    gemini: 'Google Gemini API Key',
   };
   return placeholders[providerType] || 'Store Name';
 }
@@ -196,6 +209,10 @@ function getPlaceholderCode(providerType: string): string {
     shippo: 'shippo-account',
     stripe: 'stripe-account',
     'google-ads': 'google-ads-account',
+    openai: 'openai',
+    groq: 'groq',
+    huggingface: 'huggingface',
+    gemini: 'gemini',
   };
   return placeholders[providerType] || 'store-code';
 }
@@ -1043,6 +1060,90 @@ export function CredentialsClient() {
             </div>
           </>
         );
+      case 'openai':
+        return (
+          <div>
+            <label className="block text-sm font-medium mb-1">API Key</label>
+            <input
+              type="password"
+              value={(formData.credentials?.apiKey as string) || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  credentials: { ...formData.credentials, apiKey: e.target.value },
+                })
+              }
+              className="w-full px-3 py-2 border rounded-md bg-background"
+              placeholder="sk-..."
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Get your API key from <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">platform.openai.com</a>
+            </p>
+          </div>
+        );
+      case 'groq':
+        return (
+          <div>
+            <label className="block text-sm font-medium mb-1">API Key</label>
+            <input
+              type="password"
+              value={(formData.credentials?.apiKey as string) || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  credentials: { ...formData.credentials, apiKey: e.target.value },
+                })
+              }
+              className="w-full px-3 py-2 border rounded-md bg-background"
+              placeholder="gsk_..."
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Get your API key from <a href="https://console.groq.com/" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">console.groq.com</a>
+            </p>
+          </div>
+        );
+      case 'huggingface':
+        return (
+          <div>
+            <label className="block text-sm font-medium mb-1">API Key</label>
+            <input
+              type="password"
+              value={(formData.credentials?.apiKey as string) || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  credentials: { ...formData.credentials, apiKey: e.target.value },
+                })
+              }
+              className="w-full px-3 py-2 border rounded-md bg-background"
+              placeholder="hf_..."
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Get your API key from <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">huggingface.co</a>
+            </p>
+          </div>
+        );
+      case 'gemini':
+        return (
+          <div>
+            <label className="block text-sm font-medium mb-1">API Key</label>
+            <input
+              type="password"
+              value={(formData.credentials?.apiKey as string) || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  credentials: { ...formData.credentials, apiKey: e.target.value },
+                })
+              }
+              className="w-full px-3 py-2 border rounded-md bg-background"
+              placeholder="AIza..."
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Get your API key from <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">aistudio.google.com</a>
+            </p>
+          </div>
+        );
       default:
         return null;
     }
@@ -1162,7 +1263,11 @@ export function CredentialsClient() {
                 disabled={!!editingId}
               >
                 <option value="amazon">Amazon</option>
+                <option value="gemini">Gemini</option>
                 <option value="google-ads">Google Ads</option>
+                <option value="groq">Groq</option>
+                <option value="huggingface">Hugging Face</option>
+                <option value="openai">OpenAI</option>
                 <option value="shippo">Shippo</option>
                 <option value="shopify">Shopify</option>
                 <option value="stripe">Stripe</option>
@@ -1339,6 +1444,7 @@ export function CredentialsClient() {
                 return (
                   <div
                     key={cred.id}
+                    data-credential-id={cred.id}
                     className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 transition-colors"
                   >
                     <div className="flex-1">

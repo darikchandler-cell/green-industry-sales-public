@@ -12,25 +12,26 @@ interface SidebarContextType {
 const SidebarContext = createContext<SidebarContextType | undefined>(undefined);
 
 export function SidebarProvider({ children }: { children: ReactNode }) {
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isMounted, setIsMounted] = useState(false);
+  // Sidebar always starts expanded on page refresh - initialize to false and never read from localStorage
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    // Clear localStorage on initialization to ensure clean state
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
+    }
+    // Always return false (expanded) regardless of any saved state
+    return false;
+  });
 
-  // Load collapsed state from localStorage on mount (client-side only)
+  // Clear localStorage on mount as well (belt and suspenders approach)
   useEffect(() => {
-    setIsMounted(true);
-    const savedState = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
-    if (savedState !== null) {
-      setIsCollapsed(savedState === 'true');
+    if (typeof window !== 'undefined') {
+      localStorage.removeItem(SIDEBAR_COLLAPSED_KEY);
     }
   }, []);
 
-  // Save collapsed state to localStorage
+  // Toggle collapsed state (only persists during current session, not across page refreshes)
   const toggleCollapse = () => {
-    const newState = !isCollapsed;
-    setIsCollapsed(newState);
-    if (isMounted) {
-      localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(newState));
-    }
+    setIsCollapsed((prev) => !prev);
   };
 
   return (

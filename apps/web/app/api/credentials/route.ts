@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { protectAPI } from '../middleware';
 import { encryptCredentials, decryptCredentials } from '@/lib/encryption';
+import { clearAICredentialsCache } from '@/lib/ai/credentials-loader';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
 
@@ -17,7 +18,7 @@ const querySchema = z.object({
 });
 
 const createSchema = z.object({
-  providerType: z.enum(['woocommerce', 'shopify', 'walmart', 'amazon', 'shippo', 'stripe', 'google-ads']),
+  providerType: z.enum(['woocommerce', 'shopify', 'walmart', 'amazon', 'shippo', 'stripe', 'google-ads', 'openai', 'groq', 'huggingface', 'gemini']),
   name: z.string().min(1),
   code: z.string().min(1),
   credentials: z.record(z.unknown()),
@@ -200,6 +201,11 @@ export async function POST(request: NextRequest) {
         { success: false, error: 'Failed to create credential' },
         { status: 500 }
       );
+    }
+
+    // Clear AI credentials cache if this is an AI provider credential
+    if (['openai', 'groq', 'huggingface', 'gemini'].includes(data.providerType)) {
+      clearAICredentialsCache();
     }
 
     // Clear OAuth cookie if it was used

@@ -20,6 +20,7 @@ import {
   Activity,
   ChevronLeft,
   ChevronRight,
+  Info,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -202,11 +203,11 @@ export function Sidebar() {
                   duration: 3000,
                 });
               }}
-              className="w-full flex items-center justify-center text-xs text-muted-foreground hover:text-foreground transition-colors cursor-pointer py-1"
+              className="w-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer py-1"
               aria-label="Show version"
               type="button"
             >
-              <span className="block">v</span>
+              <Info className="h-5 w-5" />
             </button>
           ) : (
             <p className="text-xs text-muted-foreground text-center">

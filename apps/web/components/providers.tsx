@@ -11,7 +11,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         staleTime: process.env.NODE_ENV === 'development' 
           ? 5 * 60 * 1000 // 5 minutes in development for better performance
           : 60 * 1000, // 1 minute in production
-        cacheTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
+        gcTime: 10 * 60 * 1000, // Keep in cache for 10 minutes (React Query v5 renamed cacheTime to gcTime)
         refetchOnWindowFocus: false,
         refetchOnMount: false, // Don't refetch on mount if data is fresh
         retry: (failureCount, error) => {

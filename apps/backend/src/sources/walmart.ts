@@ -17,7 +17,8 @@ import { normalizeWalmartStatus } from '../utils/statusNormalization.js';
 export interface WalmartOrder {
   purchaseOrderId: string;
   customerOrderId: string;
-  orderDate: string;
+  customerEmailId?: string;
+  orderDate: number | string; // Can be timestamp or ISO string
   shippingInfo: {
     postalAddress: {
       name: string;
@@ -31,7 +32,35 @@ export interface WalmartOrder {
     };
     phone?: string;
   };
-  orderLines: Array<{
+  orderLines: {
+    orderLine: Array<{
+      lineNumber: string;
+      item: {
+        sku: string;
+        productName: string;
+      };
+      orderLineQuantity: {
+        amount: number;
+      };
+      charges: {
+        charge: Array<{
+          chargeType: string;
+          chargeName: string;
+          chargeAmount: {
+            amount: number;
+            currency: string;
+          };
+          tax?: {
+            taxName: string;
+            taxAmount: {
+              amount: number;
+              currency: string;
+            };
+          };
+        }>;
+      };
+    }>;
+  } | Array<{
     lineNumber: string;
     item: {
       sku: string;
@@ -48,7 +77,7 @@ export interface WalmartOrder {
         currency: string;
       };
     }>;
-  }>;
+  }>; // Support both structures
 }
 
 interface WalmartTokenResponse {
@@ -114,7 +143,7 @@ async function fetchWalmartOrdersPage(
   accessToken: string,
   createdStartDate?: Date,
   createdEndDate?: Date,
-  nextCursor?: string
+  cursor?: string
 ): Promise<{ orders: WalmartOrder[]; nextCursor?: string }> {
   const baseUrl = store.environment === 'production'
     ? 'https://marketplace.walmartapis.com'
@@ -122,8 +151,8 @@ async function fetchWalmartOrdersPage(
   
   const url = new URL(`${baseUrl}/v3/orders`);
   
-  if (nextCursor) {
-    url.searchParams.set('nextCursor', nextCursor);
+  if (cursor) {
+    url.searchParams.set('nextCursor', cursor);
   } else {
     if (createdStartDate) {
       url.searchParams.set('createdStartDate', createdStartDate.toISOString());
@@ -149,22 +178,43 @@ async function fetchWalmartOrdersPage(
     throw new Error(`Walmart API error (${response.status}): ${errorText}`);
   }
   
-  const data = await response.json() as {
-    list: {
-      elements: {
-        order: WalmartOrder;
-      }[];
-    };
-    meta: {
-      nextCursor?: string;
-    };
-  };
+  const data = await response.json() as any;
   
-  const orders = data.list?.elements?.map(e => e.order) || [];
+  // Parse Walmart API response - handle different structures
+  let orders: WalmartOrder[] = [];
+  let nextCursor: string | undefined;
+  
+  // Walmart API structure: { list: { elements: { order: [...] }, meta: {...} } }
+  if (data.list?.elements?.order) {
+    // Standard structure: elements.order is an array
+    orders = Array.isArray(data.list.elements.order) 
+      ? data.list.elements.order 
+      : [data.list.elements.order];
+  } else if (data.list?.elements && Array.isArray(data.list.elements)) {
+    // Alternative: elements is an array of { order: {...} }
+    orders = data.list.elements.map((e: any) => e.order || e).filter((o: any) => o !== null && o !== undefined);
+  } else if (Array.isArray(data.list)) {
+    // Alternative: list is an array
+    orders = data.list.map((e: any) => e.order || e).filter((o: any) => o !== null && o !== undefined);
+  } else if (Array.isArray(data)) {
+    // Direct array
+    orders = data.map((e: any) => e.order || e).filter((o: any) => o !== null && o !== undefined);
+  } else if (data.order) {
+    // Single order
+    orders = Array.isArray(data.order) ? data.order : [data.order];
+  } else if (data.list && typeof data.list === 'object' && !Array.isArray(data.list)) {
+    // List object with order property
+    if (data.list.order) {
+      orders = Array.isArray(data.list.order) ? data.list.order : [data.list.order];
+    }
+  }
+  
+  // Get nextCursor from meta
+  nextCursor = data.list?.meta?.nextCursor || data.meta?.nextCursor || data.nextCursor;
   
   return {
     orders,
-    nextCursor: data.meta?.nextCursor,
+    nextCursor,
   };
 }
 
@@ -210,10 +260,73 @@ export async function fetchOrders(
   
   // Transform to our data model
   return allOrders.map(walmartOrder => {
-    const placedAt = new Date(walmartOrder.orderDate);
-    const updatedAt = new Date(walmartOrder.orderDate); // Walmart doesn't provide updated_at
+    // Handle orderDate - can be timestamp (number) or ISO string
+    const orderDateValue = typeof walmartOrder.orderDate === 'number' 
+      ? new Date(walmartOrder.orderDate) 
+      : new Date(walmartOrder.orderDate);
+    
+    const placedAt = orderDateValue;
+    const updatedAt = orderDateValue; // Walmart doesn't provide updated_at
     
     const shipping = walmartOrder.shippingInfo?.postalAddress;
+    
+    // Normalize orderLines structure - handle both { orderLine: [...] } and [...]
+    const orderLinesArray = Array.isArray(walmartOrder.orderLines)
+      ? walmartOrder.orderLines
+      : (walmartOrder.orderLines?.orderLine || []);
+    
+    // Calculate order-level totals from all charges across all order lines
+    let totalGross = 0;
+    let totalTax = 0;
+    let totalShipping = 0;
+    let totalDiscount = 0;
+    let currency = 'USD'; // Default to USD, will use first charge currency if available
+    
+    for (const line of orderLinesArray) {
+      const quantity = line.orderLineQuantity?.amount || 0;
+      
+      // Handle charges structure - can be { charge: [...] } or [...]
+      const chargesArray = Array.isArray(line.charges)
+        ? line.charges
+        : (line.charges?.charge || []);
+      
+      for (const charge of chargesArray) {
+        const amount = charge.chargeAmount?.amount || 0;
+        const chargeTotal = amount * quantity;
+        const chargeType = (charge.chargeType || '').toUpperCase();
+        
+        // Capture currency from first charge
+        if (charge.chargeAmount?.currency && currency === 'USD') {
+          currency = charge.chargeAmount.currency;
+        }
+        
+        // Handle tax nested in charge object (Walmart API structure)
+        if (charge.tax?.taxAmount?.amount) {
+          const taxAmount = charge.tax.taxAmount.amount * quantity;
+          totalTax += taxAmount;
+          totalGross += taxAmount;
+        }
+        
+        // Categorize charges by type
+        if (chargeType === 'TAX' || chargeType === 'SALES_TAX' || chargeType === 'GST' || chargeType === 'VAT') {
+          totalTax += chargeTotal;
+          totalGross += chargeTotal;
+        } else if (chargeType === 'SHIPPING' || chargeType === 'SHIPPING_CHARGE' || chargeType === 'FREIGHT') {
+          totalShipping += chargeTotal;
+          totalGross += chargeTotal;
+        } else if (chargeType === 'DISCOUNT' || chargeType === 'PROMOTION' || chargeType === 'COUPON' || chargeType === 'REBATE') {
+          // Discounts: store absolute value for totalDiscount, subtract from totalGross
+          const discountAmount = Math.abs(chargeTotal);
+          totalDiscount += discountAmount;
+          // If discount is negative, it already reduces totalGross when added
+          // If discount is positive, we need to subtract it
+          totalGross += chargeTotal < 0 ? chargeTotal : -chargeTotal;
+        } else {
+          // PRODUCT and other charges - add to totalGross
+          totalGross += chargeTotal;
+        }
+      }
+    }
     
     const order: Order = {
       id: 0,
@@ -224,14 +337,14 @@ export async function fetchOrders(
       status: 'processing', // Walmart doesn't provide status at order level, default to processing
       placedAt,
       updatedAt,
-      currency: 'USD', // Walmart is typically USD
-      totalGross: null, // Calculate from line items if needed
-      totalTax: null,
-      totalShipping: null,
-      totalDiscount: null,
+      currency: currency || 'USD',
+      totalGross: totalGross > 0 ? totalGross : null,
+      totalTax: totalTax > 0 ? totalTax : null,
+      totalShipping: totalShipping > 0 ? totalShipping : null,
+      totalDiscount: totalDiscount > 0 ? totalDiscount : null,
       shippingCostActual: null, // Will be set by Shippo sync
       shippingProfit: null, // Will be set by Shippo sync
-      customerEmail: null, // Walmart doesn't provide customer email
+      customerEmail: walmartOrder.customerEmailId || null,
       customerName: shipping?.name || null,
       customerPhone: walmartOrder.shippingInfo?.phone || shipping?.phone || null,
       shippingCountry: shipping?.country || null,
@@ -242,13 +355,18 @@ export async function fetchOrders(
       updatedRowAt: new Date(),
     };
     
-    const items: OrderItem[] = walmartOrder.orderLines.map((line, index) => {
+    const items: OrderItem[] = orderLinesArray.map((line, index) => {
       // Calculate line totals from charges
       let lineSubtotal = 0;
       let lineTotal = 0;
       let pricePerUnit = 0;
       
-      for (const charge of line.charges || []) {
+      // Handle charges structure - can be { charge: [...] } or [...]
+      const chargesArray = Array.isArray(line.charges)
+        ? line.charges
+        : (line.charges?.charge || []);
+      
+      for (const charge of chargesArray) {
         const amount = charge.chargeAmount?.amount || 0;
         if (charge.chargeType === 'PRODUCT') {
           pricePerUnit = amount;

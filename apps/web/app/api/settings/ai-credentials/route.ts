@@ -5,7 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { protectAPI } from '../../../middleware';
+import { protectAPI } from '../../middleware';
 import { auth } from '@/lib/auth';
 import { query, queryOne } from '@/lib/db';
 import { encryptCredentials, decryptCredentials } from '@/lib/encryption';

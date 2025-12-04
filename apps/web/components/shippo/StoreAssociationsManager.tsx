@@ -76,7 +76,7 @@ export function StoreAssociationsManager({
     queryKey: ['stores'],
     queryFn: fetchStores,
     staleTime: 0, // Always fetch fresh data
-    cacheTime: 0, // Don't cache
+    gcTime: 0, // Don't cache (React Query v5 renamed cacheTime to gcTime)
   });
 
   const createMutation = useMutation({

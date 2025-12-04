@@ -1,6 +1,6 @@
 /**
  * Search API Route
- * GET /api/search - Full-text search across orders, custom orders, customers, SKUs
+ * GET /api/search - Full-text search across orders, custom orders, customers, SKUs, credentials
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -135,6 +135,32 @@ export async function GET(request: NextRequest) {
       [searchTerm, params.limit]
     );
 
+    // Search credentials (store names and provider types)
+    const credentials = await query<{
+      id: number;
+      type: string;
+      name: string;
+      providerType: string;
+      code: string;
+      isActive: boolean;
+    }>(
+      `SELECT
+        id,
+        'credential' as type,
+        name,
+        provider_type as "providerType",
+        code,
+        is_active as "isActive"
+      FROM credentials
+      WHERE 
+        name ILIKE $1 OR
+        provider_type ILIKE $1 OR
+        code ILIKE $1
+      ORDER BY provider_type, name
+      LIMIT $2`,
+      [searchTerm, params.limit]
+    );
+
     return NextResponse.json({
       success: true,
       data: {
@@ -142,6 +168,7 @@ export async function GET(request: NextRequest) {
         customOrders,
         customers,
         skus,
+        credentials,
       },
     });
   } catch (error) {

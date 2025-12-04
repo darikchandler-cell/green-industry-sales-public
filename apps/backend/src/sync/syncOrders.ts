@@ -491,9 +491,33 @@ async function syncWalmartStore(
           }
         }
         
+        // Find or create customer
+        let customerId: number | null = null;
+        if (order.customerEmail || order.customerName || order.customerPhone) {
+          const nameParts = order.customerName?.split(' ') || [];
+          const firstName = nameParts[0] || null;
+          const lastName = nameParts.slice(1).join(' ') || null;
+          
+          customerId = await findOrCreateCustomer({
+            email: order.customerEmail,
+            phone: order.customerPhone || null,
+            firstName,
+            lastName,
+            shippingCountry: order.shippingCountry,
+            shippingState: order.shippingState,
+            shippingCity: order.shippingCity,
+            shippingPostcode: order.shippingPostcode,
+          });
+        }
+        
         order.storeId = storeRecord.id;
+        order.customerId = customerId;
         order.shippingCostActual = null;
         order.shippingProfit = null;
+        // Normalize phone before storing
+        const { normalizePhone } = await import('../utils/phoneNormalization.js');
+        order.customerPhone = normalizePhone(order.customerPhone) || order.customerPhone;
+        
         const orderId = await upsertOrder(order);
         await replaceOrderItems(orderId, items);
         

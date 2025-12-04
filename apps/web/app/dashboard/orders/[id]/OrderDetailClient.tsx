@@ -36,6 +36,10 @@ interface OrderWithItems {
   totalTax: number;
   totalShipping: number;
   totalDiscount: number;
+  marginPercent?: number;
+  shippingCostActual?: number | null;
+  shippingProfit?: number | null;
+  trackingNumber?: string | null;
   customerName: string | null;
   customerEmail: string | null;
   shippingCountry: string | null;
@@ -49,6 +53,8 @@ interface OrderWithItems {
     quantity: number;
     pricePerUnit: number;
     lineTotal: number;
+    cogs?: number | null;
+    marginPercent?: number;
   }>;
 }
 
@@ -254,10 +260,10 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                       <div>
                         <div className="text-xs text-muted-foreground mb-1">Actual Cost</div>
                         <div className="text-lg font-semibold">
-                          {formatCurrency(order.shippingCostActual)}
+                          {formatCurrency(order.shippingCostActual ?? null)}
                         </div>
                       </div>
-                      {order.shippingProfit !== null && order.shippingProfit > 0 && (
+                      {order.shippingProfit != null && order.shippingProfit > 0 && (
                         <div className="col-span-2 pt-2 border-t">
                           <div className="text-xs text-muted-foreground mb-1">Shipping Profit</div>
                           <div className="text-lg font-semibold text-green-600">

@@ -301,6 +301,123 @@ async function testStripeConnection(apiKey: string): Promise<{ connected: boolea
   }
 }
 
+async function testOpenAIConnection(apiKey: string): Promise<{ connected: boolean; error?: string }> {
+  try {
+    const url = 'https://api.openai.com/v1/models';
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (response.ok) {
+      return { connected: true };
+    } else if (response.status === 401) {
+      return { connected: false, error: 'Invalid API key' };
+    } else if (response.status === 429) {
+      return { connected: false, error: 'Rate limit exceeded' };
+    } else {
+      const errorData = await response.json().catch(() => ({}));
+      return { connected: false, error: errorData.error?.message || `HTTP ${response.status}` };
+    }
+  } catch (error) {
+    return {
+      connected: false,
+      error: error instanceof Error ? error.message : 'Connection failed',
+    };
+  }
+}
+
+async function testGroqConnection(apiKey: string): Promise<{ connected: boolean; error?: string }> {
+  try {
+    const url = 'https://api.groq.com/openai/v1/models';
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (response.ok) {
+      return { connected: true };
+    } else if (response.status === 401) {
+      return { connected: false, error: 'Invalid API key' };
+    } else if (response.status === 429) {
+      return { connected: false, error: 'Rate limit exceeded' };
+    } else {
+      const errorData = await response.json().catch(() => ({}));
+      return { connected: false, error: errorData.error?.message || `HTTP ${response.status}` };
+    }
+  } catch (error) {
+    return {
+      connected: false,
+      error: error instanceof Error ? error.message : 'Connection failed',
+    };
+  }
+}
+
+async function testHuggingFaceConnection(apiKey: string): Promise<{ connected: boolean; error?: string }> {
+  try {
+    const url = 'https://api-inference.huggingface.co/models';
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (response.ok || response.status === 404) {
+      // 404 is OK - means API key is valid but endpoint might not exist
+      return { connected: true };
+    } else if (response.status === 401) {
+      return { connected: false, error: 'Invalid API key' };
+    } else {
+      return { connected: false, error: `HTTP ${response.status}` };
+    }
+  } catch (error) {
+    return {
+      connected: false,
+      error: error instanceof Error ? error.message : 'Connection failed',
+    };
+  }
+}
+
+async function testGeminiConnection(apiKey: string): Promise<{ connected: boolean; error?: string }> {
+  try {
+    const url = `https://generativelanguage.googleapis.com/v1/models?key=${apiKey}`;
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (response.ok) {
+      return { connected: true };
+    } else if (response.status === 400) {
+      const errorData = await response.json().catch(() => ({}));
+      return { connected: false, error: errorData.error?.message || 'Invalid API key' };
+    } else if (response.status === 401 || response.status === 403) {
+      return { connected: false, error: 'Invalid API key' };
+    } else {
+      return { connected: false, error: `HTTP ${response.status}` };
+    }
+  } catch (error) {
+    return {
+      connected: false,
+      error: error instanceof Error ? error.message : 'Connection failed',
+    };
+  }
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -412,6 +529,30 @@ export async function POST(
       case 'stripe': {
         const apiKey = (decrypted.apiKey as string) || '';
         result = await testStripeConnection(apiKey);
+        break;
+      }
+      
+      case 'openai': {
+        const apiKey = (decrypted.apiKey as string) || '';
+        result = await testOpenAIConnection(apiKey);
+        break;
+      }
+      
+      case 'groq': {
+        const apiKey = (decrypted.apiKey as string) || '';
+        result = await testGroqConnection(apiKey);
+        break;
+      }
+      
+      case 'huggingface': {
+        const apiKey = (decrypted.apiKey as string) || '';
+        result = await testHuggingFaceConnection(apiKey);
+        break;
+      }
+      
+      case 'gemini': {
+        const apiKey = (decrypted.apiKey as string) || '';
+        result = await testGeminiConnection(apiKey);
         break;
       }
       

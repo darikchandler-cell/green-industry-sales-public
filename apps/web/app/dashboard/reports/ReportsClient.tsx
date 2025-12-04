@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
@@ -296,18 +296,21 @@ export function ReportsClient() {
     queryFn: () => fetchCatalog(),
   });
 
-  const { data: syncStatus, isLoading: syncLoading, refetch: refetchSyncStatus } = useQuery({
+  const { data: syncStatus, isLoading: syncLoading, refetch: refetchSyncStatus, error: syncError } = useQuery({
     queryKey: ['syncStatus'],
     queryFn: () => fetchSyncStatus(),
     refetchInterval: 30000, // Refresh every 30 seconds
     retry: 2, // Only retry twice on failure
     retryDelay: 5000, // Wait 5 seconds between retries
-    // Suppress error toasts for polling - errors are expected during sync
-    onError: (error) => {
-      // Only log to console, don't show toast for polling errors
-      console.warn('Sync status fetch failed (this is normal during active syncs):', error);
-    },
   });
+
+  // Suppress error toasts for polling - errors are expected during sync
+  useEffect(() => {
+    if (syncError) {
+      // Only log to console, don't show toast for polling errors
+      console.warn('Sync status fetch failed (this is normal during active syncs):', syncError);
+    }
+  }, [syncError]);
 
   const { data: brandSales, isLoading: brandLoading } = useQuery({
     queryKey: ['brandSales', dateFrom, dateTo],
