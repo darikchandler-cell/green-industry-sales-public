@@ -90,13 +90,14 @@ async function syncWooStore(
         
         // Find or create customer
         let customerId: number | null = null;
-        if (order.customerEmail || order.customerName) {
+        if (order.customerEmail || order.customerName || order.customerPhone) {
           const nameParts = order.customerName?.split(' ') || [];
           const firstName = nameParts[0] || null;
           const lastName = nameParts.slice(1).join(' ') || null;
           
           customerId = await findOrCreateCustomer({
             email: order.customerEmail,
+            phone: order.customerPhone || null,
             firstName,
             lastName,
             shippingCountry: order.shippingCountry,
@@ -112,6 +113,8 @@ async function syncWooStore(
         // Initialize shipping fields (will be updated by Shippo sync)
         order.shippingCostActual = null;
         order.shippingProfit = null;
+        // Ensure customerPhone is set
+        order.customerPhone = order.customerPhone || null;
         
         const orderId = await retryWithBackoff(
           () => upsertOrder(order),

@@ -12,6 +12,7 @@ import fetch from 'node-fetch';
 import { logger } from '../utils/logger.js';
 import type { StoreAmazonConfig } from '../config.js';
 import type { Order, OrderItem } from '../models.js';
+import { normalizeAmazonStatus } from '../utils/statusNormalization.js';
 
 export interface AmazonOrder {
   AmazonOrderId: string;
@@ -33,6 +34,7 @@ export interface AmazonOrder {
   BuyerInfo?: {
     BuyerEmail: string;
     BuyerName: string;
+    BuyerPhone?: string;
   };
   OrderItems?: Array<{
     OrderItemId: string;
@@ -226,19 +228,7 @@ async function fetchAmazonOrderItems(
   return data.payload.OrderItems || [];
 }
 
-function normalizeStatus(status: string): string {
-  const normalized = status.toLowerCase();
-  const statusMap: Record<string, string> = {
-    'pending': 'pending',
-    'unshipped': 'processing',
-    'partiallyshipped': 'processing',
-    'shipped': 'completed',
-    'canceled': 'cancelled',
-    'unfulfillable': 'cancelled',
-  };
-  
-  return statusMap[normalized] || normalized;
-}
+// Status normalization is now handled by normalizeAmazonStatus utility
 
 export async function fetchOrders(
   store: StoreAmazonConfig,
@@ -321,7 +311,7 @@ export async function fetchOrders(
       customerId: null, // Will be set during sync
       externalOrderId: amazonOrder.AmazonOrderId,
       orderNumber: amazonOrder.AmazonOrderId,
-      status: normalizeStatus(amazonOrder.OrderStatus),
+      status: normalizeAmazonStatus(amazonOrder.OrderStatus),
       placedAt,
       updatedAt,
       currency: amazonOrder.OrderTotal?.CurrencyCode || null,
@@ -333,6 +323,7 @@ export async function fetchOrders(
       shippingProfit: null, // Will be set by Shippo sync
       customerEmail: amazonOrder.BuyerInfo?.BuyerEmail || null,
       customerName: amazonOrder.BuyerInfo?.BuyerName || null,
+      customerPhone: amazonOrder.BuyerInfo?.BuyerPhone || null,
       shippingCountry: amazonOrder.ShippingAddress?.CountryCode || null,
       shippingState: amazonOrder.ShippingAddress?.StateOrRegion || null,
       shippingCity: amazonOrder.ShippingAddress?.City || null,

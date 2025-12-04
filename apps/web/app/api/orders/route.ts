@@ -131,14 +131,15 @@ export async function GET(request: NextRequest) {
     }
 
     // Handle single status or multiple statuses
+    // Normalize statuses to lowercase for consistent matching
     if (params.status) {
-      sql += ` AND o.status = $${paramIndex}`;
-      queryParams.push(params.status);
+      sql += ` AND LOWER(o.status) = LOWER($${paramIndex})`;
+      queryParams.push(params.status.toLowerCase());
       paramIndex++;
     } else if (params.statuses) {
-      const statusList = params.statuses.split(',').map(s => s.trim()).filter(Boolean);
+      const statusList = params.statuses.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
       if (statusList.length > 0) {
-        sql += ` AND o.status = ANY($${paramIndex})`;
+        sql += ` AND LOWER(o.status) = ANY($${paramIndex})`;
         queryParams.push(statusList);
         paramIndex++;
       }

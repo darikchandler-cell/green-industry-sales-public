@@ -9,6 +9,7 @@ import fetch from 'node-fetch';
 import { logger } from '../utils/logger.js';
 import type { StoreShopifyConfig } from '../config.js';
 import type { Order, OrderItem } from '../models.js';
+import { normalizeShopifyStatus } from '../utils/statusNormalization.js';
 
 export interface ShopifyOrder {
   id: number;
@@ -31,12 +32,17 @@ export interface ShopifyOrder {
     first_name: string;
     last_name: string;
     email: string;
+    phone?: string;
+  } | null;
+  billing_address?: {
+    phone?: string;
   } | null;
   shipping_address: {
     country: string;
     province: string;
     city: string;
     zip: string;
+    phone?: string;
   } | null;
   line_items: Array<{
     id: number;
@@ -49,30 +55,7 @@ export interface ShopifyOrder {
   }>;
 }
 
-function normalizeStatus(financialStatus: string, fulfillmentStatus: string | null): string {
-  // Combine financial and fulfillment status
-  const financial = financialStatus.toLowerCase();
-  const fulfillment = fulfillmentStatus?.toLowerCase() || '';
-  
-  // Map to normalized status
-  if (financial === 'paid' && fulfillment === 'fulfilled') {
-    return 'completed';
-  }
-  if (financial === 'paid') {
-    return 'processing';
-  }
-  if (financial === 'pending') {
-    return 'pending';
-  }
-  if (financial === 'refunded') {
-    return 'refunded';
-  }
-  if (financial === 'voided') {
-    return 'cancelled';
-  }
-  
-  return financial || 'pending';
-}
+// Status normalization is now handled by normalizeShopifyStatus utility
 
 async function fetchShopifyPage(
   store: StoreShopifyConfig,
@@ -189,7 +172,7 @@ export async function fetchOrders(
       customerId: null, // Will be set during sync
       externalOrderId: shopifyOrder.id.toString(),
       orderNumber: shopifyOrder.name,
-      status: normalizeStatus(shopifyOrder.financial_status, shopifyOrder.fulfillment_status),
+      status: normalizeShopifyStatus(shopifyOrder.financial_status, shopifyOrder.fulfillment_status),
       placedAt,
       updatedAt,
       currency: shopifyOrder.currency || null,
@@ -201,6 +184,7 @@ export async function fetchOrders(
       shippingProfit: null, // Will be set by Shippo sync
       customerEmail: shopifyOrder.customer?.email || shopifyOrder.email || null,
       customerName,
+      customerPhone: shopifyOrder.customer?.phone || shopifyOrder.billing_address?.phone || shopifyOrder.shipping_address?.phone || null,
       shippingCountry: shopifyOrder.shipping_address?.country || null,
       shippingState: shopifyOrder.shipping_address?.province || null,
       shippingCity: shopifyOrder.shipping_address?.city || null,

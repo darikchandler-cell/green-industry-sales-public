@@ -51,20 +51,39 @@ export function OrdersClient() {
   const [page, setPage] = useState(0);
   const [dateFrom, setDateFrom] = useState<string | undefined>(undefined);
   const [dateTo, setDateTo] = useState<string | undefined>(undefined);
-  // Default filter to "Paid" status
-  const [filters, setFilters] = useState<FilterState>({ status: ['Paid'] });
+  // Default filter to "paid" status (normalized)
+  const [filters, setFilters] = useState<FilterState>({ status: ['paid'] });
   const limit = 50;
 
-  // Get unique statuses and platforms from data for filter options
-  const { data: allOrders } = useQuery({
-    queryKey: ['orders', 0, undefined, undefined],
-    queryFn: () => fetchOrders({ limit: 1000, offset: 0 }),
-    enabled: false, // Only fetch when needed
+  // Fetch all available statuses from API
+  const { data: availableStatusesData, isLoading: isLoadingStatuses, error: statusesError } = useQuery({
+    queryKey: ['order-statuses'],
+    queryFn: async () => {
+      const response = await fetch('/api/orders/statuses');
+      if (!response.ok) {
+        throw new Error(`Failed to fetch statuses: ${response.statusText}`);
+      }
+      const result = await response.json();
+      if (!result.success || !result.data) {
+        throw new Error(result.error || 'Failed to fetch statuses');
+      }
+      return result.data as string[];
+    },
+    retry: 2,
   });
 
-  const availableStatuses = Array.from(
-    new Set(allOrders?.items.map(o => o.status).filter(Boolean) || [])
-  ).sort();
+  const availableStatuses = (availableStatusesData || []).sort();
+  
+  // Fallback: if statuses fail to load, show common statuses
+  const fallbackStatuses = ['paid', 'processing', 'pending', 'cancelled', 'refunded', 'failed', 'on_hold'];
+  const displayStatuses = availableStatuses.length > 0 ? availableStatuses : fallbackStatuses;
+  
+  // Debug: log statuses for troubleshooting
+  if (process.env.NODE_ENV === 'development') {
+    console.log('Available statuses:', availableStatuses);
+    console.log('Display statuses:', displayStatuses);
+    console.log('Current filters:', filters);
+  }
 
   const availablePlatforms = ['woocommerce', 'shopify', 'amazon', 'walmart', 'stripe'];
 
@@ -104,20 +123,29 @@ export function OrdersClient() {
     }
   };
 
+  // Get status display label (capitalize first letter)
+  const getStatusLabel = (status: string) => {
+    if (!status) return 'Unknown';
+    return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
+  };
+
   // Get status color
   const getStatusColor = (status: string) => {
     const statusLower = status.toLowerCase();
-    if (statusLower.includes('paid') || statusLower.includes('completed') || statusLower === 'fulfilled') {
+    if (statusLower === 'paid') {
       return 'bg-green-100 text-green-800 border-green-300';
     }
-    if (statusLower.includes('pending') || statusLower.includes('processing')) {
+    if (statusLower === 'processing') {
       return 'bg-yellow-100 text-yellow-800 border-yellow-300';
     }
-    if (statusLower.includes('cancelled') || statusLower.includes('canceled') || statusLower.includes('refunded')) {
+    if (statusLower === 'pending') {
+      return 'bg-yellow-100 text-yellow-800 border-yellow-300';
+    }
+    if (statusLower === 'cancelled' || statusLower === 'refunded' || statusLower === 'failed') {
       return 'bg-red-100 text-red-800 border-red-300';
     }
-    if (statusLower.includes('shipped') || statusLower.includes('delivered')) {
-      return 'bg-blue-100 text-blue-800 border-blue-300';
+    if (statusLower === 'on_hold') {
+      return 'bg-orange-100 text-orange-800 border-orange-300';
     }
     return 'bg-gray-100 text-gray-800 border-gray-300';
   };
@@ -174,10 +202,15 @@ export function OrdersClient() {
             setFilters(newFilters);
             setPage(0);
           }}
-          availableStatuses={availableStatuses}
+          availableStatuses={displayStatuses}
           availablePlatforms={availablePlatforms}
           showDateRange={false} // DateRangePicker handles dates
         />
+        {statusesError && (
+          <div className="text-sm text-yellow-600 dark:text-yellow-400">
+            Note: Using default status filters. {statusesError instanceof Error ? statusesError.message : 'Failed to load statuses'}
+          </div>
+        )}
       </div>
 
       <Card>
@@ -253,7 +286,7 @@ export function OrdersClient() {
                           <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
                           <td className="p-2">
                             <Badge className={`${statusColor} border`}>
-                              {order.status || 'unknown'}
+                              {getStatusLabel(order.status || 'unknown')}
                             </Badge>
                           </td>
                           <td className="p-2 text-right font-semibold text-foreground">

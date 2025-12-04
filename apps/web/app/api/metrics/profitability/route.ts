@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     const toDate = new Date(params.to);
     toDate.setHours(23, 59, 59, 999);
 
-    // Get comprehensive profitability metrics with COGS
+    // Get comprehensive profitability metrics with COGS and ad spend
     const metrics = await query<{
       revenue: string;
       custom_orders_revenue: string;
@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
       discount: string;
       total_revenue: string;
       margin_dollars: string;
+      ad_spend: string;
     }>(
       `SELECT
         COALESCE(SUM(oi.line_total), 0) as revenue,
@@ -83,7 +84,12 @@ export async function GET(request: NextRequest) {
           SELECT SUM(total_customer_paid)
           FROM custom_orders
           WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
-        ), 0) as total_revenue
+        ), 0) as total_revenue,
+        COALESCE((
+          SELECT SUM(spend)
+          FROM google_ads_spend
+          WHERE date >= $1::date AND date <= $2::date
+        ), 0) as ad_spend
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
@@ -102,11 +108,20 @@ export async function GET(request: NextRequest) {
     const shippingProfit = parseFloat(row.shipping_profit || '0');
     const tax = parseFloat(row.tax || '0');
     const discount = parseFloat(row.discount || '0');
+    const adSpend = parseFloat(row.ad_spend || '0');
     
     // Margin = Gross Profit + Shipping Profit + Custom Orders (no COGS)
     const marginDollars = grossProfit + shippingProfit + customOrdersRevenue;
     const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
     const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+    
+    // Net Profit = Margin - Ad Spend
+    const netProfit = marginDollars - adSpend;
+    const netProfitPercent = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+    
+    // ROI calculations
+    const roi = adSpend > 0 ? ((totalRevenue - adSpend) / adSpend) * 100 : 0;
+    const roas = adSpend > 0 ? totalRevenue / adSpend : 0; // Return on Ad Spend (Revenue/Ad Spend)
 
     return NextResponse.json({
       success: true,
@@ -126,6 +141,11 @@ export async function GET(request: NextRequest) {
         tax,
         discount,
         netRevenue: totalRevenue - tax - discount,
+        adSpend,
+        netProfit,
+        netProfitPercent,
+        roi,
+        roas,
       },
     });
   } catch (error) {

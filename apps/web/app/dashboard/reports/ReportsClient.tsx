@@ -183,12 +183,60 @@ async function fetchCatalog(): Promise<CatalogData> {
 }
 
 async function fetchSyncStatus(): Promise<SyncStatus> {
-  const response = await fetch('/api/metrics/sync-status');
-  const result: APIResponse<SyncStatus> = await response.json();
-  if (!result.success || !result.data) {
-    throw new Error(result.error || 'Failed to fetch sync status');
+  try {
+    const response = await fetch('/api/metrics/sync-status');
+    if (!response.ok) {
+      // Don't throw for 5xx errors during polling - they're expected during active syncs
+      if (response.status >= 500) {
+        console.warn('Sync status API returned server error (this may be normal during active syncs)');
+        // Return a minimal status object to prevent UI errors
+        return {
+          health: {
+            totalSyncs: 0,
+            successfulSyncs: 0,
+            failedSyncs: 0,
+            successRate: 0,
+            avgDurationSeconds: 0,
+          },
+          recentSyncs: [],
+          checkpoints: [],
+        };
+      }
+      throw new Error(`HTTP ${response.status}: Failed to fetch sync status`);
+    }
+    const result: APIResponse<SyncStatus> = await response.json();
+    if (!result.success || !result.data) {
+      // For expected errors during sync, return empty status instead of throwing
+      console.warn('Sync status fetch returned error (this may be normal during active syncs):', result.error);
+      return {
+        health: {
+          totalSyncs: 0,
+          successfulSyncs: 0,
+          failedSyncs: 0,
+          successRate: 0,
+          avgDurationSeconds: 0,
+        },
+        recentSyncs: [],
+        checkpoints: [],
+      };
+    }
+    return result.data;
+  } catch (error) {
+    // For network errors or other unexpected issues, log but don't throw
+    // This prevents error popups during polling
+    console.warn('Sync status fetch failed (this may be normal during active syncs):', error);
+    return {
+      health: {
+        totalSyncs: 0,
+        successfulSyncs: 0,
+        failedSyncs: 0,
+        successRate: 0,
+        avgDurationSeconds: 0,
+      },
+      recentSyncs: [],
+      checkpoints: [],
+    };
   }
-  return result.data;
 }
 
 async function fetchBrandSales(from: string, to: string): Promise<import('@/lib/types').BrandSalesMetrics[]> {
@@ -250,6 +298,13 @@ export function ReportsClient() {
     queryKey: ['syncStatus'],
     queryFn: () => fetchSyncStatus(),
     refetchInterval: 30000, // Refresh every 30 seconds
+    retry: 2, // Only retry twice on failure
+    retryDelay: 5000, // Wait 5 seconds between retries
+    // Suppress error toasts for polling - errors are expected during sync
+    onError: (error) => {
+      // Only log to console, don't show toast for polling errors
+      console.warn('Sync status fetch failed (this is normal during active syncs):', error);
+    },
   });
 
   const { data: brandSales, isLoading: brandLoading } = useQuery({

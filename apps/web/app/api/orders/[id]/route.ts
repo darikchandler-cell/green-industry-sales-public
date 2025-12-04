@@ -27,21 +27,24 @@ export async function GET(
       );
     }
 
-    const order = await queryOne<Order>(
+    const order = await queryOne<Order & { shippoCredentialName?: string }>(
       `SELECT
-        id, store_id as "storeId", customer_id as "customerId",
-        external_order_id as "externalOrderId",
-        order_number as "orderNumber", status, placed_at as "placedAt",
-        updated_at as "updatedAt", currency, total_gross as "totalGross",
-        total_tax as "totalTax", total_shipping as "totalShipping",
-        total_discount as "totalDiscount", shipping_cost_actual as "shippingCostActual",
-        shipping_profit as "shippingProfit", customer_email as "customerEmail",
-        customer_name as "customerName", shipping_country as "shippingCountry",
-        shipping_state as "shippingState", shipping_city as "shippingCity",
-        shipping_postcode as "shippingPostcode", created_at as "createdAt",
-        updated_row_at as "updatedRowAt"
-      FROM orders
-      WHERE id = $1`,
+        o.id, o.store_id as "storeId", o.customer_id as "customerId",
+        o.external_order_id as "externalOrderId",
+        o.order_number as "orderNumber", o.status, o.placed_at as "placedAt",
+        o.updated_at as "updatedAt", o.currency, o.total_gross as "totalGross",
+        o.total_tax as "totalTax", o.total_shipping as "totalShipping",
+        o.total_discount as "totalDiscount", o.shipping_cost_actual as "shippingCostActual",
+        o.shipping_profit as "shippingProfit", o.tracking_number as "trackingNumber",
+        o.shippo_credential_id as "shippoCredentialId", o.customer_email as "customerEmail",
+        o.customer_name as "customerName", o.shipping_country as "shippingCountry",
+        o.shipping_state as "shippingState", o.shipping_city as "shippingCity",
+        o.shipping_postcode as "shippingPostcode", o.created_at as "createdAt",
+        o.updated_row_at as "updatedRowAt",
+        c.name as "shippoCredentialName"
+      FROM orders o
+      LEFT JOIN credentials c ON c.id = o.shippo_credential_id
+      WHERE o.id = $1`,
       [orderId]
     );
 

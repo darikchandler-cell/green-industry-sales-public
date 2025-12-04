@@ -9,6 +9,7 @@ import fetch from 'node-fetch';
 import { logger } from '../utils/logger.js';
 import type { StoreWooConfig } from '../config.js';
 import type { Order, OrderItem } from '../models.js';
+import { normalizeWooCommerceStatus } from '../utils/statusNormalization.js';
 
 export interface WooCommerceOrder {
   id: number;
@@ -25,6 +26,7 @@ export interface WooCommerceOrder {
     email: string;
     first_name: string;
     last_name: string;
+    phone?: string;
   };
   shipping: {
     country: string;
@@ -43,21 +45,7 @@ export interface WooCommerceOrder {
   }>;
 }
 
-function normalizeStatus(status: string): string {
-  const normalized = status.toLowerCase();
-  // Map WooCommerce statuses to normalized values
-  const statusMap: Record<string, string> = {
-    'pending': 'pending',
-    'processing': 'processing',
-    'on-hold': 'on_hold',
-    'completed': 'completed',
-    'cancelled': 'cancelled',
-    'refunded': 'refunded',
-    'failed': 'failed',
-  };
-  
-  return statusMap[normalized] || normalized;
-}
+// Status normalization is now handled by normalizeWooCommerceStatus utility
 
 async function fetchWooCommercePage(
   store: StoreWooConfig,
@@ -154,7 +142,7 @@ export async function fetchOrders(
       customerId: null, // Will be set during sync
       externalOrderId: wooOrder.id.toString(),
       orderNumber: wooOrder.number,
-      status: normalizeStatus(wooOrder.status),
+      status: normalizeWooCommerceStatus(wooOrder.status),
       placedAt,
       updatedAt,
       currency: wooOrder.currency || null,
@@ -168,6 +156,7 @@ export async function fetchOrders(
       customerName: wooOrder.billing
         ? `${wooOrder.billing.first_name || ''} ${wooOrder.billing.last_name || ''}`.trim() || null
         : null,
+      customerPhone: wooOrder.billing?.phone || null,
       shippingCountry: wooOrder.shipping?.country || null,
       shippingState: wooOrder.shipping?.state || null,
       shippingCity: wooOrder.shipping?.city || null,

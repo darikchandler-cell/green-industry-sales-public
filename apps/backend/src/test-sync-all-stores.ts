@@ -3,6 +3,17 @@
  * This loads credentials from database and attempts to sync each store
  */
 
+import { config } from 'dotenv';
+
+// Load .env file for local development
+if (process.env.NODE_ENV !== 'production') {
+  try {
+    config({ path: '.env' });
+  } catch {
+    // dotenv not available, skip
+  }
+}
+
 import { initDatabase } from './db.js';
 import { loadCredentialsFromDB } from './utils/loadCredentialsFromDB.js';
 import { loadConfig } from './config.js';

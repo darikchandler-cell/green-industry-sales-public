@@ -12,6 +12,7 @@ import fetch from 'node-fetch';
 import { logger } from '../utils/logger.js';
 import type { StoreWalmartConfig } from '../config.js';
 import type { Order, OrderItem } from '../models.js';
+import { normalizeWalmartStatus } from '../utils/statusNormalization.js';
 
 export interface WalmartOrder {
   purchaseOrderId: string;
@@ -26,7 +27,9 @@ export interface WalmartOrder {
       state: string;
       postalCode: string;
       country: string;
+      phone?: string;
     };
+    phone?: string;
   };
   orderLines: Array<{
     lineNumber: string;
@@ -165,20 +168,8 @@ async function fetchWalmartOrdersPage(
   };
 }
 
-function normalizeStatus(status: string): string {
-  // Walmart order statuses are typically: Created, Acknowledged, Shipped, Delivered, Cancelled
-  const normalized = status.toLowerCase();
-  const statusMap: Record<string, string> = {
-    'created': 'pending',
-    'acknowledged': 'processing',
-    'shipped': 'completed',
-    'delivered': 'completed',
-    'cancelled': 'cancelled',
-    'canceled': 'cancelled',
-  };
-  
-  return statusMap[normalized] || normalized;
-}
+// Status normalization is now handled by normalizeWalmartStatus utility
+// Note: Walmart API doesn't currently provide order status, so we default to 'processing'
 
 export async function fetchOrders(
   store: StoreWalmartConfig,
@@ -242,6 +233,7 @@ export async function fetchOrders(
       shippingProfit: null, // Will be set by Shippo sync
       customerEmail: null, // Walmart doesn't provide customer email
       customerName: shipping?.name || null,
+      customerPhone: walmartOrder.shippingInfo?.phone || shipping?.phone || null,
       shippingCountry: shipping?.country || null,
       shippingState: shipping?.state || null,
       shippingCity: shipping?.city || null,

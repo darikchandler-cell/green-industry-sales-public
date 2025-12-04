@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from './dialog';
 import { Button } from './button';
+import { Loader2 } from 'lucide-react';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -13,6 +14,7 @@ interface ConfirmDialogProps {
   confirmText?: string;
   cancelText?: string;
   variant?: 'default' | 'destructive';
+  isLoading?: boolean;
 }
 
 export function ConfirmDialog({
@@ -24,10 +26,13 @@ export function ConfirmDialog({
   confirmText = 'Confirm',
   cancelText = 'Cancel',
   variant = 'default',
+  isLoading = false,
 }: ConfirmDialogProps) {
   const handleConfirm = () => {
-    onConfirm();
-    onOpenChange(false);
+    if (!isLoading) {
+      onConfirm();
+      // Don't close dialog automatically when loading - let parent handle it via onSuccess callback
+    }
   };
 
   return (
@@ -41,14 +46,23 @@ export function ConfirmDialog({
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
+            disabled={isLoading}
           >
             {cancelText}
           </Button>
           <Button
             variant={variant}
             onClick={handleConfirm}
+            disabled={isLoading}
           >
-            {confirmText}
+            {isLoading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Processing...
+              </>
+            ) : (
+              confirmText
+            )}
           </Button>
         </div>
       </DialogContent>

@@ -34,7 +34,6 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
     type: 'table',
   });
   const [queryResult, setQueryResult] = useState<QueryResult | null>(null);
-  const [isExecuting, setIsExecuting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSavedReports, setShowSavedReports] = useState(false);
 
@@ -143,9 +142,7 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
       visualization,
     };
 
-    setIsExecuting(true);
     executeQuery.mutate(config);
-    setTimeout(() => setIsExecuting(false), 100);
   };
 
   const renderVisualization = () => {
@@ -348,8 +345,8 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
               </>
             )}
           </Button>
-          <Button onClick={handleExecute} disabled={isExecuting || selectedTables.length === 0 || columns.length === 0}>
-            {isExecuting ? (
+          <Button onClick={handleExecute} disabled={executeQuery.isPending || selectedTables.length === 0 || columns.length === 0}>
+            {executeQuery.isPending ? (
               <>
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
                 Executing...

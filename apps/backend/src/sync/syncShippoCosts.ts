@@ -5,13 +5,15 @@
  * Calculates shipping profit (overpaid shipping = profit).
  */
 
-import { initDatabase, query, updateOrderShippingCost } from '../db.js';
+import { initDatabase, query, updateOrderShippingCost, getShippoCredentialForStore } from '../db.js';
 import { loadConfig, getShippoConfig } from '../config.js';
-import { getShippingCostForOrder, batchGetShippingCosts } from '../sources/shippo.js';
+import { getShippingCostForOrder, batchGetShippingCosts, type ShippoConfig } from '../sources/shippo.js';
 import { logger } from '../utils/logger.js';
+import { decryptCredentials } from '../utils/encryption.js';
 
 interface OrderToSync {
   id: number;
+  storeId: number;
   externalOrderId: string;
   orderNumber: string | null;
   totalShipping: number | null;
@@ -37,7 +39,7 @@ export async function syncShippoCostsForOrders(
   
   // Build query to find orders needing Shippo data
   let sql = `
-    SELECT id, external_order_id, order_number, total_shipping
+    SELECT id, store_id, external_order_id, order_number, total_shipping
     FROM orders
     WHERE shipping_cost_actual IS NULL
       AND total_shipping IS NOT NULL
@@ -74,65 +76,130 @@ export async function syncShippoCostsForOrders(
   let updated = 0;
   let errors = 0;
   
-  // Prepare orders for batch fetch
-  // Note: We'll fetch individually to handle "copy" variants properly
-  const shippingCosts = new Map<string, number>();
+  // Cache for Shippo credentials per store
+  const shippoConfigCache = new Map<number, { config: ShippoConfig; credentialId: number }>();
+  
+  // Helper function to get Shippo config for a store
+  async function getShippoConfigForStore(storeId: number): Promise<{ config: ShippoConfig; credentialId: number } | null> {
+    // Check cache first
+    if (shippoConfigCache.has(storeId)) {
+      return shippoConfigCache.get(storeId)!;
+    }
+    
+    // Get Shippo credential ID for this store
+    const credentialId = await getShippoCredentialForStore(storeId);
+    
+    if (!credentialId) {
+      // No association found, fall back to global config if available
+      if (shippoConfig) {
+        log.debug('No Shippo association for store, using global config', { storeId });
+        return null; // Will use global config
+      }
+      return null;
+    }
+    
+    // Fetch and decrypt credential
+    try {
+      const credential = await query<{
+        id: number;
+        encrypted_data: string;
+      }>(
+        `SELECT id, encrypted_data
+         FROM credentials
+         WHERE id = $1 AND provider_type = 'shippo' AND is_active = true`,
+        [credentialId]
+      );
+      
+      if (credential.length === 0) {
+        log.warn('Shippo credential not found or inactive', { credentialId, storeId });
+        return null;
+      }
+      
+      const decrypted = await decryptCredentials(credential[0].encrypted_data);
+      const apiKey = decrypted.apiKey as string;
+      
+      if (!apiKey) {
+        log.warn('Shippo credential missing API key', { credentialId, storeId });
+        return null;
+      }
+      
+      const storeConfig = {
+        config: { apiKey },
+        credentialId: credential[0].id,
+      };
+      
+      // Cache it
+      shippoConfigCache.set(storeId, storeConfig);
+      
+      return storeConfig;
+    } catch (error) {
+      log.error('Failed to load Shippo credential', error as Error, { credentialId, storeId });
+      return null;
+    }
+  }
   
   // Fetch shipping costs for each order (handles "copy" variants)
   for (const order of orders) {
     try {
+      // Get Shippo config for this store
+      const storeShippoConfig = await getShippoConfigForStore(order.storeId);
+      const configToUse = storeShippoConfig?.config || shippoConfig;
+      
+      if (!configToUse) {
+        log.debug('No Shippo config available for order', {
+          orderId: order.id,
+          storeId: order.storeId,
+        });
+        continue;
+      }
+      
       const shippingData = await getShippingCostForOrder(
-        shippoConfig,
+        configToUse,
         order.externalOrderId,
         order.orderNumber || undefined
       );
       
       if (shippingData) {
-        // Store by external order ID for matching
-        shippingCosts.set(order.externalOrderId, shippingData.cost);
-      }
-    } catch (error) {
-      log.warn('Failed to fetch shipping cost for order', {
-        orderId: order.id,
-        externalOrderId: order.externalOrderId,
-        error: error instanceof Error ? error.message : 'Unknown error',
-      });
-    }
-  }
-  
-  // Update orders with shipping costs
-  for (const order of orders) {
-    try {
-      const actualCost = shippingCosts.get(order.externalOrderId);
-      
-      if (actualCost !== undefined) {
         // Calculate shipping profit
         // If customer paid more than actual cost, that's profit
         // If free shipping (total_shipping = 0), no profit
         const customerPaid = order.totalShipping || 0;
-        const shippingProfit = customerPaid > actualCost 
-          ? customerPaid - actualCost 
+        const shippingProfit = customerPaid > shippingData.cost 
+          ? customerPaid - shippingData.cost 
           : 0;
         
-        await updateOrderShippingCost(order.id, actualCost, shippingProfit);
+        // Update order with shipping cost, credential ID, and tracking number
+        await updateOrderShippingCost(
+          order.id,
+          shippingData.cost,
+          shippingProfit,
+          storeShippoConfig?.credentialId || null,
+          shippingData.trackingNumber || null
+        );
+        
         updated++;
         
         log.debug('Updated shipping cost', {
           orderId: order.id,
+          storeId: order.storeId,
           customerPaid,
-          actualCost,
+          actualCost: shippingData.cost,
           shippingProfit,
+          credentialId: storeShippoConfig?.credentialId,
+          trackingNumber: shippingData.trackingNumber,
         });
       } else {
         log.debug('No Shippo data found for order', { 
           orderId: order.id,
-          externalOrderId: order.externalOrderId 
+          externalOrderId: order.externalOrderId,
+          storeId: order.storeId,
         });
       }
     } catch (error) {
       errors++;
-      log.error('Failed to update shipping cost', error as Error, {
+      log.error('Failed to sync shipping cost for order', error as Error, {
         orderId: order.id,
+        storeId: order.storeId,
       });
     }
   }

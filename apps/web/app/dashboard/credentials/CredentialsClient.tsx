@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'next/navigation';
 import {
   Plus,
   Edit,
@@ -20,15 +21,19 @@ import {
   RefreshCw,
   Circle,
   AlertCircle,
+  TrendingUp,
+  Link2,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Select } from '@/components/ui/select';
 import { toast } from 'sonner';
+import { StoreAssociationsManager } from '@/components/google-ads/StoreAssociationsManager';
+import { StoreAssociationsManager as ShippoStoreAssociationsManager } from '@/components/shippo/StoreAssociationsManager';
 
 interface Credential {
   id: number;
   uuid: string;
-  providerType: 'woocommerce' | 'shopify' | 'walmart' | 'amazon' | 'shippo' | 'stripe';
+  providerType: 'woocommerce' | 'shopify' | 'walmart' | 'amazon' | 'shippo' | 'stripe' | 'google-ads';
   name: string;
   code: string;
   isActive: boolean;
@@ -155,6 +160,7 @@ const providerIcons: Record<string, typeof Globe> = {
   amazon: Package,
   shippo: Truck,
   stripe: CreditCard,
+  'google-ads': TrendingUp,
 };
 
 const providerColors: Record<string, string> = {
@@ -164,10 +170,12 @@ const providerColors: Record<string, string> = {
   amazon: 'bg-orange-500',
   shippo: 'bg-teal-500',
   stripe: 'bg-emerald-500',
+  'google-ads': 'bg-blue-400',
 };
 
 export function CredentialsClient() {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [viewingId, setViewingId] = useState<number | null>(null);
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -177,6 +185,7 @@ export function CredentialsClient() {
     credentialId: null,
     credentialName: '',
   });
+  const [storeAssociationsOpen, setStoreAssociationsOpen] = useState<number | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
   const [formData, setFormData] = useState<{
     providerType: string;
@@ -209,6 +218,45 @@ export function CredentialsClient() {
       console.error('Credentials fetch error:', credentialsError);
     }
   }, [credentials, credentialsError]);
+
+  // Handle OAuth callback
+  useEffect(() => {
+    const oauthSuccess = searchParams.get('oauth_success');
+    const oauthError = searchParams.get('error');
+    const credentialId = searchParams.get('credentialId');
+
+    if (oauthSuccess === '1') {
+      // OAuth successful - tokens are stored in cookie
+      // User needs to complete the form (name, code, developer token)
+      setFormData({
+        ...formData,
+        providerType: 'google-ads',
+      });
+      setShowCreateForm(true);
+      toast.success('Google OAuth successful!', {
+        description: 'Please enter a name, code, and developer token to complete setup. OAuth tokens are stored securely.',
+      });
+      // Clean URL
+      window.history.replaceState({}, '', '/dashboard/credentials');
+    } else if (oauthError) {
+      toast.error('OAuth failed', {
+        description: oauthError === 'oauth_not_configured' 
+          ? 'Google OAuth is not configured. Please set GOOGLE_ADS_CLIENT_ID and GOOGLE_ADS_CLIENT_SECRET environment variables.'
+          : oauthError === 'token_exchange_failed'
+          ? 'Failed to exchange authorization code for tokens. Please try again.'
+          : oauthError === 'missing_tokens'
+          ? 'OAuth completed but tokens were not received. Please try again.'
+          : oauthError,
+      });
+      // Clean URL
+      window.history.replaceState({}, '', '/dashboard/credentials');
+    } else if (credentialId && searchParams.get('success') === 'oauth_connected') {
+      toast.success('Google OAuth connected successfully!');
+      queryClient.invalidateQueries({ queryKey: ['credentials'] });
+      // Clean URL
+      window.history.replaceState({}, '', '/dashboard/credentials');
+    }
+  }, [searchParams, queryClient]);
 
   // Test connections when credentials load
   useEffect(() => {
@@ -326,7 +374,7 @@ export function CredentialsClient() {
         duration: 5000,
       });
       // Invalidate sync status queries
-      queryClient.invalidateQueries({ queryKey: ['sync-status'] });
+      queryClient.invalidateQueries({ queryKey: ['syncStatus'] });
       queryClient.invalidateQueries({ queryKey: ['orders'] });
     }
     if (syncMutation.isError && syncMutation.error) {
@@ -422,7 +470,23 @@ export function CredentialsClient() {
     }, 0);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    // If creating a new Google Ads credential, check for OAuth tokens
+    if (!editingId && formData.providerType === 'google-ads') {
+      try {
+        const tokensResponse = await fetch('/api/google-ads/oauth/tokens');
+        const tokensResult = await tokensResponse.json();
+        
+        if (tokensResult.success && tokensResult.data?.hasTokens) {
+          // OAuth tokens are stored in cookie - they'll be merged automatically by the API
+          toast.info('Using OAuth tokens from Google Sign-In', { duration: 2000 });
+        }
+      } catch (error) {
+        // OAuth data not found or expired - user can still enter manually
+        console.log('No OAuth data found, using manual entry');
+      }
+    }
+    
     if (editingId) {
       updateMutation.mutate({
         id: editingId,
@@ -796,6 +860,134 @@ export function CredentialsClient() {
             />
           </div>
         );
+      case 'google-ads':
+        return (
+          <>
+            <div className="mb-4 p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold text-blue-900 dark:text-blue-100 mb-1">
+                    Connect with Google (Recommended)
+                  </h4>
+                  <p className="text-xs text-blue-700 dark:text-blue-300">
+                    Use Google Sign-In for easier, more secure authentication. Tokens refresh automatically.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const response = await fetch(
+                        `/api/google-ads/oauth/authorize${editingId ? `?credentialId=${editingId}` : ''}`
+                      );
+                      const result = await response.json();
+                      if (result.success && result.authUrl) {
+                        window.location.href = result.authUrl;
+                      } else {
+                        toast.error('Failed to initiate OAuth', {
+                          description: result.error || 'Unknown error',
+                        });
+                      }
+                    } catch (error) {
+                      toast.error('Failed to connect with Google', {
+                        description: error instanceof Error ? error.message : 'Unknown error',
+                      });
+                    }
+                  }}
+                  className="px-4 py-2 bg-white dark:bg-gray-800 border border-blue-300 dark:border-blue-700 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors text-sm font-medium text-blue-700 dark:text-blue-300"
+                >
+                  Connect with Google
+                </button>
+              </div>
+            </div>
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t" />
+              </div>
+              <div className="relative flex justify-center text-xs uppercase">
+                <span className="bg-background px-2 text-muted-foreground">Or enter manually</span>
+              </div>
+            </div>
+            <div className="mt-4">
+              <label className="block text-sm font-medium mb-1">Client ID</label>
+              <input
+                type="text"
+                value={(formData.credentials?.clientId as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, clientId: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="Google Ads Client ID"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Client Secret</label>
+              <input
+                type="password"
+                value={(formData.credentials?.clientSecret as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, clientSecret: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="Google Ads Client Secret"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Refresh Token</label>
+              <input
+                type="password"
+                value={(formData.credentials?.refreshToken as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, refreshToken: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="Google Ads Refresh Token"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Developer Token</label>
+              <input
+                type="password"
+                value={(formData.credentials?.developerToken as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    credentials: { ...formData.credentials, developerToken: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="Google Ads Developer Token"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-1">Customer ID (Optional)</label>
+              <input
+                type="text"
+                value={(formData.metadata?.customerId as string) || ''}
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    metadata: { ...formData.metadata, customerId: e.target.value },
+                  })
+                }
+                className="w-full px-3 py-2 border rounded-md bg-background"
+                placeholder="Google Ads Customer ID (e.g., 123-456-7890)"
+              />
+              <p className="text-xs text-muted-foreground mt-1">
+                Optional: Default customer ID for this account. Can be overridden per store association.
+              </p>
+            </div>
+          </>
+        );
       default:
         return null;
     }
@@ -920,6 +1112,7 @@ export function CredentialsClient() {
                 <option value="amazon">Amazon</option>
                 <option value="shippo">Shippo</option>
                 <option value="stripe">Stripe</option>
+                <option value="google-ads">Google Ads</option>
               </Select>
             </div>
             <div>
@@ -961,8 +1154,17 @@ export function CredentialsClient() {
                 disabled={createMutation.isPending || updateMutation.isPending || !!(editingId && isLoadingEditingCredential)}
                 className="flex items-center gap-2 px-4 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50"
               >
-                <Save className="h-4 w-4" />
-                Save
+                {(createMutation.isPending || updateMutation.isPending) ? (
+                  <>
+                    <RefreshCw className="h-4 w-4 animate-spin" />
+                    Saving...
+                  </>
+                ) : (
+                  <>
+                    <Save className="h-4 w-4" />
+                    Save
+                  </>
+                )}
               </button>
               <button
                 onClick={handleCancel}
@@ -1010,7 +1212,7 @@ export function CredentialsClient() {
                     const result = await testConnection(cred.id);
                     setConnectionStatuses((prev) => ({
                       ...prev,
-                      [cred.id]: result,
+                      [cred.id]: { ...result, testing: false },
                     }));
                     
                     // Show sync status confirmation for Amazon connections
@@ -1069,6 +1271,7 @@ export function CredentialsClient() {
                       [cred.id]: {
                         connected: false,
                         error: error instanceof Error ? error.message : 'Test failed',
+                        testing: false,
                       },
                     }));
                     toast.error('Connection test failed', {
@@ -1129,11 +1332,20 @@ export function CredentialsClient() {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
+                      {(cred.providerType === 'google-ads' || cred.providerType === 'shippo') && (
+                        <button
+                          onClick={() => setStoreAssociationsOpen(cred.id)}
+                          className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                          title="Manage store associations"
+                        >
+                          <Link2 className="h-4 w-4" />
+                        </button>
+                      )}
                       <button
                         onClick={handleTestConnection}
                         disabled={status?.testing || !!cred.decryptionError}
                         className="p-2 text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        title={cred.decryptionError ? "Cannot test: Decryption failed" : "Test connection"}
+                        title={status?.testing ? "Testing connection..." : cred.decryptionError ? "Cannot test: Decryption failed" : "Test connection"}
                       >
                         <RefreshCw className={`h-4 w-4 ${status?.testing ? 'animate-spin' : ''}`} />
                       </button>
@@ -1236,12 +1448,43 @@ export function CredentialsClient() {
         </div>
       )}
 
+      {storeAssociationsOpen && credentials && (() => {
+        const cred = credentials.find(c => c.id === storeAssociationsOpen);
+        if (!cred) return null;
+        
+        if (cred.providerType === 'google-ads') {
+          return (
+            <StoreAssociationsManager
+              credentialId={cred.id}
+              credentialName={cred.name}
+              onClose={() => setStoreAssociationsOpen(null)}
+            />
+          );
+        }
+        
+        if (cred.providerType === 'shippo') {
+          return (
+            <ShippoStoreAssociationsManager
+              credentialId={cred.id}
+              credentialName={cred.name}
+              onClose={() => setStoreAssociationsOpen(null)}
+            />
+          );
+        }
+        
+        return null;
+      })()}
+
       <ConfirmDialog
         open={deleteConfirm.open}
         onOpenChange={(open) => setDeleteConfirm({ ...deleteConfirm, open })}
         onConfirm={() => {
           if (deleteConfirm.credentialId) {
-            deleteMutation.mutate(deleteConfirm.credentialId);
+            deleteMutation.mutate(deleteConfirm.credentialId, {
+              onSuccess: () => {
+                setDeleteConfirm({ ...deleteConfirm, open: false });
+              },
+            });
           }
         }}
         title="Delete Credential"
@@ -1249,6 +1492,7 @@ export function CredentialsClient() {
         confirmText="Delete"
         cancelText="Cancel"
         variant="destructive"
+        isLoading={deleteMutation.isPending}
       />
     </div>
   );

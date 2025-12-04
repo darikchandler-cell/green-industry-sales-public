@@ -19,6 +19,11 @@ export interface SalesMetrics {
   shippingCost: number; // Total actual shipping costs
   shippingRevenue: number; // Total customer-paid shipping
   shippingProfit: number; // Overpaid shipping (profit)
+  adSpend: number; // Google Ads spend
+  netProfit: number; // Margin - Ad Spend
+  netProfitPercent: number; // Net profit as % of revenue
+  roi: number; // Return on Investment ((Revenue - Ad Spend) / Ad Spend * 100)
+  roas: number; // Return on Ad Spend (Revenue / Ad Spend)
   unitsSold: number;
   orderCount: number;
   customOrderCount: number; // Stripe custom orders count
@@ -95,6 +100,7 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     refunded_orders: string;
     successful_revenue: string;
     refunded_revenue: string;
+    ad_spend: string;
   }>(
     `SELECT
       COALESCE(SUM(oi.line_total), 0) as revenue,
@@ -146,7 +152,12 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
         WHEN o.status IN ('refunded', 'refund', 'cancelled', 'canceled', 'returned') 
         THEN oi.line_total 
         ELSE 0 
-      END), 0) as refunded_revenue
+      END), 0) as refunded_revenue,
+      COALESCE((
+        SELECT SUM(spend)
+        FROM google_ads_spend
+        WHERE date >= $1::date AND date <= $2::date
+      ), 0) as ad_spend
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     WHERE o.placed_at >= $1::date
@@ -163,6 +174,7 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   const shippingCost = parseFloat(row?.shipping_cost || '0');
   const shippingRevenue = parseFloat(row?.shipping_revenue || '0');
   const shippingProfit = parseFloat(row?.shipping_profit || '0');
+  const adSpend = parseFloat(row?.ad_spend || '0');
   
   // Margin = Gross Profit + Shipping Profit
   // (Product profit + overpaid shipping)
@@ -170,6 +182,14 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   const marginDollars = grossProfit + shippingProfit + customOrdersRevenue;
   const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
   const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
+  
+  // Net Profit = Margin - Ad Spend
+  const netProfit = marginDollars - adSpend;
+  const netProfitPercent = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
+  
+  // ROI calculations
+  const roi = adSpend > 0 ? ((totalRevenue - adSpend) / adSpend) * 100 : 0;
+  const roas = adSpend > 0 ? totalRevenue / adSpend : 0; // Return on Ad Spend
   
   return {
     revenue,
@@ -182,6 +202,11 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     shippingCost,
     shippingRevenue,
     shippingProfit,
+    adSpend,
+    netProfit,
+    netProfitPercent,
+    roi,
+    roas,
     unitsSold: parseInt(row?.units_sold || '0'),
     orderCount: parseInt(row?.order_count || '0'),
     customOrderCount: parseInt(row?.custom_order_count || '0'),

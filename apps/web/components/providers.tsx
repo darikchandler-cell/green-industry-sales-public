@@ -14,6 +14,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
         cacheTime: 10 * 60 * 1000, // Keep in cache for 10 minutes
         refetchOnWindowFocus: false,
         refetchOnMount: false, // Don't refetch on mount if data is fresh
+        retry: (failureCount, error) => {
+          // Don't retry on 4xx errors (client errors)
+          if (error && typeof error === 'object' && 'status' in error) {
+            const status = (error as { status: number }).status;
+            if (status >= 400 && status < 500) {
+              return false;
+            }
+          }
+          // Retry up to 2 times for other errors
+          return failureCount < 2;
+        },
+        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
       },
     },
   }));

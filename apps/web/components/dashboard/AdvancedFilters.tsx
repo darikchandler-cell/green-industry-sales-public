@@ -93,6 +93,8 @@ export function AdvancedFilters({
                 <div className="flex flex-wrap gap-2">
                   {availableStatuses.map((status) => {
                     const isSelected = filters.status?.includes(status);
+                    // Capitalize first letter for display
+                    const displayLabel = status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
                     return (
                       <Button
                         key={status}
@@ -101,7 +103,7 @@ export function AdvancedFilters({
                         onClick={() => handleStatusToggle(status)}
                         className="text-xs"
                       >
-                        {status}
+                        {displayLabel}
                       </Button>
                     );
                   })}
@@ -161,17 +163,21 @@ export function AdvancedFilters({
       {/* Active Filter Chips */}
       {activeFilterCount > 0 && (
         <div className="flex flex-wrap gap-2">
-          {filters.status?.map((status) => (
-            <Badge key={status} variant="secondary" className="gap-1">
-              Status: {status}
-              <button
-                onClick={() => handleStatusToggle(status)}
-                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          ))}
+          {filters.status?.map((status) => {
+            // Capitalize first letter for display
+            const displayLabel = status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
+            return (
+              <Badge key={status} variant="secondary" className="gap-1">
+                Status: {displayLabel}
+                <button
+                  onClick={() => handleStatusToggle(status)}
+                  className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </Badge>
+            );
+          })}
           {filters.platform?.map((platform) => (
             <Badge key={platform} variant="secondary" className="gap-1">
               Platform: {platform}

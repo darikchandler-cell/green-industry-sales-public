@@ -215,13 +215,13 @@ export async function findShippoTransactionsByOrderId(
 
 /**
  * Get actual shipping cost for an order
- * Returns the sum of all successful transaction rates
+ * Returns the sum of all successful transaction rates and tracking numbers
  */
 export async function getShippingCostForOrder(
   config: ShippoConfig,
   orderId: string,
   orderNumber?: string
-): Promise<{ cost: number; transactions: ShippoTransaction[] } | null> {
+): Promise<{ cost: number; transactions: ShippoTransaction[]; trackingNumber?: string } | null> {
   const log = logger.child({ platform: 'shippo', orderId });
   
   try {
@@ -263,17 +263,23 @@ export async function getShippingCostForOrder(
       return sum + amount;
     }, 0);
     
+    // Extract tracking number from the first successful transaction
+    // If multiple transactions exist, use the first one with a tracking number
+    const trackingNumber = successfulTransactions.find(t => t.tracking_number)?.tracking_number;
+    
     log.info('Calculated shipping cost', { 
       orderId, 
       orderNumber,
       cost: totalCost,
       transactionCount: successfulTransactions.length,
-      totalMatches: matchingTransactions.length
+      totalMatches: matchingTransactions.length,
+      trackingNumber
     });
     
     return {
       cost: totalCost,
       transactions: successfulTransactions,
+      trackingNumber,
     };
   } catch (error) {
     log.error('Failed to get shipping cost from Shippo', error as Error, { orderId });

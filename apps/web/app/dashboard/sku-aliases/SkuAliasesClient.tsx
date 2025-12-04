@@ -296,7 +296,11 @@ export function SkuAliasesClient() {
         onOpenChange={(open) => setDeleteConfirm({ ...deleteConfirm, open })}
         onConfirm={() => {
           if (deleteConfirm.aliasId) {
-            deleteMutation.mutate(deleteConfirm.aliasId);
+            deleteMutation.mutate(deleteConfirm.aliasId, {
+              onSuccess: () => {
+                setDeleteConfirm({ ...deleteConfirm, open: false });
+              },
+            });
           }
         }}
         title="Delete SKU Alias"
@@ -304,6 +308,7 @@ export function SkuAliasesClient() {
         confirmText="Delete"
         cancelText="Cancel"
         variant="destructive"
+        isLoading={deleteMutation.isPending}
       />
     </div>
   );

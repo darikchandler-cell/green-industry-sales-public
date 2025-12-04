@@ -16,6 +16,7 @@ interface SavedReportsListProps {
 
 export function SavedReportsList({ onLoadReport, onEditReport }: SavedReportsListProps) {
   const queryClient = useQueryClient();
+  const [loadingReportId, setLoadingReportId] = useState<string | null>(null);
 
   const { data: reports, isLoading } = useQuery({
     queryKey: ['custom-reports'],
@@ -84,10 +85,28 @@ export function SavedReportsList({ onLoadReport, onEditReport }: SavedReportsLis
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => onLoadReport(report)}
+                  onClick={() => {
+                    setLoadingReportId(report.id);
+                    try {
+                      onLoadReport(report);
+                    } finally {
+                      // Reset loading state after a brief delay to allow UI to update
+                      setTimeout(() => setLoadingReportId(null), 100);
+                    }
+                  }}
+                  disabled={loadingReportId === report.id}
                 >
-                  <Play className="h-4 w-4 mr-1" />
-                  Load
+                  {loadingReportId === report.id ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    <>
+                      <Play className="h-4 w-4 mr-1" />
+                      Load
+                    </>
+                  )}
                 </Button>
                 {onEditReport && (
                   <Button

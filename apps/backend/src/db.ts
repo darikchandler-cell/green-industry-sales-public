@@ -134,6 +134,7 @@ export async function upsertOrder(order: {
   shippingProfit?: number | null;
   customerEmail: string | null;
   customerName: string | null;
+  customerPhone?: string | null;
   shippingCountry: string | null;
   shippingState: string | null;
   shippingCity: string | null;
@@ -144,10 +145,10 @@ export async function upsertOrder(order: {
       store_id, customer_id, external_order_id, order_number, status, placed_at, updated_at,
       currency, total_gross, total_tax, total_shipping, total_discount,
       shipping_cost_actual, shipping_profit,
-      customer_email, customer_name,
+      customer_email, customer_name, customer_phone,
       shipping_country, shipping_state, shipping_city, shipping_postcode
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
     ON CONFLICT (store_id, external_order_id)
     DO UPDATE SET
       customer_id = COALESCE(EXCLUDED.customer_id, orders.customer_id),
@@ -164,6 +165,7 @@ export async function upsertOrder(order: {
       shipping_profit = COALESCE(EXCLUDED.shipping_profit, orders.shipping_profit),
       customer_email = EXCLUDED.customer_email,
       customer_name = EXCLUDED.customer_name,
+      customer_phone = COALESCE(EXCLUDED.customer_phone, orders.customer_phone),
       shipping_country = EXCLUDED.shipping_country,
       shipping_state = EXCLUDED.shipping_state,
       shipping_city = EXCLUDED.shipping_city,
@@ -187,6 +189,7 @@ export async function upsertOrder(order: {
       order.shippingProfit ?? null,
       order.customerEmail,
       order.customerName,
+      order.customerPhone ?? null,
       order.shippingCountry,
       order.shippingState,
       order.shippingCity,
@@ -312,16 +315,36 @@ export async function updateSyncCheckpoint(storeId: number, lastSyncedAt: Date):
 export async function updateOrderShippingCost(
   orderId: number,
   shippingCostActual: number,
-  shippingProfit: number
+  shippingProfit: number,
+  shippoCredentialId?: number | null,
+  trackingNumber?: string | null
 ): Promise<void> {
   await query(
     `UPDATE orders
      SET shipping_cost_actual = $1,
          shipping_profit = $2,
+         shippo_credential_id = $4,
+         tracking_number = $5,
          updated_row_at = NOW()
      WHERE id = $3`,
-    [shippingCostActual, shippingProfit, orderId]
+    [shippingCostActual, shippingProfit, orderId, shippoCredentialId || null, trackingNumber || null]
   );
+}
+
+/**
+ * Get Shippo credential ID for a store
+ * Returns the credential_id from shippo_store_associations for the given store
+ */
+export async function getShippoCredentialForStore(storeId: number): Promise<number | null> {
+  const result = await query<{ credential_id: number }>(
+    `SELECT credential_id
+     FROM shippo_store_associations
+     WHERE store_id = $1
+     LIMIT 1`,
+    [storeId]
+  );
+  
+  return result.length > 0 ? result[0].credential_id : null;
 }
 
 // Customer Helpers

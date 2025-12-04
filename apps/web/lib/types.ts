@@ -14,6 +14,57 @@ export interface Store {
   createdAt: Date;
 }
 
+// Google Ads Models
+export interface GoogleAdsStoreAssociation {
+  id: number;
+  uuid: string;
+  credentialId: number;
+  storeId: number;
+  createdAt: Date;
+  updatedAt: Date;
+  credentialName?: string;
+  credentialCode?: string;
+  storeName?: string;
+  storeCode?: string;
+  storePlatform?: string;
+}
+
+// Shippo Models
+export interface ShippoStoreAssociation {
+  id: number;
+  uuid: string;
+  credentialId: number;
+  storeId: number;
+  createdAt: Date;
+  updatedAt: Date;
+  credentialName?: string;
+  credentialCode?: string;
+  storeName?: string;
+  storeCode?: string;
+  storePlatform?: string;
+}
+
+export interface GoogleAdsSpend {
+  id: number;
+  uuid: string;
+  credentialId: number;
+  storeId: number;
+  date: string;
+  spend: number;
+  impressions: number;
+  clicks: number;
+  conversions: number;
+  costPerClick: number | null;
+  clickThroughRate: number | null;
+  conversionRate: number | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: Date;
+  updatedAt: Date;
+  credentialName?: string;
+  storeName?: string;
+  storeCode?: string;
+}
+
 // Customer Models
 export interface Customer {
   id: number;
@@ -55,6 +106,8 @@ export interface Order {
   totalDiscount: number | null;
   shippingCostActual: number | null;
   shippingProfit: number | null;
+  trackingNumber: string | null;
+  shippoCredentialId: number | null;
   customerEmail: string | null;
   customerName: string | null;
   shippingCountry: string | null;
@@ -63,6 +116,7 @@ export interface Order {
   shippingPostcode: string | null;
   createdAt: Date;
   updatedRowAt: Date;
+  platform?: 'woocommerce' | 'shopify' | 'amazon' | 'walmart' | null;
 }
 
 export interface OrderItem {

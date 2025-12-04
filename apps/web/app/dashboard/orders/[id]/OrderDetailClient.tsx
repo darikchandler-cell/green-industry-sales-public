@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Calendar, Package, DollarSign, User, MapPin } from 'lucide-react';
+import { ArrowLeft, Calendar, Package, DollarSign, User, MapPin, Truck, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
@@ -222,6 +222,64 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                   {order.shippingCity && <div>{order.shippingCity}</div>}
                   {order.shippingState && <div>{order.shippingState}</div>}
                   {order.shippingCountry && <div>{order.shippingCountry}</div>}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Shippo Shipping Costs */}
+          {(order.shippingCostActual !== null || order.trackingNumber) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Truck className="h-5 w-5" />
+                  Shipping Costs (Shippo)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {order.shippingCostActual !== null && (
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <div className="text-xs text-muted-foreground mb-1">Customer Paid</div>
+                        <div className="text-lg font-semibold">
+                          {formatCurrency(order.totalShipping || 0)}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-xs text-muted-foreground mb-1">Actual Cost</div>
+                        <div className="text-lg font-semibold">
+                          {formatCurrency(order.shippingCostActual)}
+                        </div>
+                      </div>
+                      {order.shippingProfit !== null && order.shippingProfit > 0 && (
+                        <div className="col-span-2 pt-2 border-t">
+                          <div className="text-xs text-muted-foreground mb-1">Shipping Profit</div>
+                          <div className="text-lg font-semibold text-green-600">
+                            {formatCurrency(order.shippingProfit)}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {order.trackingNumber && (
+                    <div className="pt-3 border-t">
+                      <div className="text-xs text-muted-foreground mb-1">Tracking Number</div>
+                      <div className="flex items-center gap-2">
+                        <CopyableText value={order.trackingNumber}>
+                          <span className="font-mono text-sm">{order.trackingNumber}</span>
+                        </CopyableText>
+                        <a
+                          href={`https://goshippo.com/tracking/${order.trackingNumber}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-primary hover:underline flex items-center gap-1 text-xs"
+                        >
+                          Track <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

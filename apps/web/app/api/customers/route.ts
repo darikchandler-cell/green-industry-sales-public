@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
       SELECT
         c.id, 
         c.email, 
-        COALESCE(c.phone, co.customer_phone) as phone,
+        COALESCE(c.phone, co.customer_phone, oo.customer_phone) as phone,
         c.first_name as "firstName", 
         c.last_name as "lastName",
         c.company, 
@@ -71,6 +71,15 @@ export async function GET(request: NextRequest) {
         ORDER BY placed_at DESC
         LIMIT 1
       ) co ON true
+      LEFT JOIN LATERAL (
+        SELECT customer_phone
+        FROM orders
+        WHERE customer_id = c.id 
+          AND customer_phone IS NOT NULL
+          AND customer_phone != ''
+        ORDER BY placed_at DESC
+        LIMIT 1
+      ) oo ON true
       WHERE 1=1
     `;
 
@@ -84,8 +93,8 @@ export async function GET(request: NextRequest) {
     }
 
     if (params.phone) {
-      // Search in both customer.phone and aggregated phone from orders
-      sql += ` AND (c.phone ILIKE $${paramIndex} OR co.customer_phone ILIKE $${paramIndex})`;
+      // Search in customer.phone, custom_orders.customer_phone, and orders.customer_phone
+      sql += ` AND (c.phone ILIKE $${paramIndex} OR co.customer_phone ILIKE $${paramIndex} OR oo.customer_phone ILIKE $${paramIndex})`;
       queryParams.push(`%${params.phone}%`);
       paramIndex++;
     }
@@ -132,7 +141,7 @@ export async function GET(request: NextRequest) {
           orderBy = `email ${sortOrder.toUpperCase()} NULLS LAST`;
           break;
         case 'phone':
-          orderBy = `COALESCE(c.phone, co.customer_phone) ${sortOrder.toUpperCase()} NULLS LAST`;
+          orderBy = `COALESCE(c.phone, co.customer_phone, oo.customer_phone) ${sortOrder.toUpperCase()} NULLS LAST`;
           break;
         case 'city':
           orderBy = `COALESCE(shipping_city, billing_city) ${sortOrder.toUpperCase()} NULLS LAST`;

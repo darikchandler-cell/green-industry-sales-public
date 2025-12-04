@@ -266,7 +266,11 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
         onOpenChange={setDeleteConfirm}
         onConfirm={() => {
           if (store) {
-            deleteMutation.mutate(store.id);
+            deleteMutation.mutate(store.id, {
+              onSuccess: () => {
+                setDeleteConfirm(false);
+              },
+            });
           }
         }}
         title="Delete Store"
@@ -274,6 +278,7 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
         confirmText="Delete"
         cancelText="Cancel"
         variant="destructive"
+        isLoading={deleteMutation.isPending}
       />
     </div>
   );

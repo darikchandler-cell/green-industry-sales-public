@@ -132,7 +132,7 @@ router.post('/', async (req: Request, res: Response) => {
   }
   
   // Validate provider type
-  const validProviders = ['woocommerce', 'shopify', 'walmart', 'amazon', 'shippo', 'stripe'];
+  const validProviders = ['woocommerce', 'shopify', 'walmart', 'amazon', 'shippo', 'stripe', 'google-ads'];
   if (!validProviders.includes(providerType)) {
     throw new ValidationError(`Invalid provider type. Must be one of: ${validProviders.join(', ')}`);
   }

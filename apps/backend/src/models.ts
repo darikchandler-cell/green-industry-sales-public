@@ -81,6 +81,7 @@ export interface Order {
   shippingProfit: number | null; // Overpaid shipping (profit)
   customerEmail: string | null;
   customerName: string | null;
+  customerPhone: string | null;
   shippingCountry: string | null;
   shippingState: string | null;
   shippingCity: string | null;

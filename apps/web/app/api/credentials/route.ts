@@ -17,7 +17,7 @@ const querySchema = z.object({
 });
 
 const createSchema = z.object({
-  providerType: z.enum(['woocommerce', 'shopify', 'walmart', 'amazon', 'shippo', 'stripe']),
+  providerType: z.enum(['woocommerce', 'shopify', 'walmart', 'amazon', 'shippo', 'stripe', 'google-ads']),
   name: z.string().min(1),
   code: z.string().min(1),
   credentials: z.record(z.unknown()),
@@ -113,8 +113,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // For Google Ads, check if OAuth tokens are available in cookies
+    let credentialsToEncrypt = data.credentials;
+    if (data.providerType === 'google-ads') {
+      const oauthDataCookie = request.cookies.get('google_ads_oauth_data');
+      if (oauthDataCookie?.value) {
+        try {
+          const { decryptCredentials } = await import('@/lib/encryption');
+          const oauthData = await decryptCredentials(oauthDataCookie.value);
+          
+          // Merge OAuth tokens with provided credentials
+          // OAuth provides: accessToken, refreshToken, clientId, clientSecret, developerToken
+          // User provides: name, code, and optionally overrides
+          credentialsToEncrypt = {
+            ...oauthData,
+            ...data.credentials, // User-provided values take precedence
+            // Ensure we have developer token (from env or user input)
+            developerToken: data.credentials.developerToken || oauthData.developerToken || process.env.GOOGLE_ADS_DEVELOPER_TOKEN,
+          };
+        } catch (error) {
+          console.error('Error decrypting OAuth data:', error);
+          // Continue with manual credentials if OAuth data is invalid
+        }
+      }
+    }
+
     // Encrypt credentials
-    const encryptedData = await encryptCredentials(data.credentials);
+    const encryptedData = await encryptCredentials(credentialsToEncrypt);
 
     // Get user email for audit
     const session = await auth();
@@ -144,7 +169,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(
+    // Clear OAuth cookie if it was used
+    const response = NextResponse.json(
       {
         success: true,
         data: {
@@ -158,6 +184,13 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 }
     );
+
+    // Clear OAuth cookie after successful credential creation
+    if (data.providerType === 'google-ads') {
+      response.cookies.delete('google_ads_oauth_data');
+    }
+
+    return response;
   } catch (error) {
     console.error('Error creating credential:', error);
     if (error instanceof z.ZodError) {

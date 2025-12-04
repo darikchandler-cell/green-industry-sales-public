@@ -130,9 +130,8 @@ export function GlobalSearch() {
       </Button>
 
       {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 px-4 sm:pt-32">
-          <div className="absolute inset-0 bg-black/50" onClick={() => setIsOpen(false)} />
-          <Card className="relative w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl">
+        <div className="absolute top-full left-0 right-0 mt-2 z-50">
+          <Card className="w-full max-w-2xl max-h-[80vh] overflow-hidden shadow-2xl">
             <div className="flex items-center border-b px-4 py-3">
               <Search className="h-5 w-5 text-muted-foreground mr-3" />
               <input
