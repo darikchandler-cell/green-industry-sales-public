@@ -11,7 +11,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, subDays, startOfToday, subWeeks, subMonths, subYears } from 'date-fns';
-import { TrendingUp, TrendingDown, DollarSign, Package, ShoppingCart, Percent, Truck, Receipt } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Package, ShoppingCart, Percent, Truck, Receipt, Target, Megaphone, Building, BarChart3, AlertTriangle, ExternalLink } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
 import type { APIResponse } from '@/lib/types';
 
 interface SummaryData {
@@ -35,12 +37,21 @@ interface ProfitabilityData {
   marginDollars: number;
   marginPercent: number;
   shippingCost: number;
+  returnCost?: number;
+  totalShippingCosts?: number;
   shippingRevenue: number;
   shippingProfit: number;
   shippingProfitPercent: number;
   tax: number;
   discount: number;
   netRevenue: number;
+  // Additional metrics
+  platformFees: number;
+  adSpend: number;
+  netProfit: number;
+  netProfitPercent: number;
+  roi: number;
+  roas: number;
 }
 
 interface TrendData {
@@ -70,6 +81,19 @@ interface ComparisonData {
     unitsSold: { change: number; percent: number };
     grossProfit: { change: number; percent: number };
   };
+}
+
+interface NegativeMarginData {
+  count: number;
+  totalNegativeMargin: number;
+  orders: Array<{
+    id: number;
+    orderNumber: string | null;
+    platform: string;
+    totalGross: number;
+    netMargin: number;
+    placedAt: Date;
+  }>;
 }
 
 async function fetchSummary(from: string, to: string): Promise<SummaryData> {
@@ -115,6 +139,19 @@ async function fetchComparison(
       `/api/metrics/comparison?from=${from}&to=${to}&compareFrom=${compareFrom}&compareTo=${compareTo}`
     );
     const result: APIResponse<ComparisonData> = await response.json();
+    if (!result.success || !result.data) {
+      return null;
+    }
+    return result.data;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchNegativeMargins(): Promise<NegativeMarginData | null> {
+  try {
+    const response = await fetch('/api/metrics/negative-margins');
+    const result: APIResponse<NegativeMarginData> = await response.json();
     if (!result.success || !result.data) {
       return null;
     }
@@ -176,6 +213,11 @@ export function DashboardClient() {
     enabled: !!dateFrom && !!dateTo,
   });
 
+  const { data: negativeMargins } = useQuery({
+    queryKey: ['negative-margins'],
+    queryFn: fetchNegativeMargins,
+  });
+
   // Enable polling for real-time updates
   usePolling({
     enabled: pollingEnabled,
@@ -185,6 +227,7 @@ export function DashboardClient() {
       ['profitability', dateFrom, dateTo],
       ['trends', dateFrom, dateTo],
       ['comparison', dateFrom, dateTo, compareFrom, compareTo],
+      ['negative-margins'],
     ],
   });
 
@@ -223,6 +266,35 @@ export function DashboardClient() {
         orders={summary?.orders}
         loading={summaryLoading || profitabilityLoading}
       />
+
+      {/* Negative Margin Warning */}
+      {negativeMargins && negativeMargins.count > 0 && (
+        <Card className="border-0 shadow-lg bg-gradient-to-br from-red-50 to-orange-50 dark:from-red-950/20 dark:to-orange-950/20 border-l-4 border-l-red-500">
+          <CardContent className="py-4">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-4">
+                <div className="p-3 rounded-lg bg-red-100 dark:bg-red-900/30">
+                  <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-red-800 dark:text-red-200">
+                    {negativeMargins.count} Order{negativeMargins.count !== 1 ? 's' : ''} with Negative Margin
+                  </h3>
+                  <p className="text-sm text-red-600 dark:text-red-400">
+                    Total loss: {formatCurrency(Math.abs(negativeMargins.totalNegativeMargin))}
+                  </p>
+                </div>
+              </div>
+              <Link href="/dashboard/orders?marginFilter=negative">
+                <Button variant="outline" className="gap-2 border-red-300 text-red-700 hover:bg-red-100 dark:border-red-700 dark:text-red-300 dark:hover:bg-red-900/30">
+                  View Orders
+                  <ExternalLink className="h-4 w-4" />
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Profitability Deep Dive */}
       {profitability && (
@@ -292,6 +364,92 @@ export function DashboardClient() {
               <div className="text-xs text-muted-foreground mt-1">
                 {profitability.shippingProfitPercent.toFixed(1)}% margin
               </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Net Profit & Performance Metrics */}
+      {profitability && (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <Card className="border-0 shadow-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Net Profit</CardTitle>
+              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500">
+                <DollarSign className="h-5 w-5 text-white" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className={`text-2xl font-bold ${profitability.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                {formatCurrency(profitability.netProfit)}
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                {profitability.netProfitPercent.toFixed(1)}% of revenue (after all expenses)
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-0 shadow-lg">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Ad Spend</CardTitle>
+              <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-500 bg-opacity-10">
+                <Megaphone className="h-5 w-5 text-blue-500" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold bg-gradient-to-r from-blue-500 to-indigo-500 bg-clip-text text-transparent">
+                {formatCurrency(profitability.adSpend)}
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                {profitability.adSpend > 0 ? 'Google Ads spend' : 'No ad spend recorded'}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-0 shadow-lg">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
+              <CardTitle className="text-sm font-medium text-muted-foreground">Platform Fees</CardTitle>
+              <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 bg-opacity-10">
+                <Building className="h-5 w-5 text-purple-500" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
+                {formatCurrency(profitability.platformFees)}
+              </div>
+              <div className="text-xs text-muted-foreground mt-1">
+                Walmart/Amazon fees (15%)
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card className="border-0 shadow-lg">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
+              <CardTitle className="text-sm font-medium text-muted-foreground">ROI / ROAS</CardTitle>
+              <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 bg-opacity-10">
+                <BarChart3 className="h-5 w-5 text-amber-500" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              {profitability.adSpend > 0 ? (
+                <>
+                  <div className="text-2xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">
+                    {profitability.roas.toFixed(2)}x ROAS
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    {profitability.roi.toFixed(1)}% ROI
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="text-2xl font-bold text-muted-foreground">
+                    N/A
+                  </div>
+                  <div className="text-xs text-muted-foreground mt-1">
+                    No ad spend to calculate ROI
+                  </div>
+                </>
+              )}
             </CardContent>
           </Card>
         </div>
@@ -404,11 +562,23 @@ export function DashboardClient() {
                   <span className="font-semibold">{formatCurrency(profitability.shippingRevenue)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Actual Cost</span>
+                  <span className="text-muted-foreground">Outbound Cost</span>
                   <span className="text-red-600">{formatCurrency(profitability.shippingCost)}</span>
                 </div>
+                {profitability.returnCost && profitability.returnCost > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Return Cost</span>
+                    <span className="text-red-600">{formatCurrency(profitability.returnCost)}</span>
+                  </div>
+                )}
                 <div className="pt-2 border-t">
-                  <div className="flex justify-between font-semibold">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Total Shipping Costs</span>
+                    <span className="text-red-600 font-semibold">
+                      {formatCurrency((profitability.shippingCost || 0) + (profitability.returnCost || 0))}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-semibold mt-2">
                     <span>Shipping Profit</span>
                     <span className="text-emerald-600">{formatCurrency(profitability.shippingProfit)}</span>
                   </div>

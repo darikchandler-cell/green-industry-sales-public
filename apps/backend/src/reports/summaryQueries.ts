@@ -115,7 +115,7 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
           AND status = 'paid'
       ), 0) as custom_orders_revenue,
       COALESCE(SUM(oi.line_total) - SUM(
-        get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
+        get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at) * oi.quantity
       ), 0) as gross_profit,
       COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,
       COALESCE(SUM(COALESCE(o.return_cost, 0)), 0) as return_cost,
@@ -128,6 +128,12 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
           ELSE 0
         END
       ), 0) as platform_fees,
+      COALESCE(SUM(COALESCE(o.payment_processing_fee, 0)), 0) as payment_processing_fees,
+      COALESCE((
+        SELECT SUM(amount)
+        FROM monthly_operational_costs
+        WHERE month >= DATE_TRUNC('month', $1::date) AND month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'
+      ), 0) as monthly_operational_costs,
       COALESCE(SUM(oi.quantity), 0) as units_sold,
       COUNT(DISTINCT o.id) as order_count,
       COALESCE((
@@ -175,18 +181,20 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   const grossProfit = parseFloat(row?.gross_profit || '0');
   const shippingCost = parseFloat(row?.shipping_cost || '0');
   const returnCost = parseFloat(row?.return_cost || '0');
-  const shippingRevenue = parseFloat(row?.shipping_revenue || '0');
-  const shippingProfit = parseFloat(row?.shipping_profit || '0');
-  const platformFees = parseFloat(row?.platform_fees || '0');
-  const adSpend = parseFloat(row?.ad_spend || '0');
-  
-  // Total shipping costs = outbound shipping + return costs
-  const totalShippingCosts = shippingCost + returnCost;
-  
-  // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees
-  // Platform fees (15% for Walmart/Amazon) and return costs reduce margin
-  // Note: Custom orders don't have COGS, so they're pure revenue
-  const marginDollars = grossProfit + shippingProfit - returnCost - platformFees + customOrdersRevenue;
+    const shippingRevenue = parseFloat(row?.shipping_revenue || '0');
+    const shippingProfit = parseFloat(row?.shipping_profit || '0');
+    const platformFees = parseFloat(row?.platform_fees || '0');
+    const paymentProcessingFees = parseFloat(row?.payment_processing_fees || '0');
+    const monthlyOperationalCosts = parseFloat(row?.monthly_operational_costs || '0');
+    const adSpend = parseFloat(row?.ad_spend || '0');
+    
+    // Total shipping costs = outbound shipping + return costs
+    const totalShippingCosts = shippingCost + returnCost;
+    
+    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs
+    // Platform fees (15% for Walmart/Amazon), payment processing fees (2.9% + $0.30 for WooCommerce/Shopify), monthly costs, and return costs reduce margin
+    // Note: Custom orders don't have COGS, so they're pure revenue
+    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees - monthlyOperationalCosts + customOrdersRevenue;
   const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
   const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
   
@@ -205,6 +213,8 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     grossProfit,
     grossProfitPercent,
     platformFees,
+    paymentProcessingFees,
+    monthlyOperationalCosts,
     marginDollars,
     marginPercent,
     shippingCost,
@@ -248,7 +258,7 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
       SUM(oi.line_total) as revenue,
       SUM(oi.quantity) as units_sold,
       SUM(oi.line_total) - SUM(
-        get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
+        get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at) * oi.quantity
       ) as gross_profit,
       SUM(COALESCE(o.shipping_profit, 0)) / COUNT(DISTINCT o.id) as shipping_profit
     FROM orders o

@@ -99,6 +99,8 @@ export interface Order {
   status: string;
   placedAt: Date;
   totalCogs?: number;
+  platformFee?: number; // Platform fee (15% for Amazon/Walmart)
+  netMargin?: number; // Net margin = revenue - platform_fee - cogs - shipping
   marginPercent?: number;
   updatedAt: Date;
   currency: string | null;
@@ -230,5 +232,29 @@ export interface CategorySalesMetrics {
   marginDollars: number;
   marginPercent: number;
   orderCount: number;
+}
+
+// SKU Pricing / COGS Models
+export interface SkuPricing {
+  id: number;
+  uuid: string;
+  normalizedSku: string;
+  vendor: string;
+  cogsPrice: number;
+  effectiveFrom: Date;
+  effectiveTo: Date | null;
+  source: string;
+  createdAt: Date;
+  title?: string | null;
+}
+
+export interface SkuPricingCreate {
+  sku: string; // Raw SKU - will be normalized
+  vendor: string;
+  cogsPrice: number;
+}
+
+export interface SkuPricingUpdate {
+  cogsPrice: number;
 }
 

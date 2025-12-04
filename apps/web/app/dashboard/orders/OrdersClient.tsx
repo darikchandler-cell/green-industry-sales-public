@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -13,13 +14,14 @@ import Link from 'next/link';
 import type { OrderWithItems, PaginatedResponse, APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
 import { DropdownMenu, DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import { Eye, ExternalLink, Package, FileText, Download, ArrowUpDown, ArrowUp, ArrowDown, RefreshCw } from 'lucide-react';
+import { Eye, ExternalLink, Package, FileText, Download, ArrowUpDown, ArrowUp, ArrowDown, RefreshCw, AlertTriangle, X } from 'lucide-react';
 
 async function fetchOrders(params: {
   from?: string;
   to?: string;
   statuses?: string[];
   platforms?: string[];
+  marginFilter?: 'negative' | 'positive' | 'zero';
   limit?: number;
   offset?: number;
 }): Promise<PaginatedResponse<OrderWithItems>> {
@@ -31,6 +33,9 @@ async function fetchOrders(params: {
   }
   if (params.platforms && params.platforms.length > 0) {
     queryParams.set('platforms', params.platforms.join(','));
+  }
+  if (params.marginFilter) {
+    queryParams.set('marginFilter', params.marginFilter);
   }
   queryParams.set('limit', (params.limit || 50).toString());
   queryParams.set('offset', (params.offset || 0).toString());
@@ -92,16 +97,34 @@ export function OrdersClient() {
   const defaultFrom = format(subDays(today, 30), 'yyyy-MM-dd');
   const defaultTo = format(today, 'yyyy-MM-dd');
 
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
   const [page, setPage] = useState(0);
   const [dateFrom, setDateFrom] = useState<string | undefined>(undefined);
   const [dateTo, setDateTo] = useState<string | undefined>(undefined);
   // Default filter to "paid" status (normalized)
   const [filters, setFilters] = useState<FilterState>({ status: ['paid'] });
+  // Margin filter (negative, positive, zero)
+  const [marginFilter, setMarginFilter] = useState<'negative' | 'positive' | 'zero' | undefined>(undefined);
   // Multi-sort state: array of { column, direction }
   type SortColumn = 'orderNumber' | 'platform' | 'customerName' | 'placedAt' | 'status' | 'totalGross';
   type SortDirection = 'asc' | 'desc';
   const [sorts, setSorts] = useState<Array<{ column: SortColumn; direction: SortDirection }>>([]);
   const limit = 50;
+
+  // Read marginFilter from URL params on mount
+  useEffect(() => {
+    const urlMarginFilter = searchParams.get('marginFilter');
+    if (urlMarginFilter === 'negative' || urlMarginFilter === 'positive' || urlMarginFilter === 'zero') {
+      setMarginFilter(urlMarginFilter);
+      // Clear date filters when filtering by margin (show all-time negative margin orders)
+      setDateFrom(undefined);
+      setDateTo(undefined);
+      // Also clear status filter to show all statuses
+      setFilters({ status: [] });
+    }
+  }, [searchParams]);
 
   // Fetch all available statuses from API
   const { data: availableStatusesData, isLoading: isLoadingStatuses, error: statusesError } = useQuery({
@@ -177,12 +200,13 @@ export function OrdersClient() {
   const availablePlatforms = ['woocommerce', 'shopify', 'amazon', 'walmart', 'stripe'];
 
   const { data: rawData, isLoading, error, refetch } = useQuery({
-    queryKey: ['orders', page, dateFrom, dateTo, filters.status, filters.platform],
+    queryKey: ['orders', page, dateFrom, dateTo, filters.status, filters.platform, marginFilter],
     queryFn: () => fetchOrders({
       from: filters.dateFrom || dateFrom,
       to: filters.dateTo || dateTo,
       statuses: filters.status,
       platforms: filters.platform,
+      marginFilter,
       limit,
       offset: page * limit,
     }),
@@ -416,16 +440,56 @@ export function OrdersClient() {
             setPage(0);
           }}
         />
-        <AdvancedFilters
-          filters={filters}
-          onFiltersChange={(newFilters) => {
-            setFilters(newFilters);
-            setPage(0);
-          }}
-          availableStatuses={displayStatuses}
-          availablePlatforms={availablePlatforms}
-          showDateRange={false} // DateRangePicker handles dates
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <AdvancedFilters
+            filters={filters}
+            onFiltersChange={(newFilters) => {
+              setFilters(newFilters);
+              setPage(0);
+            }}
+            availableStatuses={displayStatuses}
+            availablePlatforms={availablePlatforms}
+            showDateRange={false} // DateRangePicker handles dates
+          />
+          {/* Negative Margin Quick Filter */}
+          <Button
+            variant={marginFilter === 'negative' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => {
+              if (marginFilter === 'negative') {
+                // Clear the filter
+                setMarginFilter(undefined);
+                // Update URL
+                router.push('/dashboard/orders');
+              } else {
+                // Set the filter
+                setMarginFilter('negative');
+                // Clear date filters to show all-time
+                setDateFrom(undefined);
+                setDateTo(undefined);
+                setFilters({ ...filters, dateFrom: undefined, dateTo: undefined, status: [] });
+                // Update URL
+                router.push('/dashboard/orders?marginFilter=negative');
+              }
+              setPage(0);
+            }}
+            className={marginFilter === 'negative' ? 'bg-red-600 hover:bg-red-700 text-white' : 'border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-950/30'}
+          >
+            <AlertTriangle className="h-4 w-4 mr-2" />
+            Negative Margin
+            {marginFilter === 'negative' && (
+              <X className="h-4 w-4 ml-2" />
+            )}
+          </Button>
+        </div>
+        {marginFilter === 'negative' && (
+          <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800">
+            <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
+            <span className="text-sm text-red-700 dark:text-red-300">
+              Showing orders with negative margin (all time). These orders are losing money.
+            </span>
+          </div>
+        )}
         {statusesError && (
           <div className="text-sm text-yellow-600 dark:text-yellow-400">
             Note: Using default status filters. {statusesError instanceof Error ? statusesError.message : 'Failed to load statuses'}

@@ -1,0 +1,103 @@
+/**
+ * Negative Margins API Route
+ * GET /api/metrics/negative-margins - Get count and total of negative margin orders
+ */
+
+import { NextRequest, NextResponse } from 'next/server';
+import { query } from '@/lib/db';
+import { protectAPI } from '../../middleware';
+
+// Ensure this route uses Node.js runtime (not Edge) for Neon compatibility
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+interface NegativeMarginStats {
+  count: number;
+  totalNegativeMargin: number;
+  orders: Array<{
+    id: number;
+    orderNumber: string | null;
+    platform: string;
+    totalGross: number;
+    netMargin: number;
+    placedAt: Date;
+  }>;
+}
+
+export async function GET(request: NextRequest) {
+  // Protect API route
+  const authResponse = await protectAPI(request);
+  if (authResponse) return authResponse;
+
+  try {
+    // Get count and sum of negative margin orders
+    const statsResult = await query<{
+      count: string;
+      total_negative_margin: string;
+    }>(
+      `SELECT 
+        COUNT(*) as count,
+        COALESCE(SUM(net_margin), 0) as total_negative_margin
+      FROM orders
+      WHERE net_margin < 0
+        AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`
+    );
+
+    const count = parseInt(statsResult[0]?.count || '0', 10);
+    const totalNegativeMargin = parseFloat(statsResult[0]?.total_negative_margin || '0');
+
+    // Get list of negative margin orders (limited to most recent 10)
+    const ordersResult = await query<{
+      id: number;
+      order_number: string | null;
+      platform: string;
+      total_gross: string;
+      net_margin: string;
+      placed_at: Date;
+    }>(
+      `SELECT 
+        o.id,
+        o.order_number,
+        s.platform,
+        o.total_gross,
+        o.net_margin,
+        o.placed_at
+      FROM orders o
+      JOIN stores s ON s.id = o.store_id
+      WHERE o.net_margin < 0
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      ORDER BY o.net_margin ASC
+      LIMIT 10`
+    );
+
+    const orders = ordersResult.map(row => ({
+      id: row.id,
+      orderNumber: row.order_number,
+      platform: row.platform,
+      totalGross: parseFloat(row.total_gross || '0'),
+      netMargin: parseFloat(row.net_margin || '0'),
+      placedAt: row.placed_at,
+    }));
+
+    const response: NegativeMarginStats = {
+      count,
+      totalNegativeMargin,
+      orders,
+    };
+
+    return NextResponse.json({
+      success: true,
+      data: response,
+    });
+  } catch (error) {
+    console.error('Error fetching negative margin stats:', error);
+    return NextResponse.json(
+      {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch negative margin stats',
+      },
+      { status: 500 }
+    );
+  }
+}
+

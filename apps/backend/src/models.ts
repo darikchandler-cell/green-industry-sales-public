@@ -79,6 +79,10 @@ export interface Order {
   totalDiscount: number | null;
   shippingCostActual: number | null; // Actual cost from Shippo
   shippingProfit: number | null; // Overpaid shipping (profit)
+  platformFee: number | null; // Platform fee (15% for Amazon/Walmart)
+  paymentProcessingFee: number | null; // Payment processing fee (2.9% + $0.30 for WooCommerce/Shopify)
+  totalCogs: number | null; // Total COGS for all items in order
+  netMargin: number | null; // Net margin = revenue - platform_fee - payment_processing_fee - cogs - shipping
   customerEmail: string | null;
   customerName: string | null;
   customerPhone: string | null;

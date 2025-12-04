@@ -28,6 +28,7 @@ const querySchema = z.object({
   platform: z.string().optional(),
   platforms: z.string().optional(), // Comma-separated list
   customerEmail: z.string().optional(),
+  marginFilter: z.enum(['negative', 'positive', 'zero']).optional(), // Filter by margin
   limit: z.string().transform(Number).default('100'),
   offset: z.string().transform(Number).default('0'),
 });
@@ -82,11 +83,9 @@ export async function GET(request: NextRequest) {
         o.shipping_state as "shippingState", o.shipping_city as "shippingCity",
         o.shipping_postcode as "shippingPostcode", o.created_at as "createdAt",
         o.updated_row_at as "updatedRowAt", s.platform,
-        COALESCE((
-          SELECT SUM(get_lowest_cogs_from_history(oi2.normalized_sku, o.placed_at) * oi2.quantity)
-          FROM order_items oi2
-          WHERE oi2.order_id = o.id
-        ), 0) as "totalCogs"
+        COALESCE(o.total_cogs, 0) as "totalCogs",
+        COALESCE(o.platform_fee, 0) as "platformFee",
+        o.net_margin as "netMargin"
       FROM orders o
       LEFT JOIN order_items oi ON oi.order_id = o.id
       LEFT JOIN stores s ON s.id = o.store_id
@@ -178,6 +177,21 @@ export async function GET(request: NextRequest) {
       paramIndex++;
     }
 
+    // Filter by margin (uses pre-calculated net_margin column)
+    if (params.marginFilter) {
+      switch (params.marginFilter) {
+        case 'negative':
+          sql += ` AND o.net_margin < 0`;
+          break;
+        case 'positive':
+          sql += ` AND o.net_margin > 0`;
+          break;
+        case 'zero':
+          sql += ` AND (o.net_margin = 0 OR o.net_margin IS NULL)`;
+          break;
+      }
+    }
+
     // Optimize COUNT query - use COUNT(DISTINCT) directly instead of subquery
     // Build count query by replacing SELECT clause and removing ORDER BY/LIMIT
     // This avoids subquery overhead while maintaining the same WHERE conditions
@@ -262,17 +276,23 @@ export async function GET(request: NextRequest) {
       itemsByOrderId.get(orderId)!.push(item);
     }
     
-    // Combine orders with their items and calculate margin
+    // Combine orders with their items and use pre-calculated margin
     const ordersWithItems: OrderWithItems[] = orders.map(order => {
       const totalCogs = parseFloat((order as any).totalCogs || '0');
+      const platformFee = parseFloat((order as any).platformFee || '0');
+      const netMargin = parseFloat((order as any).netMargin || '0');
       const totalGross = order.totalGross || 0;
+      
+      // Use pre-calculated net_margin for margin percent
       const marginPercent = totalGross > 0 
-        ? ((totalGross - totalCogs) / totalGross) * 100 
+        ? (netMargin / totalGross) * 100 
         : 0;
       
       return {
         ...order,
         totalCogs,
+        platformFee,
+        netMargin,
         marginPercent,
         items: itemsByOrderId.get(order.id) || [],
       };
