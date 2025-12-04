@@ -62,7 +62,7 @@ const DEFAULT_MODELS: Record<AIProvider, string> = {
   ollama: 'llama3',
   huggingface: 'meta-llama/Meta-Llama-3-8B-Instruct',
   groq: 'llama-3.1-8b-instant',
-  openai: 'gpt-3.5-turbo',
+  openai: 'gpt-4o-mini', // Updated to newer, cheaper model
   gemini: 'gemini-pro',
 };
 
@@ -86,22 +86,26 @@ ${DATABASE_SCHEMA}
 User Question: ${question}
 
 CRITICAL RULES:
-1. For revenue queries, ALWAYS calculate from orders.total_gross, NEVER use customers.total_revenue (it may be stale)
-2. For customer revenue, JOIN customers c ON orders.customer_id = c.id, then SUM(orders.total_gross)
-3. ALWAYS filter orders by status: WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
-4. For SKU queries, use order_items table with normalized_sku, JOIN to orders for status filtering
-5. For "best customer" or "top customer", calculate revenue from orders, not customers.total_revenue
-6. For "most sold SKU", use order_items.quantity JOIN orders with status filter
+1. For simple queries (like "how many orders"), use: SELECT COUNT(*) FROM orders (NO aliases needed)
+2. For revenue queries, ALWAYS calculate from orders.total_gross, NEVER use customers.total_revenue (it may be stale)
+3. For customer revenue, JOIN customers c ON orders.customer_id = c.id, then SUM(orders.total_gross)
+4. ALWAYS filter orders by status: WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
+5. For SKU queries, use order_items table with normalized_sku, JOIN to orders for status filtering
+6. For "best customer" or "top customer", calculate revenue from orders, not customers.total_revenue
+7. For "most sold SKU", use order_items.quantity JOIN orders with status filter
 
 MANDATORY SQL STRUCTURE:
 - EVERY query MUST start with SELECT
 - EVERY query MUST have a FROM clause that defines the primary table
-- If you use table aliases (like "c" for customers or "o" for orders), they MUST be defined in the FROM or JOIN clause
-- Example: "SELECT c.id, SUM(o.total_gross) FROM customers c JOIN orders o ON c.id = o.customer_id" - notice "c" and "o" are defined in FROM/JOIN
+- For SIMPLE queries (single table, no joins), do NOT use table aliases. Example: "SELECT COUNT(*) FROM orders"
+- For COMPLEX queries (with JOINs), if you use table aliases (like "c" for customers or "o" for orders), they MUST be defined in the FROM or JOIN clause
+- Example simple: "SELECT COUNT(*) FROM orders"
+- Example complex: "SELECT c.id, SUM(o.total_gross) FROM customers c JOIN orders o ON c.id = o.customer_id" - notice "c" and "o" are defined in FROM/JOIN
 - NEVER reference a table alias that hasn't been defined in FROM or JOIN
 - Always use proper JOIN syntax: FROM table1 alias1 JOIN table2 alias2 ON condition
 
 Generate a valid PostgreSQL SELECT query that answers this question.
+- For simple questions, use direct table names without aliases
 - Use proper JOINs when needed (customers JOIN orders, order_items JOIN orders)
 - Always filter orders by status when using orders table
 - Calculate revenue from orders.total_gross, not customers.total_revenue
@@ -131,22 +135,28 @@ function extractAndValidateSQL(rawResult: string): string {
     const selectStart = result.toUpperCase().indexOf('SELECT');
     result = result.substring(selectStart);
     
-    // Enhanced pattern to capture complete SQL query including FROM, JOIN, WHERE, GROUP BY, ORDER BY, LIMIT
-    // Use a comprehensive regex that captures all SQL clauses
-    const sqlPattern = /SELECT[\s\S]*?FROM[\s\S]*?(?:JOIN[\s\S]*?)*?(?:WHERE[\s\S]*?)?(?:GROUP\s+BY[\s\S]*?)?(?:ORDER\s+BY[\s\S]*?)?(?:LIMIT\s+\d+)?/i;
-    const match = result.match(sqlPattern);
-    
-    if (match) {
-      result = match[0].trim();
+      // Enhanced pattern to capture complete SQL query including FROM, JOIN, WHERE, GROUP BY, ORDER BY, LIMIT
+      // Use a comprehensive regex that captures all SQL clauses
+      const sqlPattern = /SELECT[\s\S]*?FROM\s+[a-z_]+(?:\s+[a-z])?(?:\s+JOIN[\s\S]*?)?(?:\s+WHERE[\s\S]*?)?(?:\s+GROUP\s+BY[\s\S]*?)?(?:\s+ORDER\s+BY[\s\S]*?)?(?:\s+LIMIT\s+\d+)?/i;
+      const match = result.match(sqlPattern);
       
-      // Clean up: remove trailing semicolons and extra whitespace
-      result = result.replace(/;+$/, '').trim();
-      
-      // Validate that FROM clause exists and is complete
-      const upperResult = result.toUpperCase();
-      if (!upperResult.includes('FROM')) {
-        throw new Error('Generated SQL is missing FROM clause');
-      }
+      if (match) {
+        result = match[0].trim();
+        
+        // Clean up: remove trailing semicolons and extra whitespace
+        result = result.replace(/;+$/, '').trim();
+        
+        // Validate that FROM clause exists and has a table name
+        const upperResult = result.toUpperCase();
+        if (!upperResult.includes('FROM')) {
+          throw new Error('Generated SQL is missing FROM clause');
+        }
+        
+        // Check if FROM clause has a table name (not just "FROM" with nothing after)
+        const fromMatch = result.match(/FROM\s+([a-z_]+)/i);
+        if (!fromMatch || !fromMatch[1]) {
+          throw new Error('Generated SQL FROM clause is incomplete - missing table name');
+        }
       
       // Extract table aliases used in the query (pattern: alias.column)
       const aliasPattern = /\b([a-z])\.[a-z_]+/gi;
@@ -176,9 +186,12 @@ function extractAndValidateSQL(rawResult: string): string {
       }
       
       // Validate all used aliases are defined
-      for (const alias of usedAliases) {
-        if (!definedAliases.has(alias)) {
-          throw new Error(`Table alias "${alias}" is used but not defined in FROM/JOIN clause`);
+      // Skip validation if no aliases are used (simple queries without aliases)
+      if (usedAliases.size > 0) {
+        for (const alias of usedAliases) {
+          if (!definedAliases.has(alias)) {
+            throw new Error(`Table alias "${alias}" is used but not defined in FROM/JOIN clause. For simple queries, don't use aliases. Example: SELECT COUNT(*) FROM orders (not SELECT COUNT(*) FROM orders o)`);
+          }
         }
       }
     } else {
@@ -204,6 +217,34 @@ async function generateWithOllama(question: string, model: string): Promise<stri
   const prompt = buildPrompt(question);
   
   try {
+    // First check if Ollama is running by trying to list models
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 3000);
+    const healthCheck = await fetch(`${OLLAMA_URL}/api/tags`, {
+      method: 'GET',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+    }).catch(() => null);
+    clearTimeout(timeoutId);
+
+    if (!healthCheck || !healthCheck.ok) {
+      throw new Error(`Cannot connect to Ollama at ${OLLAMA_URL}. Please ensure Ollama is running: \`ollama serve\``);
+    }
+
+    const modelsData = await healthCheck.json().catch(() => ({ models: [] }));
+    if (!modelsData.models || modelsData.models.length === 0) {
+      throw new Error(`No models installed in Ollama. Please install a model: \`ollama pull ${model}\``);
+    }
+
+    // Check if the requested model is available
+    const modelExists = modelsData.models.some((m: any) => m.name === model || m.name.startsWith(model));
+    if (!modelExists) {
+      throw new Error(`Model "${model}" is not installed. Available models: ${modelsData.models.map((m: any) => m.name).join(', ')}. Install it with: \`ollama pull ${model}\``);
+    }
+
+    const generateController = new AbortController();
+    // Increased timeout to 60 seconds for local models which can be slower
+    const generateTimeoutId = setTimeout(() => generateController.abort(), 60000);
     const response = await fetch(`${OLLAMA_URL}/api/generate`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -213,24 +254,39 @@ async function generateWithOllama(question: string, model: string): Promise<stri
         stream: false,
         options: {
           temperature: 0.1,
-          num_predict: 300, // Increased for more complete queries
+          num_predict: 400, // Increased to ensure complete queries
+          top_p: 0.9,
+          top_k: 40,
         },
       }),
+      signal: generateController.signal,
     });
+    clearTimeout(generateTimeoutId);
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => response.statusText);
-      throw new Error(`Ollama API error (${response.status}): ${errorText}. Make sure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
+      if (response.status === 404) {
+        throw new Error(`Model "${model}" not found. Install it with: \`ollama pull ${model}\``);
+      }
+      throw new Error(`Ollama API error (${response.status}): ${errorText}`);
     }
 
     const data = await response.json();
     let result = data.response?.trim() || '';
+    
+    if (!result) {
+      throw new Error('Ollama returned an empty response. The model may not be responding correctly.');
+    }
     
     // Extract and validate SQL similar to Groq
     result = extractAndValidateSQL(result);
     
     return result;
   } catch (error) {
+    // Handle abort errors (timeout)
+    if (error instanceof Error && (error.name === 'AbortError' || error.message.includes('aborted') || error.message.includes('timeout'))) {
+      throw new Error(`Ollama request timed out after 60 seconds. This can happen with larger models or slower systems. Suggestions:\n1. Try a smaller/faster model: \`ollama pull llama3:8b\` or \`ollama pull mistral\`\n2. Check Ollama is running: \`ollama serve\`\n3. Check system resources (RAM/CPU)\n4. Try reducing the prompt complexity`);
+    }
     // Handle network errors (connection refused, fetch failed, etc.)
     if (error instanceof TypeError && (error.message.includes('fetch') || error.message.includes('ECONNREFUSED'))) {
       throw new Error(`Cannot connect to Ollama at ${OLLAMA_URL}. Please ensure Ollama is running: \`ollama serve\` and the model is installed: \`ollama pull ${model}\``);
@@ -265,37 +321,73 @@ async function generateWithGroq(question: string, model: string): Promise<string
   }
 
   const prompt = buildPrompt(question);
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${GROQ_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { 
-          role: 'system', 
-          content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. CRITICAL RULES: 1) For revenue, use SUM(orders.total_gross) with status filter, NEVER customers.total_revenue. 2) For customer revenue, JOIN customers to orders. 3) Always filter orders by status. 4) EVERY query MUST have a FROM clause that defines all table aliases used. 5) If you use table alias "o" for orders, it MUST be defined in FROM/JOIN (e.g., "FROM customers c JOIN orders o ON c.id = o.customer_id"). 6) All table aliases referenced in SELECT, WHERE, GROUP BY, ORDER BY must be defined in FROM/JOIN clauses. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments. The query must be complete and executable.' 
-        },
-        { role: 'user', content: prompt },
-      ],
-      temperature: 0.1,
-      max_tokens: 300, // Increased for more complete queries
-    }),
-  });
+  
+  try {
+    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${GROQ_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { 
+            role: 'system', 
+            content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. CRITICAL RULES: 1) For revenue, use SUM(orders.total_gross) with status filter, NEVER customers.total_revenue. 2) For customer revenue, JOIN customers to orders. 3) Always filter orders by status. 4) EVERY query MUST have a FROM clause that defines all table aliases used. 5) If you use table alias "o" for orders, it MUST be defined in FROM/JOIN (e.g., "FROM customers c JOIN orders o ON c.id = o.customer_id"). 6) All table aliases referenced in SELECT, WHERE, GROUP BY, ORDER BY must be defined in FROM/JOIN clauses. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments. The query must be complete and executable.' 
+          },
+          { role: 'user', content: prompt },
+        ],
+        temperature: 0.1,
+        max_tokens: 500, // Increased for more complete queries
+      }),
+      signal: (() => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(), 30000);
+        return controller.signal;
+      })(),
+    });
 
-  if (!response.ok) {
-    throw new Error(`Groq API error: ${response.statusText}`);
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      const errorMessage = errorData.error?.message || errorData.message || response.statusText;
+      
+      if (response.status === 401) {
+        throw new Error('Invalid Groq API key. Please check your GROQ_API_KEY environment variable.');
+      }
+      if (response.status === 429) {
+        throw new Error('Groq API rate limit exceeded. Please try again later or upgrade your plan.');
+      }
+      if (response.status === 400 || response.status === 404) {
+        // Check if it's a model not found error
+        if (errorMessage.toLowerCase().includes('model') && (errorMessage.toLowerCase().includes('not exist') || errorMessage.toLowerCase().includes('not found') || errorMessage.toLowerCase().includes('404'))) {
+          throw new Error(`Groq model "${model}" not found. Valid Groq models: llama-3.1-8b-instant, llama-3.1-70b-versatile, llama-3.2-3b-instruct, llama-3.2-11b-instruct, mixtral-8x7b-32768. Using default: llama-3.1-8b-instant`);
+        }
+        throw new Error(`Groq API error: ${errorMessage}. The model "${model}" may not be available. Try "llama-3.1-8b-instant" or "llama-3.1-70b-versatile".`);
+      }
+      
+      throw new Error(`Groq API error (${response.status}): ${errorMessage}`);
+    }
+
+    const data = await response.json();
+    let result = data.choices?.[0]?.message?.content?.trim() || '';
+    
+    if (!result) {
+      throw new Error('Groq returned an empty response. The API may be experiencing issues.');
+    }
+    
+    // Extract and validate SQL
+    result = extractAndValidateSQL(result);
+    
+    return result;
+  } catch (error) {
+    // Handle abort errors (timeout)
+    if (error instanceof Error && (error.name === 'AbortError' || error.message.includes('aborted') || error.message.includes('timeout'))) {
+      throw new Error('Groq API request timed out. Please try again.');
+    }
+    // Re-throw other errors
+    throw error;
   }
-
-  const data = await response.json();
-  let result = data.choices?.[0]?.message?.content?.trim() || '';
-  
-  // Extract and validate SQL
-  result = extractAndValidateSQL(result);
-  
-  return result;
 }
 
 async function generateWithOpenAI(question: string, model: string): Promise<string> {
@@ -304,29 +396,69 @@ async function generateWithOpenAI(question: string, model: string): Promise<stri
   }
 
   const prompt = buildPrompt(question);
-  const response = await fetch('https://api.openai.com/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${OPENAI_API_KEY}`,
-    },
-    body: JSON.stringify({
-      model,
-      messages: [
-        { role: 'system', content: 'You are a SQL expert. Generate only valid PostgreSQL SELECT queries.' },
-        { role: 'user', content: prompt },
-      ],
-      temperature: 0.1,
-      max_tokens: 200,
-    }),
-  });
+  
+  try {
+    const response = await fetch('https://api.openai.com/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${OPENAI_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { 
+            role: 'system', 
+            content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. CRITICAL RULES: 1) For revenue, use SUM(orders.total_gross) with status filter, NEVER customers.total_revenue. 2) For customer revenue, JOIN customers to orders. 3) Always filter orders by status. 4) EVERY query MUST have a FROM clause that defines all table aliases used. 5) For simple queries, do NOT use table aliases. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments.' 
+          },
+          { role: 'user', content: prompt },
+        ],
+        temperature: 0.1,
+        max_tokens: 500, // Increased for more complete queries
+      }),
+      signal: (() => {
+        const controller = new AbortController();
+        setTimeout(() => controller.abort(), 30000);
+        return controller.signal;
+      })(),
+    });
 
-  if (!response.ok) {
-    throw new Error(`OpenAI API error: ${response.statusText}`);
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      const errorMessage = errorData.error?.message || errorData.message || response.statusText;
+      
+      if (response.status === 401) {
+        throw new Error('Invalid OpenAI API key. Please check your OPENAI_API_KEY environment variable.');
+      }
+      if (response.status === 429) {
+        throw new Error('OpenAI API rate limit exceeded. Please try again later or check your usage limits.');
+      }
+      if (response.status === 400) {
+        throw new Error(`OpenAI API error: ${errorMessage}. The model "${model}" may not be available. Try "gpt-3.5-turbo" or "gpt-4".`);
+      }
+      
+      throw new Error(`OpenAI API error (${response.status}): ${errorMessage}`);
+    }
+
+    const data = await response.json();
+    let result = data.choices?.[0]?.message?.content?.trim() || '';
+    
+    if (!result) {
+      throw new Error('OpenAI returned an empty response. The API may be experiencing issues.');
+    }
+    
+    // Extract and validate SQL
+    result = extractAndValidateSQL(result);
+    
+    return result;
+  } catch (error) {
+    // Handle abort errors (timeout)
+    if (error instanceof Error && (error.name === 'AbortError' || error.message.includes('aborted') || error.message.includes('timeout'))) {
+      throw new Error('OpenAI API request timed out. Please try again.');
+    }
+    // Re-throw other errors
+    throw error;
   }
-
-  const data = await response.json();
-  return data.choices?.[0]?.message?.content?.trim() || '';
 }
 
 async function generateWithGemini(question: string, model: string): Promise<string> {
@@ -363,7 +495,48 @@ export async function generateSQL(question: string, requestedProvider?: string):
     ? (requestedProvider as AIProvider)
     : AI_PROVIDER;
   
-  const model = process.env.AI_CHAT_MODEL || DEFAULT_MODELS[providerToUse];
+  // Use provider-specific model default, but allow override via environment variable
+  // However, validate that the model name makes sense for the provider
+  let model = process.env.AI_CHAT_MODEL || DEFAULT_MODELS[providerToUse];
+  
+  // Validate model name for Groq - ensure it's a valid Groq model
+  if (providerToUse === 'groq') {
+    // Groq models must match specific names
+    const validGroqModels = [
+      'llama-3.1-8b-instant',
+      'llama-3.1-70b-versatile',
+      'llama-3.2-3b-instruct',
+      'llama-3.2-11b-instruct',
+      'llama-3.2-90b-vision-beta',
+      'llama-3.3-70b-versatile',
+      'llama-3.3-8b-instant',
+      'mixtral-8x7b-32768',
+      'gemma-7b-it',
+    ];
+    
+    // Check if the model is a valid Groq model name
+    const isValidGroqModel = validGroqModels.some(valid => 
+      model === valid || 
+      model.startsWith('llama-3.1') || 
+      model.startsWith('llama-3.2') || 
+      model.startsWith('llama-3.3') ||
+      model.startsWith('mixtral') ||
+      model.startsWith('gemma')
+    );
+    
+    // If model doesn't look like a Groq model (e.g., it's 'llama3' from Ollama), use default
+    if (!isValidGroqModel) {
+      console.warn(`Invalid Groq model "${model}", using default: ${DEFAULT_MODELS.groq}`);
+      model = DEFAULT_MODELS.groq; // Use default Groq model
+    }
+  }
+  
+  // Similar validation for Ollama - if someone sets a Groq model name, use Ollama default
+  if (providerToUse === 'ollama' && (model.includes('llama-3.1') || model.includes('llama-3.2') || model.includes('llama-3.3'))) {
+    // Ollama uses 'llama3' not 'llama-3.1-8b-instant'
+    console.warn(`Invalid Ollama model "${model}", using default: ${DEFAULT_MODELS.ollama}`);
+    model = DEFAULT_MODELS.ollama;
+  }
 
   // Check provider configuration
   // Allow Ollama if explicitly requested (user knows what they're doing)

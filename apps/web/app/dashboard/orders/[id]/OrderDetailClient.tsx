@@ -149,6 +149,11 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                 <div className="text-xs text-muted-foreground mt-1">
                   {order.totalTax ? `Tax: ${formatCurrency(order.totalTax)}` : ''}
                 </div>
+                {order.marginPercent !== undefined && (
+                  <div className="text-xs text-muted-foreground mt-1">
+                    Margin: <span className={order.marginPercent >= 30 ? 'text-emerald-600 font-semibold' : order.marginPercent >= 0 ? 'text-foreground' : 'text-red-600'}>{order.marginPercent.toFixed(1)}%</span>
+                  </div>
+                )}
               </CardContent>
             </Card>
 
@@ -299,7 +304,9 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                       <th className="text-left p-2">Product</th>
                       <th className="text-right p-2">Quantity</th>
                       <th className="text-right p-2">Price</th>
+                      <th className="text-right p-2">COGS</th>
                       <th className="text-right p-2">Total</th>
+                      <th className="text-right p-2">Margin %</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -326,10 +333,31 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                             {formatCurrency(item.pricePerUnit)}
                           </CopyableText>
                         </td>
+                        <td className="p-2 text-right text-foreground">
+                          {item.cogs !== undefined ? (
+                            <CopyableText value={item.cogs} copyRawValue>
+                              {formatCurrency(item.cogs)}
+                            </CopyableText>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
+                        </td>
                         <td className="p-2 text-right font-semibold text-foreground">
                           <CopyableText value={item.lineTotal} copyRawValue>
                             {formatCurrency(item.lineTotal)}
                           </CopyableText>
+                        </td>
+                        <td className="p-2 text-right">
+                          {item.marginPercent !== undefined ? (
+                            <Badge
+                              variant={item.marginPercent >= 30 ? 'default' : item.marginPercent >= 0 ? 'outline' : 'destructive'}
+                              className={item.marginPercent >= 30 ? 'bg-emerald-500' : ''}
+                            >
+                              {item.marginPercent.toFixed(1)}%
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </td>
                       </tr>
                     ))}

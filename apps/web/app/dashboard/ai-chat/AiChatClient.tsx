@@ -47,6 +47,14 @@ interface Conversation {
 
 type AIProvider = 'ollama' | 'groq' | 'huggingface' | 'openai' | 'gemini';
 
+interface ProviderInfo {
+  id: AIProvider;
+  name: string;
+  description: string;
+  available: boolean;
+  error?: string;
+}
+
 const PROVIDER_INFO: Record<AIProvider, { name: string; description: string; icon: string }> = {
   ollama: { name: 'Ollama', description: 'Local, Free, Unlimited', icon: '' },
   groq: { name: 'Groq', description: 'Fast, 14.4k/day free', icon: '' },
@@ -55,7 +63,11 @@ const PROVIDER_INFO: Record<AIProvider, { name: string; description: string; ico
   gemini: { name: 'Gemini', description: '1.5k/day free', icon: '' },
 };
 
-export function AiChatClient() {
+interface AiChatClientProps {
+  compact?: boolean;
+}
+
+export function AiChatClient({ compact = false }: AiChatClientProps) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -64,6 +76,8 @@ export function AiChatClient() {
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(null);
   const [isLoadingConversations, setIsLoadingConversations] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [availableProviders, setAvailableProviders] = useState<ProviderInfo[]>([]);
+  const [isLoadingProviders, setIsLoadingProviders] = useState(true);
   const [provider, setProvider] = useState<AIProvider>(() => {
     // Load from localStorage or default to ollama
     if (typeof window !== 'undefined') {
@@ -85,10 +99,16 @@ export function AiChatClient() {
     scrollToBottom();
   }, [messages]);
 
-  // Load conversations on mount
+  // Load conversations and available providers on mount
   useEffect(() => {
     loadConversations();
+    loadAvailableProviders();
   }, []);
+
+  // Reload providers when provider changes (to update availability)
+  useEffect(() => {
+    loadAvailableProviders();
+  }, [provider]);
 
   // Save provider preference to localStorage
   useEffect(() => {
@@ -96,6 +116,42 @@ export function AiChatClient() {
       localStorage.setItem('ai-chat-provider', provider);
     }
   }, [provider]);
+
+  const loadAvailableProviders = async () => {
+    setIsLoadingProviders(true);
+    try {
+      const response = await fetch('/api/ai/providers');
+      if (!response.ok) {
+        throw new Error(`Failed to load providers: ${response.statusText}`);
+      }
+      const data = await response.json();
+      if (data.success && data.providers) {
+        const providers = data.providers as ProviderInfo[];
+        setAvailableProviders(providers);
+        
+        // If current provider is not available, switch to first available one
+        const currentProviderAvailable = providers.find(p => p.id === provider && p.available);
+        if (!currentProviderAvailable) {
+          const firstAvailable = providers.find(p => p.available);
+          if (firstAvailable) {
+            setProvider(firstAvailable.id);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error loading providers:', error);
+      // On error, show all providers (fallback)
+      setAvailableProviders([
+        { id: 'ollama', name: 'Ollama', description: 'Local, Free, Unlimited', available: true },
+        { id: 'groq', name: 'Groq', description: 'Fast, 14.4k/day free', available: true },
+        { id: 'huggingface', name: 'Hugging Face', description: '1k/month free', available: true },
+        { id: 'openai', name: 'OpenAI', description: '$5 free credit', available: true },
+        { id: 'gemini', name: 'Gemini', description: '1.5k/day free', available: true },
+      ]);
+    } finally {
+      setIsLoadingProviders(false);
+    }
+  };
 
   const loadConversations = async () => {
     setIsLoadingConversations(true);
@@ -280,19 +336,22 @@ export function AiChatClient() {
   };
 
   return (
-    <div className="space-y-6 h-[calc(100vh-8rem)] flex flex-col">
-      <div>
-        <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-          AI Database Chat
-        </h2>
-        <p className="text-muted-foreground mt-1">
-          Ask questions about your sales data in natural language
-        </p>
-      </div>
+    <div className={compact ? 'h-full flex flex-col' : 'space-y-6 h-[calc(100vh-8rem)] flex flex-col'}>
+      {!compact && (
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            AI Database Chat
+          </h2>
+          <p className="text-muted-foreground mt-1">
+            Ask questions about your sales data in natural language
+          </p>
+        </div>
+      )}
 
-      <div className="flex gap-4 flex-1 overflow-hidden">
+      <div className={compact ? 'flex gap-2 flex-1 overflow-hidden' : 'flex gap-4 flex-1 overflow-hidden'}>
         {/* Conversation History Sidebar */}
-        <Card className="w-64 flex-shrink-0 flex flex-col overflow-hidden">
+        {!compact && (
+          <Card className="w-64 flex-shrink-0 flex flex-col overflow-hidden">
           <CardHeader className="flex flex-row items-center justify-between border-b pb-3">
             <CardTitle className="text-sm">Conversations</CardTitle>
             <div className="flex gap-1">
@@ -363,37 +422,47 @@ export function AiChatClient() {
             )}
           </CardContent>
         </Card>
+        )}
 
         {/* Main Chat Area */}
         <Card className="flex-1 flex flex-col overflow-hidden">
-          <CardHeader className="flex flex-row items-center justify-between border-b">
-            <CardTitle>
-              {currentConversationId ? 'Chat with Your Database' : 'New Conversation'}
-            </CardTitle>
-            <div className="flex items-center gap-2">
+          <CardHeader className="flex flex-row items-center justify-center border-b pb-4">
+            <div className="flex items-center gap-3 w-full">
               {/* AI Provider Selector */}
-              <div className="flex items-center gap-2">
-                <Zap className="h-4 w-4 text-muted-foreground" />
-                <Select
-                  value={provider}
-                  onChange={(e) => setProvider(e.target.value as AIProvider)}
-                  className="w-40 text-sm"
-                  title="Select AI Provider"
-                >
-                  <option value="ollama">Ollama (Free, Local)</option>
-                  <option value="groq">Groq (Fast, Free Tier)</option>
-                  <option value="huggingface">Hugging Face</option>
-                  <option value="openai">OpenAI</option>
-                  <option value="gemini">Gemini</option>
-                </Select>
-              </div>
+              {isLoadingProviders ? (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-md border bg-background flex-1 h-9">
+                  <Zap className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                  <div className="text-sm text-muted-foreground">Loading providers...</div>
+                </div>
+              ) : (
+                <div className="flex-1 relative">
+                  <div className="absolute left-3 top-1/2 -translate-y-1/2 z-10 pointer-events-none">
+                    <Zap className="h-3.5 w-3.5 text-muted-foreground" />
+                  </div>
+                  <Select
+                    value={provider}
+                    onChange={(e) => setProvider(e.target.value as AIProvider)}
+                    className="w-full text-sm pl-9 h-9"
+                    title="Select AI Provider"
+                  >
+                    {availableProviders
+                      .filter(p => p.available)
+                      .map((providerInfo) => (
+                        <option key={providerInfo.id} value={providerInfo.id}>
+                          {PROVIDER_INFO[providerInfo.id].name} ({PROVIDER_INFO[providerInfo.id].description})
+                        </option>
+                      ))}
+                  </Select>
+                </div>
+              )}
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setShowSQL(!showSQL)}
+                className="gap-2 flex-1 h-9 px-3 py-2 rounded-md"
               >
-                {showSQL ? <EyeOff className="h-4 w-4 mr-2" /> : <Eye className="h-4 w-4 mr-2" />}
-                {showSQL ? 'Hide' : 'Show'} SQL
+                {showSQL ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                <span className="text-sm">{showSQL ? 'Hide' : 'Show'} SQL</span>
               </Button>
             </div>
           </CardHeader>

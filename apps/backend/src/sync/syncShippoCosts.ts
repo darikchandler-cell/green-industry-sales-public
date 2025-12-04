@@ -13,10 +13,10 @@ import { decryptCredentials } from '../utils/encryption.js';
 
 interface OrderToSync {
   id: number;
-  storeId: number;
-  externalOrderId: string;
-  orderNumber: string | null;
-  totalShipping: number | null;
+  store_id: number; // Keep as snake_case to match SQL
+  external_order_id: string;
+  order_number: string | null;
+  total_shipping: number | null;
 }
 
 /**
@@ -28,12 +28,10 @@ export async function syncShippoCostsForOrders(
 ): Promise<{ updated: number; errors: number }> {
   const log = logger.child({ operation: 'sync_shippo_costs' });
   const config = loadConfig();
-  const shippoConfig = getShippoConfig(config);
+  const shippoConfig = getShippoConfig(config); // Fallback to global config if available
   
-  if (!shippoConfig) {
-    log.warn('Shippo API key not configured, skipping shipping cost sync');
-    return { updated: 0, errors: 0 };
-  }
+  // Note: We can proceed even without global config if store associations exist
+  // The sync will use associated Shippo accounts per store
   
   initDatabase(config.databaseUrl);
   
@@ -71,7 +69,28 @@ export async function syncShippoCostsForOrders(
     return { updated: 0, errors: 0 };
   }
   
-  log.info('Syncing Shippo costs', { orderCount: orders.length });
+  // Log which stores we're processing
+  const storeIds = [...new Set(orders.map(o => o.store_id))];
+  log.info('Syncing Shippo costs', { 
+    orderCount: orders.length,
+    storeIds,
+    uniqueStores: storeIds.length,
+  });
+  
+  // Check which stores have associations
+  const storesWithAssoc: number[] = [];
+  for (const storeId of storeIds) {
+    if (storeId) {
+      const hasAssoc = await getShippoCredentialForStore(storeId);
+      if (hasAssoc) {
+        storesWithAssoc.push(storeId);
+      }
+    }
+  }
+  log.info('Stores with Shippo associations', { 
+    storesWithAssoc,
+    storesWithoutAssoc: storeIds.filter(id => id && !storesWithAssoc.includes(id)),
+  });
   
   let updated = 0;
   let errors = 0;
@@ -83,20 +102,36 @@ export async function syncShippoCostsForOrders(
   async function getShippoConfigForStore(storeId: number): Promise<{ config: ShippoConfig; credentialId: number } | null> {
     // Check cache first
     if (shippoConfigCache.has(storeId)) {
-      return shippoConfigCache.get(storeId)!;
+      const cached = shippoConfigCache.get(storeId)!;
+      log.debug('Using cached Shippo config for store', { storeId, credentialId: cached.credentialId });
+      return cached;
     }
     
     // Get Shippo credential ID for this store
     const credentialId = await getShippoCredentialForStore(storeId);
     
+    log.debug('Checking Shippo config for store', { 
+      operation: 'get_shippo_config',
+      storeId,
+      hasCredentialId: !!credentialId,
+      credentialId: credentialId || null,
+    });
+    
     if (!credentialId) {
       // No association found, fall back to global config if available
       if (shippoConfig) {
         log.debug('No Shippo association for store, using global config', { storeId });
-        return null; // Will use global config
+        // Return a special marker to use global config (credentialId will be null)
+        return {
+          config: shippoConfig,
+          credentialId: 0, // 0 indicates global config
+        };
       }
+      log.debug('No Shippo config available for store (no association and no global config)', { storeId });
       return null;
     }
+    
+    log.info('Found Shippo association for store', { storeId, credentialId });
     
     // Fetch and decrypt credential
     try {
@@ -115,13 +150,16 @@ export async function syncShippoCostsForOrders(
         return null;
       }
       
+      log.debug('Decrypting Shippo credential', { credentialId, storeId });
       const decrypted = await decryptCredentials(credential[0].encrypted_data);
       const apiKey = decrypted.apiKey as string;
       
       if (!apiKey) {
-        log.warn('Shippo credential missing API key', { credentialId, storeId });
+        log.warn('Shippo credential missing API key', { credentialId, storeId, decryptedKeys: Object.keys(decrypted) });
         return null;
       }
+      
+      log.debug('Successfully loaded Shippo credential', { credentialId, storeId, hasApiKey: !!apiKey });
       
       const storeConfig = {
         config: { apiKey },
@@ -142,64 +180,70 @@ export async function syncShippoCostsForOrders(
   for (const order of orders) {
     try {
       // Get Shippo config for this store
-      const storeShippoConfig = await getShippoConfigForStore(order.storeId);
+      const storeShippoConfig = await getShippoConfigForStore(order.store_id);
       const configToUse = storeShippoConfig?.config || shippoConfig;
       
       if (!configToUse) {
         log.debug('No Shippo config available for order', {
           orderId: order.id,
-          storeId: order.storeId,
+          storeId: order.store_id,
         });
         continue;
       }
       
       const shippingData = await getShippingCostForOrder(
         configToUse,
-        order.externalOrderId,
-        order.orderNumber || undefined
+        order.external_order_id,
+        order.order_number || undefined
       );
       
       if (shippingData) {
         // Calculate shipping profit
         // If customer paid more than actual cost, that's profit
         // If free shipping (total_shipping = 0), no profit
-        const customerPaid = order.totalShipping || 0;
+        const customerPaid = order.total_shipping || 0;
         const shippingProfit = customerPaid > shippingData.cost 
           ? customerPaid - shippingData.cost 
           : 0;
         
-        // Update order with shipping cost, credential ID, and tracking number
+        // Update order with shipping cost, credential ID, and tracking numbers
+        // Use null for credentialId if it's 0 (global config)
+        const credentialIdToStore = storeShippoConfig?.credentialId && storeShippoConfig.credentialId > 0
+          ? storeShippoConfig.credentialId
+          : null;
+        
         await updateOrderShippingCost(
           order.id,
           shippingData.cost,
           shippingProfit,
-          storeShippoConfig?.credentialId || null,
-          shippingData.trackingNumber || null
+          credentialIdToStore,
+          shippingData.trackingNumbers || null
         );
         
         updated++;
         
-        log.debug('Updated shipping cost', {
+        log.info('Updated shipping cost', {
           orderId: order.id,
-          storeId: order.storeId,
+          storeId: order.store_id,
           customerPaid,
           actualCost: shippingData.cost,
           shippingProfit,
-          credentialId: storeShippoConfig?.credentialId,
-          trackingNumber: shippingData.trackingNumber,
+          credentialId: credentialIdToStore,
+          trackingNumberCount: shippingData.trackingNumbers?.length || 0,
+          usingGlobalConfig: storeShippoConfig?.credentialId === 0,
         });
       } else {
         log.debug('No Shippo data found for order', { 
           orderId: order.id,
-          externalOrderId: order.externalOrderId,
-          storeId: order.storeId,
+          externalOrderId: order.external_order_id,
+          storeId: order.store_id,
         });
       }
     } catch (error) {
       errors++;
       log.error('Failed to sync shipping cost for order', error as Error, {
         orderId: order.id,
-        storeId: order.storeId,
+        storeId: order.store_id,
       });
     }
   }

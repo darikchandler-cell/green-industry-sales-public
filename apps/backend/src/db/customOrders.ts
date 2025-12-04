@@ -49,6 +49,13 @@ export async function upsertCustomOrder(order: {
     );
   }
   
+  if (!existing && order.stripePaymentLinkId) {
+    existing = await queryOne<CustomOrder>(
+      `SELECT * FROM custom_orders WHERE stripe_payment_link_id = $1`,
+      [order.stripePaymentLinkId]
+    );
+  }
+  
   if (existing) {
     // Update existing order
     await query(
@@ -133,6 +140,93 @@ export async function upsertCustomOrder(order: {
   );
   
   return result[0].id;
+}
+
+/**
+ * Upsert custom order item (line item with SKU)
+ */
+export async function upsertCustomOrderItem(item: {
+  customOrderId: number;
+  rawSku: string;
+  normalizedSku: string;
+  title?: string | null;
+  quantity: number;
+  pricePerUnit: number;
+  lineTotal: number;
+}): Promise<number> {
+  const result = await query<{ id: number }>(
+    `INSERT INTO custom_order_items (
+      custom_order_id, raw_sku, normalized_sku, title, quantity, price_per_unit, line_total
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+    ON CONFLICT (custom_order_id, raw_sku)
+    DO UPDATE SET
+      normalized_sku = EXCLUDED.normalized_sku,
+      title = EXCLUDED.title,
+      quantity = EXCLUDED.quantity,
+      price_per_unit = EXCLUDED.price_per_unit,
+      line_total = EXCLUDED.line_total
+    RETURNING id`,
+    [
+      item.customOrderId,
+      item.rawSku,
+      item.normalizedSku,
+      item.title || null,
+      item.quantity,
+      item.pricePerUnit,
+      item.lineTotal,
+    ]
+  );
+  
+  return result[0].id;
+}
+
+/**
+ * Replace all items for a custom order (delete existing and insert new)
+ */
+export async function replaceCustomOrderItems(
+  customOrderId: number,
+  items: Array<{
+    rawSku: string;
+    normalizedSku: string;
+    title?: string | null;
+    quantity: number;
+    pricePerUnit: number;
+    lineTotal: number;
+  }>
+): Promise<void> {
+  // Delete existing items
+  await query(
+    `DELETE FROM custom_order_items WHERE custom_order_id = $1`,
+    [customOrderId]
+  );
+  
+  // Insert new items
+  if (items.length > 0) {
+    const values = items.map((_, i) => {
+      const base = i * 7;
+      return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7})`;
+    }).join(', ');
+    
+    const params: unknown[] = [];
+    for (const item of items) {
+      params.push(
+        customOrderId,
+        item.rawSku,
+        item.normalizedSku,
+        item.title || null,
+        item.quantity,
+        item.pricePerUnit,
+        item.lineTotal
+      );
+    }
+    
+    await query(
+      `INSERT INTO custom_order_items (
+        custom_order_id, raw_sku, normalized_sku, title, quantity, price_per_unit, line_total
+      ) VALUES ${values}`,
+      params
+    );
+  }
 }
 
 /**

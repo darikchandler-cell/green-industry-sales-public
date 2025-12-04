@@ -14,9 +14,35 @@ const querySchema = z.object({
   email: z.string().optional(),
   phone: z.string().optional(),
   name: z.string().optional(),
+  city: z.union([z.string(), z.array(z.string())]).optional().transform(val => {
+    if (Array.isArray(val)) return val;
+    if (typeof val === 'string') {
+      // Handle comma-separated values
+      const parsed = val.split(',').map(v => v.trim()).filter(Boolean);
+      return parsed.length > 0 ? parsed : undefined;
+    }
+    return undefined;
+  }),
+  state: z.union([z.string(), z.array(z.string())]).optional().transform(val => {
+    if (Array.isArray(val)) return val;
+    if (typeof val === 'string') {
+      const parsed = val.split(',').map(v => v.trim()).filter(Boolean);
+      return parsed.length > 0 ? parsed : undefined;
+    }
+    return undefined;
+  }),
+  country: z.union([z.string(), z.array(z.string())]).optional().transform(val => {
+    if (Array.isArray(val)) return val;
+    if (typeof val === 'string') {
+      const parsed = val.split(',').map(v => v.trim()).filter(Boolean);
+      return parsed.length > 0 ? parsed : undefined;
+    }
+    return undefined;
+  }),
   minRevenue: z.string().transform(Number).optional(),
   maxRevenue: z.string().transform(Number).optional(),
   minOrders: z.string().transform(Number).optional(),
+  maxOrders: z.string().transform(Number).optional(),
   limit: z.string().transform(Number).default('100'),
   offset: z.string().transform(Number).default('0'),
   sortBy: z.enum(['name', 'email', 'phone', 'city', 'state', 'country', 'orders', 'revenue']).optional(),
@@ -121,6 +147,36 @@ export async function GET(request: NextRequest) {
       sql += ` AND c.total_orders >= $${paramIndex}`;
       queryParams.push(params.minOrders);
       paramIndex++;
+    }
+
+    if (params.maxOrders !== undefined) {
+      sql += ` AND c.total_orders <= $${paramIndex}`;
+      queryParams.push(params.maxOrders);
+      paramIndex++;
+    }
+
+    if (params.city && Array.isArray(params.city) && params.city.length > 0) {
+      const shippingPlaceholders = params.city.map((_, i) => `$${paramIndex + i}`).join(', ');
+      const billingPlaceholders = params.city.map((_, i) => `$${paramIndex + params.city.length + i}`).join(', ');
+      sql += ` AND (c.shipping_city IN (${shippingPlaceholders}) OR c.billing_city IN (${billingPlaceholders}))`;
+      queryParams.push(...params.city, ...params.city);
+      paramIndex += params.city.length * 2;
+    }
+
+    if (params.state && Array.isArray(params.state) && params.state.length > 0) {
+      const shippingPlaceholders = params.state.map((_, i) => `$${paramIndex + i}`).join(', ');
+      const billingPlaceholders = params.state.map((_, i) => `$${paramIndex + params.state.length + i}`).join(', ');
+      sql += ` AND (c.shipping_state IN (${shippingPlaceholders}) OR c.billing_state IN (${billingPlaceholders}))`;
+      queryParams.push(...params.state, ...params.state);
+      paramIndex += params.state.length * 2;
+    }
+
+    if (params.country && Array.isArray(params.country) && params.country.length > 0) {
+      const shippingPlaceholders = params.country.map((_, i) => `$${paramIndex + i}`).join(', ');
+      const billingPlaceholders = params.country.map((_, i) => `$${paramIndex + params.country.length + i}`).join(', ');
+      sql += ` AND (c.shipping_country IN (${shippingPlaceholders}) OR c.billing_country IN (${billingPlaceholders}))`;
+      queryParams.push(...params.country, ...params.country);
+      paramIndex += params.country.length * 2;
     }
 
     // Get total count

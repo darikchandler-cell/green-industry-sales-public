@@ -15,13 +15,13 @@ export interface ShippoConfig {
 
 export interface ShippoTransaction {
   object_id: string;
-  rate: {
+  rate?: string | {  // Can be an ID string or the full rate object
     amount: string;
     currency: string;
   };
   status: string;
   tracking_number?: string;
-  metadata?: {
+  metadata?: string | {
     order_id?: string;
     order_number?: string;
   };
@@ -50,8 +50,40 @@ function normalizeOrderIdForMatching(orderId: string): string {
 }
 
 /**
+ * Extract order number from Shippo metadata string
+ * Handles formats like "Order 49016", "Order 22343 copy", etc.
+ */
+function extractOrderNumberFromMetadata(metadata: string | object | undefined): string | null {
+  if (!metadata) return null;
+  
+  // If metadata is a string (e.g., "Order 49016" or "Order 22343 copy")
+  if (typeof metadata === 'string') {
+    // Extract number from patterns like "Order 49016", "Order 22343 copy", etc.
+    const match = metadata.match(/order\s+(\d+)(?:\s+copy)?/i);
+    if (match && match[1]) {
+      return match[1];
+    }
+    // If no pattern match, try to extract any number
+    const numberMatch = metadata.match(/\d+/);
+    if (numberMatch) {
+      return numberMatch[0];
+    }
+    return null;
+  }
+  
+  // If metadata is an object
+  if (typeof metadata === 'object' && metadata !== null) {
+    const meta = metadata as { order_id?: string; order_number?: string };
+    return meta.order_id || meta.order_number || null;
+  }
+  
+  return null;
+}
+
+/**
  * Check if a Shippo transaction matches an order ID
  * Handles "copy" variants like "22343 copy"
+ * Handles metadata as string (e.g., "Order 49016") or object
  */
 function transactionMatchesOrderId(
   transaction: ShippoTransaction,
@@ -61,18 +93,32 @@ function transactionMatchesOrderId(
   const normalizedOrderId = normalizeOrderIdForMatching(orderId);
   const normalizedOrderNumber = orderNumber ? normalizeOrderIdForMatching(orderNumber) : null;
   
-  // Check metadata order_id
-  if (transaction.metadata?.order_id) {
-    const normalizedMetadataId = normalizeOrderIdForMatching(transaction.metadata.order_id);
-    if (normalizedMetadataId === normalizedOrderId) {
+  // Extract order number from metadata (handles both string and object formats)
+  const metadataOrderNumber = extractOrderNumberFromMetadata(transaction.metadata);
+  
+  if (metadataOrderNumber) {
+    const normalizedMetadataNumber = normalizeOrderIdForMatching(metadataOrderNumber);
+    
+    // Match against order ID
+    if (normalizedMetadataNumber === normalizedOrderId) {
       return true;
     }
-  }
-  
-  // Check metadata order_number
-  if (normalizedOrderNumber && transaction.metadata?.order_number) {
-    const normalizedMetadataNumber = normalizeOrderIdForMatching(transaction.metadata.order_number);
-    if (normalizedMetadataNumber === normalizedOrderNumber) {
+    
+    // Match against order number if provided
+    if (normalizedOrderNumber && normalizedMetadataNumber === normalizedOrderNumber) {
+      return true;
+    }
+    
+    // Handle "copy" variants - check if base order number matches
+    // e.g., "22343" matches "22343 copy"
+    const baseMetadataNumber = normalizedMetadataNumber.replace(/\s*copy\s*/i, '');
+    const baseOrderId = normalizedOrderId.replace(/\s*copy\s*/i, '');
+    const baseOrderNumber = normalizedOrderNumber?.replace(/\s*copy\s*/i, '');
+    
+    if (baseMetadataNumber === baseOrderId) {
+      return true;
+    }
+    if (baseOrderNumber && baseMetadataNumber === baseOrderNumber) {
       return true;
     }
   }
@@ -103,47 +149,163 @@ export async function findShippoTransactionsByOrderId(
   
   await rateLimiter.wait();
   
-  // Shippo API: Search transactions by metadata
-  // First, try exact match
-  const url = new URL('https://api.goshippo.com/transactions/');
-  url.searchParams.set('metadata', JSON.stringify({ order_id: orderId }));
+  // Shippo API: Search transactions
+  // Since metadata is stored as a string (e.g., "Order 49016"), we need to:
+  // 1. Fetch recent transactions and filter by matching order numbers
+  // 2. Try searching by metadata string if Shippo supports it
   
-  const response = await withRetry(
-    async () => {
-      const res = await fetch(url.toString(), {
-        headers: {
-          'Authorization': `ShippoToken ${config.apiKey}`,
-          'Content-Type': 'application/json',
+  let allTransactions: ShippoTransaction[] = [];
+  
+  // Strategy 1: Search by metadata string (e.g., "Order 49016")
+  // Try both with and without "Order" prefix
+  const searchPatterns = [
+    `Order ${orderId}`,
+    orderId,
+    orderNumber ? `Order ${orderNumber}` : null,
+    orderNumber || null,
+  ].filter(Boolean) as string[];
+  
+  for (const pattern of searchPatterns) {
+    try {
+      await rateLimiter.wait();
+      const url1 = new URL('https://api.goshippo.com/transactions/');
+      // Shippo metadata search - try as string
+      url1.searchParams.set('metadata', pattern);
+      
+      const response1 = await withRetry(
+        async () => {
+          const res = await fetch(url1.toString(), {
+            headers: {
+              'Authorization': `ShippoToken ${config.apiKey}`,
+              'Content-Type': 'application/json',
+            },
+          });
+          
+          if (res.status === 429) {
+            const retryAfter = res.headers.get('Retry-After');
+            const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 2000;
+            throw new Error(`Rate limit exceeded. Retry after ${waitTime}ms`);
+          }
+          
+          if (!res.ok) {
+            return null; // Not found, try next pattern
+          }
+          
+          return res;
         },
-      });
+        2,
+        1000,
+        { platform: 'shippo' }
+      );
       
-      if (res.status === 429) {
-        const retryAfter = res.headers.get('Retry-After');
-        const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 2000;
-        throw new Error(`Rate limit exceeded. Retry after ${waitTime}ms`);
+      if (response1) {
+        const data1 = await response1.json() as {
+          results: ShippoTransaction[];
+          next?: string;
+        };
+        // Filter to only matching transactions (handles "copy" variants)
+        const matching = (data1.results || []).filter(t =>
+          transactionMatchesOrderId(t, orderId, orderNumber)
+        );
+        allTransactions.push(...matching);
+        if (matching.length > 0) {
+          log.debug('Found transactions via metadata string search', { pattern, count: matching.length, totalReturned: data1.results?.length || 0 });
+          break; // Found results, no need to try other patterns
+        }
+      }
+    } catch (error) {
+      log.debug('Search by metadata string failed', { pattern, error: error instanceof Error ? error.message : 'Unknown' });
+    }
+  }
+  
+  // Strategy 2: If no results, fetch recent transactions and match them
+  // This is the primary method since Shippo metadata is stored as strings
+  // Fetch multiple pages to increase chances of finding matches
+  if (allTransactions.length === 0) {
+    try {
+      // Fetch up to 500 transactions across multiple pages
+      const pagesToFetch = 5;
+      const resultsPerPage = 100;
+      
+      for (let page = 1; page <= pagesToFetch; page++) {
+        await rateLimiter.wait();
+        const url3 = new URL('https://api.goshippo.com/transactions/');
+        url3.searchParams.set('page', page.toString());
+        url3.searchParams.set('results', resultsPerPage.toString());
+        
+        const response3 = await withRetry(
+          async () => {
+            const res = await fetch(url3.toString(), {
+              headers: {
+                'Authorization': `ShippoToken ${config.apiKey}`,
+                'Content-Type': 'application/json',
+              },
+            });
+            
+            if (res.status === 429) {
+              const retryAfter = res.headers.get('Retry-After');
+              const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 2000;
+              throw new Error(`Rate limit exceeded. Retry after ${waitTime}ms`);
+            }
+            
+            if (!res.ok) {
+              return null;
+            }
+            
+            return res;
+          },
+          2,
+          1000,
+          { platform: 'shippo' }
+        );
+        
+        if (response3) {
+          const data3 = await response3.json() as {
+            results: ShippoTransaction[];
+            next?: string;
+          };
+          // Filter to matching transactions
+          const matching = (data3.results || []).filter(t =>
+            transactionMatchesOrderId(t, orderId, orderNumber)
+          );
+          allTransactions.push(...matching);
+          
+          // If we found matches, we can stop fetching more pages
+          if (matching.length > 0) {
+            log.debug('Found transactions via recent transactions search', {
+              orderId,
+              found: matching.length,
+              page,
+              totalRecent: data3.results?.length || 0,
+            });
+            // Continue fetching to find all copies, but we found at least some
+          }
+          
+          // If no more results or no next page, stop
+          if (!data3.results || data3.results.length === 0 || !data3.next) {
+            break;
+          }
+        }
       }
       
-      if (!res.ok) {
-        const errorText = await res.text();
-        throw new Error(`Shippo API error (${res.status}): ${errorText}`);
+      if (allTransactions.length > 0) {
+        log.debug('Found transactions across multiple pages', {
+          orderId,
+          totalFound: allTransactions.length,
+        });
       }
-      
-      return res;
-    },
-    3,
-    1000,
-    { platform: 'shippo' }
+    } catch (error) {
+      log.debug('Recent transactions search failed', { error: error instanceof Error ? error.message : 'Unknown' });
+    }
+  }
+  
+  // Remove duplicates by object_id
+  const uniqueTransactions = Array.from(
+    new Map(allTransactions.map(t => [t.object_id, t])).values()
   );
   
-  const data = await response.json() as {
-    results: ShippoTransaction[];
-    next?: string;
-  };
-  
-  let transactions = data.results || [];
-  
   // Filter to only matching transactions (handles "copy" variants)
-  transactions = transactions.filter(t => 
+  let transactions = uniqueTransactions.filter(t => 
     transactionMatchesOrderId(t, orderId, orderNumber)
   );
   
@@ -221,8 +383,18 @@ export async function getShippingCostForOrder(
   config: ShippoConfig,
   orderId: string,
   orderNumber?: string
-): Promise<{ cost: number; transactions: ShippoTransaction[]; trackingNumber?: string } | null> {
+): Promise<{ 
+  cost: number; 
+  transactions: ShippoTransaction[]; 
+  trackingNumbers: Array<{
+    trackingNumber: string;
+    carrier?: string;
+    status?: string;
+    shippoTransactionId?: string;
+  }>;
+} | null> {
   const log = logger.child({ platform: 'shippo', orderId });
+  const rateLimiter = new RateLimiter(SHIPPO_RATE_LIMIT);
   
   try {
     const transactions = await findShippoTransactionsByOrderId(
@@ -248,24 +420,125 @@ export async function getShippingCostForOrder(
     
     // Sum up all successful transaction costs
     // Multiple labels for same order (e.g., "22343" and "22343 copy") should all be included
+    // Filter out cancelled, refunded, and other invalid statuses
+    // Note: Copy labels are okay - we include all valid labels for the same order
+    const excludedStatuses = [
+      'CANCELLED', 
+      'CANCELED', 
+      'REFUNDED', 
+      'REFUND', 
+      'REFUNDPENDING', 
+      'REFUND_PENDING',
+      'REFUND PENDING',
+      'ERROR', 
+      'FAILED', 
+      'REJECTED',
+      'VOIDED',
+      'VOID'
+    ];
     const successfulTransactions = matchingTransactions.filter(
-      t => t.status === 'SUCCESS' || t.status === 'QUEUED' || t.status === 'WAITING'
+      t => {
+        const status = (t.status || '').toUpperCase().trim();
+        // Include only valid statuses
+        const isValidStatus = status === 'SUCCESS' || status === 'QUEUED' || status === 'WAITING' || status === 'PURCHASED';
+        // Explicitly exclude cancelled/refunded (including pending refunds)
+        const isExcluded = excludedStatuses.some(excluded => status.includes(excluded));
+        return isValidStatus && !isExcluded;
+      }
     );
     
+    // Log excluded transactions for debugging
+    const excludedTransactions = matchingTransactions.filter(t => {
+      const status = (t.status || '').toUpperCase().trim();
+      return excludedStatuses.some(excluded => status.includes(excluded));
+    });
+    
+    if (excludedTransactions.length > 0) {
+      log.debug('Excluded cancelled/refunded transactions', {
+        orderId,
+        orderNumber,
+        excludedCount: excludedTransactions.length,
+        excludedStatuses: excludedTransactions.map(t => t.status),
+      });
+    }
+    
     if (successfulTransactions.length === 0) {
-      log.debug('No successful Shippo transactions for order', { orderId, orderNumber });
+      log.debug('No successful Shippo transactions for order (all may be cancelled/refunded)', { 
+        orderId, 
+        orderNumber,
+        totalMatches: matchingTransactions.length,
+        allStatuses: matchingTransactions.map(t => t.status),
+      });
       return null;
     }
     
     // Sum all shipping costs from all matching labels
-    const totalCost = successfulTransactions.reduce((sum, t) => {
-      const amount = parseFloat(t.rate?.amount || '0');
-      return sum + amount;
-    }, 0);
+    // Rate can be an ID string or an object - fetch if needed
+    const totalCost = await Promise.all(
+      successfulTransactions.map(async (t) => {
+        // If rate is already an object with amount, use it
+        if (t.rate && typeof t.rate === 'object' && 'amount' in t.rate) {
+          return parseFloat(t.rate.amount || '0');
+        }
+        
+        // If rate is an ID string, fetch the rate object
+        if (t.rate && typeof t.rate === 'string') {
+          try {
+            await rateLimiter.wait();
+            const rateUrl = `https://api.goshippo.com/rates/${t.rate}/`;
+            const rateResponse = await withRetry(
+              async () => {
+                const res = await fetch(rateUrl, {
+                  headers: {
+                    'Authorization': `ShippoToken ${config.apiKey}`,
+                    'Content-Type': 'application/json',
+                  },
+                });
+                
+                if (!res.ok) {
+                  return null;
+                }
+                
+                return res;
+              },
+              2,
+              1000,
+              { platform: 'shippo' }
+            );
+            
+            if (rateResponse) {
+              const rateData = await rateResponse.json() as { amount: string };
+              return parseFloat(rateData.amount || '0');
+            }
+          } catch (error) {
+            log.debug('Failed to fetch rate', { 
+              rateId: t.rate, 
+              error: error instanceof Error ? error.message : 'Unknown' 
+            });
+          }
+        }
+        
+        return 0;
+      })
+    ).then(amounts => amounts.reduce((sum, amount) => sum + amount, 0));
     
-    // Extract tracking number from the first successful transaction
-    // If multiple transactions exist, use the first one with a tracking number
-    const trackingNumber = successfulTransactions.find(t => t.tracking_number)?.tracking_number;
+    // Extract all tracking numbers from all successful transactions
+    // Each transaction can have its own tracking number (for multiple packages)
+    // Copy labels (e.g., "22343" and "22343 copy") are intentionally included
+    // Only refunded/cancelled labels are excluded (filtered above)
+    const trackingNumbers = successfulTransactions
+      .filter(t => t.tracking_number)
+      .map(t => ({
+        trackingNumber: t.tracking_number!,
+        carrier: undefined, // Will be populated if available from transaction
+        status: t.status || undefined,
+        shippoTransactionId: t.object_id,
+      }));
+    
+    // Remove duplicates by tracking number
+    const uniqueTrackingNumbers = Array.from(
+      new Map(trackingNumbers.map(tn => [tn.trackingNumber, tn])).values()
+    );
     
     log.info('Calculated shipping cost', { 
       orderId, 
@@ -273,13 +546,13 @@ export async function getShippingCostForOrder(
       cost: totalCost,
       transactionCount: successfulTransactions.length,
       totalMatches: matchingTransactions.length,
-      trackingNumber
+      trackingNumberCount: uniqueTrackingNumbers.length,
     });
     
     return {
       cost: totalCost,
       transactions: successfulTransactions,
-      trackingNumber,
+      trackingNumbers: uniqueTrackingNumbers,
     };
   } catch (error) {
     log.error('Failed to get shipping cost from Shippo', error as Error, { orderId });

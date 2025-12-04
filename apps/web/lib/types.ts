@@ -98,6 +98,8 @@ export interface Order {
   orderNumber: string | null;
   status: string;
   placedAt: Date;
+  totalCogs?: number;
+  marginPercent?: number;
   updatedAt: Date;
   currency: string | null;
   totalGross: number | null;
@@ -130,10 +132,23 @@ export interface OrderItem {
   lineSubtotal: number | null;
   lineTotal: number | null;
   createdAt: Date;
+  cogs?: number;
+  grossProfit?: number;
+  marginPercent?: number;
+}
+
+export interface TrackingNumber {
+  id: number;
+  trackingNumber: string;
+  carrier: string | null;
+  status: string | null;
+  shippoTransactionId: string | null;
+  createdAt: Date;
 }
 
 export interface OrderWithItems extends Order {
   items: OrderItem[];
+  trackingNumbers?: TrackingNumber[];
 }
 
 // Custom Order Models (Stripe)

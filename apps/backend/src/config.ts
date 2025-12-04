@@ -38,12 +38,19 @@ export interface StoreWalmartConfig {
   environment: 'sandbox' | 'production';
 }
 
+export interface StoreStripeConfig {
+  code: string;
+  name: string;
+  apiKey: string;
+}
+
 export interface Config {
   databaseUrl: string;
   wooStores: StoreWooConfig[];
   shopifyStores: StoreShopifyConfig[];
   amazonStores: StoreAmazonConfig[];
   walmartStores: StoreWalmartConfig[];
+  stripeStores: StoreStripeConfig[];
   alertEmailFrom: string;
   alertEmailTo: string[];
   summaryEmailTo: string[];

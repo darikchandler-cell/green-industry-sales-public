@@ -14,6 +14,7 @@ import { toTitleCase } from '@/lib/utils';
 import { formatPhoneNumber } from '@/lib/utils/phoneFormatter';
 import { Download, RefreshCw, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Multiselect } from '@/components/ui/multiselect';
 
 type SortField = 'name' | 'email' | 'phone' | 'city' | 'state' | 'country' | 'orders' | 'revenue';
 type SortDirection = 'asc' | 'desc';
@@ -48,9 +49,9 @@ async function fetchCustomers(params: {
   offset?: number;
   sortBy?: SortField;
   sortOrder?: SortDirection;
-  city?: string;
-  state?: string;
-  country?: string;
+  city?: string[];
+  state?: string[];
+  country?: string[];
   minOrders?: number;
   maxOrders?: number;
   minRevenue?: number;
@@ -65,14 +66,14 @@ async function fetchCustomers(params: {
   if (params.sortOrder) {
     queryParams.set('sortOrder', params.sortOrder);
   }
-  if (params.city) {
-    queryParams.set('city', params.city);
+  if (params.city && params.city.length > 0) {
+    params.city.forEach(city => queryParams.append('city', city));
   }
-  if (params.state) {
-    queryParams.set('state', params.state);
+  if (params.state && params.state.length > 0) {
+    params.state.forEach(state => queryParams.append('state', state));
   }
-  if (params.country) {
-    queryParams.set('country', params.country);
+  if (params.country && params.country.length > 0) {
+    params.country.forEach(country => queryParams.append('country', country));
   }
   if (params.minOrders !== undefined) {
     queryParams.set('minOrders', params.minOrders.toString());
@@ -105,13 +106,26 @@ export function CustomersClient() {
 
   // Filter state
   const [filters, setFilters] = useState({
-    city: '',
-    state: '',
-    country: '',
+    city: [] as string[],
+    state: [] as string[],
+    country: [] as string[],
     minOrders: '',
     maxOrders: '',
     minRevenue: '',
     maxRevenue: '',
+  });
+
+  // Filter options
+  const { data: filterOptions } = useQuery({
+    queryKey: ['customer-filter-options'],
+    queryFn: async () => {
+      const response = await fetch('/api/customers/filter-options');
+      const result: APIResponse<{ cities: string[]; states: string[]; countries: string[] }> = await response.json();
+      if (!result.success || !result.data) {
+        throw new Error(result.error || 'Failed to fetch filter options');
+      }
+      return result.data;
+    },
   });
 
   // Get primary sort for API (backward compatibility)
@@ -124,9 +138,9 @@ export function CustomersClient() {
       offset: page * limit,
       sortBy: primarySort.field,
       sortOrder: primarySort.direction,
-      city: filters.city || undefined,
-      state: filters.state || undefined,
-      country: filters.country || undefined,
+      city: filters.city.length > 0 ? filters.city : undefined,
+      state: filters.state.length > 0 ? filters.state : undefined,
+      country: filters.country.length > 0 ? filters.country : undefined,
       minOrders: filters.minOrders ? parseInt(filters.minOrders) : undefined,
       maxOrders: filters.maxOrders ? parseInt(filters.maxOrders) : undefined,
       minRevenue: filters.minRevenue ? parseFloat(filters.minRevenue) : undefined,
@@ -227,16 +241,16 @@ export function CustomersClient() {
     setPage(0);
   };
 
-  const handleFilterChange = (key: keyof typeof filters, value: string) => {
+  const handleFilterChange = (key: keyof typeof filters, value: string | string[]) => {
     setFilters(prev => ({ ...prev, [key]: value }));
     setPage(0);
   };
 
   const clearFilters = () => {
     setFilters({
-      city: '',
-      state: '',
-      country: '',
+      city: [],
+      state: [],
+      country: [],
       minOrders: '',
       maxOrders: '',
       minRevenue: '',
@@ -245,7 +259,8 @@ export function CustomersClient() {
     setPage(0);
   };
 
-  const hasActiveFilters = Object.values(filters).some(v => v !== '');
+  const hasActiveFilters = filters.city.length > 0 || filters.state.length > 0 || filters.country.length > 0 ||
+    filters.minOrders !== '' || filters.maxOrders !== '' || filters.minRevenue !== '' || filters.maxRevenue !== '';
 
   const getSortIcon = (field: SortField) => {
     const sort = sorts.find(s => s.field === field);
@@ -328,32 +343,38 @@ export function CustomersClient() {
         <CardContent>
           {/* Filters */}
           <div className="mb-6 p-4 border rounded-lg bg-muted/30">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
               <div className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">City</div>
-                <Input
-                  placeholder="Filter by city"
+                <Multiselect
+                  options={filterOptions?.cities || []}
                   value={filters.city}
-                  onChange={(e) => handleFilterChange('city', e.target.value)}
-                  className="h-8 text-xs"
+                  onChange={(value) => handleFilterChange('city', value)}
+                  placeholder="Select cities"
+                  searchPlaceholder="Search cities..."
+                  className="h-8"
                 />
               </div>
               <div className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">State</div>
-                <Input
-                  placeholder="Filter by state"
+                <Multiselect
+                  options={filterOptions?.states || []}
                   value={filters.state}
-                  onChange={(e) => handleFilterChange('state', e.target.value)}
-                  className="h-8 text-xs"
+                  onChange={(value) => handleFilterChange('state', value)}
+                  placeholder="Select states"
+                  searchPlaceholder="Search states..."
+                  className="h-8"
                 />
               </div>
               <div className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">Country</div>
-                <Input
-                  placeholder="Filter by country"
+                <Multiselect
+                  options={filterOptions?.countries || []}
                   value={filters.country}
-                  onChange={(e) => handleFilterChange('country', e.target.value)}
-                  className="h-8 text-xs"
+                  onChange={(value) => handleFilterChange('country', value)}
+                  placeholder="Select countries"
+                  searchPlaceholder="Search countries..."
+                  className="h-8"
                 />
               </div>
               <div className="space-y-1.5">
@@ -376,6 +397,8 @@ export function CustomersClient() {
                   className="h-8 text-xs"
                 />
               </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">Min LTV</div>
                 <Input
@@ -386,9 +409,7 @@ export function CustomersClient() {
                   className="h-8 text-xs"
                 />
               </div>
-            </div>
-            <div className="mt-3 flex gap-2">
-              <div className="space-y-1.5 flex-1">
+              <div className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">Max LTV</div>
                 <Input
                   type="number"

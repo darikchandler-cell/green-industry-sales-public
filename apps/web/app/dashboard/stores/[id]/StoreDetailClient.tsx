@@ -6,13 +6,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, ShoppingCart, DollarSign, Package, Calendar, Trash2 } from 'lucide-react';
+import { ArrowLeft, ShoppingCart, DollarSign, Package, Calendar, Trash2, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { toast } from 'sonner';
 import type { APIResponse, Store, OrderWithItems } from '@/lib/types';
+
+type SortColumn = 'orderNumber' | 'customerName' | 'placedAt' | 'status' | 'totalGross';
+type SortDirection = 'asc' | 'desc';
 
 interface StoreOrdersResponse {
   items: OrderWithItems[];
@@ -61,6 +64,8 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
   const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
+  // Multi-sort state: array of { column, direction }
+  const [sorts, setSorts] = useState<Array<{ column: SortColumn; direction: SortDirection }>>([]);
   const limit = 50;
 
   const { data: store, isLoading: storeLoading } = useQuery({
@@ -68,11 +73,87 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
     queryFn: () => fetchStore(storeId),
   });
 
-  const { data: ordersData, isLoading: ordersLoading } = useQuery({
+  const { data: rawOrdersData, isLoading: ordersLoading } = useQuery({
     queryKey: ['store-orders', storeId, page],
     queryFn: () => fetchStoreOrders(storeId, page, limit),
     enabled: !!store,
   });
+
+  // Apply client-side sorting
+  const ordersData = rawOrdersData ? {
+    ...rawOrdersData,
+    items: [...rawOrdersData.items].sort((a, b) => {
+      if (sorts.length === 0) return 0;
+      
+      for (const sort of sorts) {
+        let comparison = 0;
+        
+        switch (sort.column) {
+          case 'orderNumber':
+            const aOrderNum = a.orderNumber || a.externalOrderId || '';
+            const bOrderNum = b.orderNumber || b.externalOrderId || '';
+            comparison = aOrderNum.localeCompare(bOrderNum);
+            break;
+          case 'customerName':
+            const aCustomer = a.customerName || a.customerEmail || '';
+            const bCustomer = b.customerName || b.customerEmail || '';
+            comparison = aCustomer.localeCompare(bCustomer);
+            break;
+          case 'placedAt':
+            comparison = new Date(a.placedAt).getTime() - new Date(b.placedAt).getTime();
+            break;
+          case 'status':
+            const aStatus = a.status || '';
+            const bStatus = b.status || '';
+            comparison = aStatus.localeCompare(bStatus);
+            break;
+          case 'totalGross':
+            const aTotal = a.totalGross ?? 0;
+            const bTotal = b.totalGross ?? 0;
+            comparison = aTotal - bTotal;
+            break;
+        }
+        
+        if (comparison !== 0) {
+          return sort.direction === 'asc' ? comparison : -comparison;
+        }
+      }
+      
+      return 0;
+    })
+  } : rawOrdersData;
+
+  // Handle column sort
+  const handleSort = (column: SortColumn) => {
+    setSorts((currentSorts) => {
+      const existingIndex = currentSorts.findIndex(s => s.column === column);
+      
+      if (existingIndex >= 0) {
+        const existing = currentSorts[existingIndex];
+        // Cycle: asc -> desc -> remove
+        if (existing.direction === 'asc') {
+          // Change to desc
+          const newSorts = [...currentSorts];
+          newSorts[existingIndex] = { ...existing, direction: 'desc' };
+          return newSorts;
+        } else {
+          // Remove this sort
+          return currentSorts.filter((_, i) => i !== existingIndex);
+        }
+      } else {
+        // Add new sort (asc by default)
+        return [...currentSorts, { column, direction: 'asc' }];
+      }
+    });
+  };
+
+  // Get sort icon for a column
+  const getSortIcon = (column: SortColumn) => {
+    const sort = sorts.find(s => s.column === column);
+    if (!sort) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-50" />;
+    if (sort.direction === 'asc') return <ArrowUp className="h-3 w-3 ml-1" />;
+    return <ArrowDown className="h-3 w-3 ml-1" />;
+  };
 
   const deleteMutation = useMutation({
     mutationFn: deleteStore,
@@ -202,17 +283,57 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b">
-                      <th className="text-left p-2">Order #</th>
-                      <th className="text-left p-2">Customer</th>
-                      <th className="text-left p-2">Date</th>
-                      <th className="text-left p-2">Status</th>
-                      <th className="text-right p-2">Total</th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('orderNumber')}
+                      >
+                        <div className="flex items-center">
+                          Order #
+                          {getSortIcon('orderNumber')}
+                        </div>
+                      </th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('customerName')}
+                      >
+                        <div className="flex items-center">
+                          Customer
+                          {getSortIcon('customerName')}
+                        </div>
+                      </th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('placedAt')}
+                      >
+                        <div className="flex items-center">
+                          Date
+                          {getSortIcon('placedAt')}
+                        </div>
+                      </th>
+                      <th 
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('status')}
+                      >
+                        <div className="flex items-center">
+                          Status
+                          {getSortIcon('status')}
+                        </div>
+                      </th>
+                      <th 
+                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        onClick={() => handleSort('totalGross')}
+                      >
+                        <div className="flex items-center justify-end">
+                          Total
+                          {getSortIcon('totalGross')}
+                        </div>
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
                     {ordersData.items.map((order) => (
                       <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
-                        <td className="p-2">
+                        <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">
                           <Link
                             href={`/dashboard/orders/${order.id}`}
                             className="text-primary hover:underline"
@@ -220,12 +341,12 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
                             {order.orderNumber || order.externalOrderId}
                           </Link>
                         </td>
-                        <td className="p-2 text-foreground">{order.customerName || order.customerEmail || '—'}</td>
-                        <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
-                        <td className="p-2">
-                          <Badge variant="outline">{order.status}</Badge>
+                        <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{order.customerName || order.customerEmail || '—'}</td>
+                        <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
+                        <td className="px-1.5 py-1.5">
+                          <Badge variant="outline" className="text-xs font-normal">{order.status}</Badge>
                         </td>
-                        <td className="p-2 text-right text-foreground">{formatCurrency(order.totalGross)}</td>
+                        <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal">{formatCurrency(order.totalGross)}</td>
                       </tr>
                     ))}
                   </tbody>

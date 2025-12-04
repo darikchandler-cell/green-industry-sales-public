@@ -7,7 +7,7 @@
 
 import { query } from '../db.js';
 import { decryptCredentials } from './encryption.js';
-import type { StoreWooConfig, StoreShopifyConfig, StoreAmazonConfig, StoreWalmartConfig } from '../config.js';
+import type { StoreWooConfig, StoreShopifyConfig, StoreAmazonConfig, StoreWalmartConfig, StoreStripeConfig } from '../config.js';
 import { logger } from './logger.js';
 
 export interface CredentialsFromDB {
@@ -15,6 +15,7 @@ export interface CredentialsFromDB {
   shopifyStores: StoreShopifyConfig[];
   amazonStores: StoreAmazonConfig[];
   walmartStores: StoreWalmartConfig[];
+  stripeStores: StoreStripeConfig[];
 }
 
 export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
@@ -44,6 +45,7 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
     shopifyStores: [],
     amazonStores: [],
     walmartStores: [],
+    stripeStores: [],
   };
 
   for (const cred of credentials) {
@@ -225,6 +227,26 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
           break;
         }
 
+        case 'stripe': {
+          const apiKey = (decrypted.apiKey as string) || '';
+
+          if (!apiKey) {
+            log.warn('Skipping Stripe credential with missing API key', {
+              code: cred.code,
+              hasApiKey: !!apiKey,
+            });
+            break;
+          }
+
+          result.stripeStores.push({
+            code: cred.code,
+            name: cred.name,
+            apiKey,
+          });
+          log.info('Loaded Stripe store', { code: cred.code, name: cred.name });
+          break;
+        }
+
         default:
           log.warn('Unknown provider type', { providerType: cred.provider_type, code: cred.code });
       }
@@ -241,6 +263,7 @@ export async function loadCredentialsFromDB(): Promise<CredentialsFromDB> {
     shopifyStores: result.shopifyStores.length,
     amazonStores: result.amazonStores.length,
     walmartStores: result.walmartStores.length,
+    stripeStores: result.stripeStores.length,
   });
 
   return result;

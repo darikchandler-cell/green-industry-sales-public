@@ -6,6 +6,7 @@
 
 import { query, queryOne } from '../db.js';
 import type { Customer } from '../models.js';
+import { normalizePhone } from '../utils/phoneNormalization.js';
 
 /**
  * Find or create customer by email/phone
@@ -25,7 +26,10 @@ export async function findOrCreateCustomer(data: {
   shippingCity?: string | null;
   shippingPostcode?: string | null;
 }): Promise<number> {
-  // Try to find existing customer by email or phone
+  // Normalize phone number before matching
+  const normalizedPhone = normalizePhone(data.phone);
+  
+  // Try to find existing customer by email or normalized phone
   let customer: Customer | null = null;
   
   if (data.email) {
@@ -35,20 +39,20 @@ export async function findOrCreateCustomer(data: {
     );
   }
   
-  if (!customer && data.phone) {
+  if (!customer && normalizedPhone) {
     customer = await queryOne<Customer>(
       `SELECT * FROM customers WHERE phone = $1`,
-      [data.phone]
+      [normalizedPhone]
     );
   }
   
   if (customer) {
-    // Update customer info if we have new data
-    await updateCustomer(customer.id, data);
+    // Update customer info if we have new data (with normalized phone)
+    await updateCustomer(customer.id, { ...data, phone: normalizedPhone });
     return customer.id;
   }
   
-  // Create new customer
+  // Create new customer with normalized phone
   const result = await query<{ id: number }>(
     `INSERT INTO customers (
       email, phone, first_name, last_name, company,
@@ -59,7 +63,7 @@ export async function findOrCreateCustomer(data: {
     RETURNING id`,
     [
       data.email || null,
-      data.phone || null,
+      normalizedPhone,
       data.firstName || null,
       data.lastName || null,
       data.company || null,
@@ -107,8 +111,10 @@ export async function updateCustomer(
     params.push(data.email);
   }
   if (data.phone !== undefined) {
+    // Normalize phone before storing
+    const normalizedPhone = normalizePhone(data.phone);
     updates.push(`phone = $${paramIndex++}`);
-    params.push(data.phone);
+    params.push(normalizedPhone);
   }
   if (data.firstName !== undefined) {
     updates.push(`first_name = $${paramIndex++}`);
@@ -242,5 +248,137 @@ export async function getTopCustomers(limit: number = 10): Promise<Customer[]> {
      LIMIT $1`,
     [limit]
   );
+}
+
+/**
+ * Get customer total spend across all stores
+ * Returns customer info, total revenue, order count, stores list, and breakdown by store
+ */
+export interface CustomerSpendResponse {
+  customer: Customer;
+  totalRevenue: number;
+  orderCount: number;
+  stores: string[];
+  breakdown: Array<{ store: string; platform: string; revenue: number; orderCount: number }>;
+}
+
+export async function getCustomerTotalSpend(
+  email?: string,
+  phone?: string
+): Promise<CustomerSpendResponse | null> {
+  // Normalize phone if provided
+  const normalizedPhone = normalizePhone(phone);
+  
+  if (!email && !normalizedPhone) {
+    return null;
+  }
+  
+  // Find customer by email or normalized phone
+  let customer: Customer | null = null;
+  
+  if (email) {
+    customer = await queryOne<Customer>(
+      `SELECT * FROM customers WHERE email = $1`,
+      [email]
+    );
+  }
+  
+  if (!customer && normalizedPhone) {
+    customer = await queryOne<Customer>(
+      `SELECT * FROM customers WHERE phone = $1`,
+      [normalizedPhone]
+    );
+  }
+  
+  if (!customer) {
+    return null;
+  }
+  
+  // Get total spend from view
+  const spendData = await queryOne<{
+    customer_id: number;
+    email: string | null;
+    phone: string | null;
+    total_revenue: number;
+    order_count: number;
+    store_list: string[];
+  }>(
+    `SELECT * FROM customer_total_spend_view WHERE customer_id = $1`,
+    [customer.id]
+  );
+  
+  if (!spendData) {
+    return {
+      customer,
+      totalRevenue: 0,
+      orderCount: 0,
+      stores: [],
+      breakdown: [],
+    };
+  }
+  
+  // Get breakdown by store/platform
+  // Note: custom_orders don't have store_id, so we handle them separately
+  const orderBreakdown = await query<{
+    store_name: string;
+    platform: string;
+    revenue: number;
+    order_count: number;
+  }>(
+    `SELECT 
+      s.name AS store_name,
+      s.platform,
+      COALESCE(SUM(o.total_gross), 0) AS revenue,
+      COUNT(DISTINCT o.id) AS order_count
+    FROM customers c
+    INNER JOIN orders o ON o.customer_id = c.id 
+      AND o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
+    INNER JOIN stores s ON s.id = o.store_id
+    WHERE c.id = $1
+    GROUP BY s.id, s.name, s.platform
+    HAVING COUNT(DISTINCT o.id) > 0
+    ORDER BY revenue DESC`,
+    [customer.id]
+  );
+  
+  // Get custom orders (Stripe) separately
+  const customOrdersData = await queryOne<{
+    revenue: number;
+    order_count: number;
+  }>(
+    `SELECT 
+      COALESCE(SUM(total_customer_paid), 0) AS revenue,
+      COUNT(*) AS order_count
+    FROM custom_orders
+    WHERE customer_id = $1 AND status = 'paid'`,
+    [customer.id]
+  );
+  
+  const breakdown: Array<{ store: string; platform: string; revenue: number; orderCount: number }> = [
+    ...orderBreakdown.map(b => ({
+      store: b.store_name || 'Unknown',
+      platform: b.platform,
+      revenue: Number(b.revenue) || 0,
+      orderCount: Number(b.order_count) || 0,
+    })),
+  ];
+  
+  // Add custom orders as separate entry if they exist
+  if (customOrdersData && Number(customOrdersData.order_count) > 0) {
+    breakdown.push({
+      store: 'Stripe Custom Orders',
+      platform: 'stripe',
+      revenue: Number(customOrdersData.revenue) || 0,
+      orderCount: Number(customOrdersData.order_count) || 0,
+    });
+  }
+  
+  return {
+    customer,
+    totalRevenue: Number(spendData.total_revenue) || 0,
+    orderCount: Number(spendData.order_count) || 0,
+    stores: spendData.store_list || [],
+    breakdown: breakdown.sort((a, b) => b.revenue - a.revenue), // Sort by revenue descending
+  };
 }
 

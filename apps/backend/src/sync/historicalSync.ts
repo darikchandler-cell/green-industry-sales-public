@@ -121,7 +121,9 @@ async function processOrdersChunk(
   checkpointDate: Date
 ): Promise<{ ordersProcessed: number; itemsProcessed: number; errors: string[] }> {
   const { upsertOrder, replaceOrderItems, upsertSKUCatalog, upsertSKUAlias } = await import('../db.js');
+  const { findOrCreateCustomer } = await import('../db/customers.js');
   const { normalizeSku } = await import('../skuNormalization.js');
+  const { normalizePhone } = await import('../utils/phoneNormalization.js');
   const log = logger.child({ platform, store: storeCode, operation: 'processChunk' });
   
   let ordersProcessed = 0;
@@ -142,7 +144,30 @@ async function processOrdersChunk(
         }
       }
       
+      // Find or create customer
+      let customerId: number | null = null;
+      if (order.customerEmail || order.customerName || order.customerPhone) {
+        const nameParts = order.customerName?.split(' ') || [];
+        const firstName = nameParts[0] || null;
+        const lastName = nameParts.slice(1).join(' ') || null;
+        
+        customerId = await findOrCreateCustomer({
+          email: order.customerEmail,
+          phone: order.customerPhone || null,
+          firstName,
+          lastName,
+          shippingCountry: order.shippingCountry,
+          shippingState: order.shippingState,
+          shippingCity: order.shippingCity,
+          shippingPostcode: order.shippingPostcode,
+        });
+      }
+      
       order.storeId = storeId;
+      order.customerId = customerId;
+      // Normalize phone before storing
+      order.customerPhone = normalizePhone(order.customerPhone) || order.customerPhone;
+      
       const orderId = await upsertOrder(order);
       await replaceOrderItems(orderId, items);
       

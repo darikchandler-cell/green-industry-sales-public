@@ -3,6 +3,7 @@
 import { useState, Suspense, useEffect } from 'react';
 import { signIn, getSession } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import Image from 'next/image';
 
 function LoginForm() {
   const router = useRouter();
@@ -70,10 +71,20 @@ function LoginForm() {
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="absolute inset-0 bg-gradient-to-br from-primary/5 via-secondary/5 to-transparent" />
       <div className="w-full max-w-md p-8 bg-card rounded-lg shadow-lg border border-border relative z-10">
-        <h1 className="text-3xl font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-          Revnitic Light
-        </h1>
-        <p className="text-sm text-muted-foreground mb-6 text-center">Business Intelligence Platform</p>
+        <div className="flex flex-col items-center mb-6">
+          <Image
+            src="/logo.svg"
+            alt="Revnitic Light Logo"
+            width={64}
+            height={64}
+            className="flex-shrink-0 mb-4"
+            priority
+          />
+          <h1 className="text-3xl font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            Revnitic Light
+          </h1>
+          <p className="text-sm text-muted-foreground text-center">Business Intelligence Platform</p>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-medium text-foreground mb-2">
@@ -124,10 +135,20 @@ export default function LoginPage() {
     <Suspense fallback={
       <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="w-full max-w-md p-8 bg-card rounded-lg shadow-lg border border-border">
-          <h1 className="text-3xl font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            Revnitic Light
-          </h1>
-          <p className="text-sm text-muted-foreground mb-6 text-center">Loading...</p>
+          <div className="flex flex-col items-center">
+            <Image
+              src="/logo.svg"
+              alt="Revnitic Light Logo"
+              width={64}
+              height={64}
+              className="flex-shrink-0 mb-4"
+              priority
+            />
+            <h1 className="text-3xl font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+              Revnitic Light
+            </h1>
+            <p className="text-sm text-muted-foreground text-center">Loading...</p>
+          </div>
         </div>
       </div>
     }>

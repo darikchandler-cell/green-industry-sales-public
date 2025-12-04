@@ -113,6 +113,39 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Check for duplicate credentials (same baseUrl for WooCommerce, same shop for Shopify)
+    if (data.providerType === 'woocommerce' && data.credentials?.baseUrl) {
+      const baseUrl = (data.credentials.baseUrl as string).toLowerCase().trim().replace(/\/$/, '');
+      const duplicate = await queryOne<{ id: number; code: string }>(
+        `SELECT id, code FROM credentials 
+         WHERE provider_type = 'woocommerce' 
+           AND LOWER(TRIM(metadata->>'baseUrl')) = $1
+           AND metadata->>'baseUrl' IS NOT NULL`,
+        [baseUrl]
+      );
+      if (duplicate) {
+        return NextResponse.json(
+          { success: false, error: `Credentials for baseUrl "${data.credentials.baseUrl}" already exist (code: "${duplicate.code}"). Each store can only have one set of credentials.` },
+          { status: 400 }
+        );
+      }
+    } else if (data.providerType === 'shopify' && data.credentials?.shop) {
+      const shop = (data.credentials.shop as string).toLowerCase().trim().replace(/\.myshopify\.com$/, '');
+      const duplicate = await queryOne<{ id: number; code: string }>(
+        `SELECT id, code FROM credentials 
+         WHERE provider_type = 'shopify' 
+           AND LOWER(TRIM(REPLACE(metadata->>'shop', '.myshopify.com', ''))) = $1
+           AND metadata->>'shop' IS NOT NULL`,
+        [shop]
+      );
+      if (duplicate) {
+        return NextResponse.json(
+          { success: false, error: `Credentials for shop "${data.credentials.shop}" already exist (code: "${duplicate.code}"). Each store can only have one set of credentials.` },
+          { status: 400 }
+        );
+      }
+    }
+
     // For Google Ads, check if OAuth tokens are available in cookies
     let credentialsToEncrypt = data.credentials;
     if (data.providerType === 'google-ads') {

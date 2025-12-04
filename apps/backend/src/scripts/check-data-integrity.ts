@@ -55,6 +55,7 @@ interface IntegrityReport {
     lastRefresh: Date | null;
     daysSinceRefresh: number | null;
     orderCountSinceRefresh: number;
+    viewExists: boolean;
   };
   customerStatsStale: {
     customersWithStaleStats: number;
@@ -367,6 +368,7 @@ async function checkDataIntegrity(): Promise<IntegrityReport> {
       lastRefresh: viewLatestDay,
       daysSinceRefresh,
       orderCountSinceRefresh: parseInt(orderCountSinceRefresh[0]?.count || '0'),
+      viewExists: viewExistsResult,
     },
     customerStatsStale: {
       customersWithStaleStats: parseInt(customerStatsStaleCount[0]?.count || '0'),
@@ -457,7 +459,7 @@ async function main() {
 
     // Materialized view
     console.log('📊 MATERIALIZED VIEW STATUS');
-    if (!viewExistsResult) {
+    if (!report.materializedViewStale.viewExists) {
       console.log('   ⚠️  Materialized view does not exist');
       console.log('   Action: Create materialized view (run migrations or schema setup)');
     } else if (report.materializedViewStale.lastRefresh) {
@@ -469,7 +471,7 @@ async function main() {
       console.log('   View appears empty or never refreshed');
     }
     console.log(`   Orders since last refresh: ${report.materializedViewStale.orderCountSinceRefresh}`);
-    if (viewExists && report.materializedViewStale.orderCountSinceRefresh > 0) {
+    if (report.materializedViewStale.viewExists && report.materializedViewStale.orderCountSinceRefresh > 0) {
       console.log('   Action: Refresh materialized view for better performance');
       console.log('   Command: REFRESH MATERIALIZED VIEW CONCURRENTLY sku_sales_daily;');
     }

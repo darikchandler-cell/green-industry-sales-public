@@ -111,18 +111,7 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
           AND status = 'paid'
       ), 0) as custom_orders_revenue,
       COALESCE(SUM(oi.line_total) - SUM(
-        COALESCE(
-          (
-            SELECT sph.cost_of_goods
-            FROM sku_price_history sph
-            WHERE sph.normalized_sku = oi.normalized_sku
-              AND sph.effective_from <= o.placed_at
-              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-            ORDER BY sph.effective_from DESC
-            LIMIT 1
-          ),
-          0
-        ) * oi.quantity
+        get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
       ), 0) as gross_profit,
       COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,
       COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,
@@ -238,18 +227,7 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
       SUM(oi.line_total) as revenue,
       SUM(oi.quantity) as units_sold,
       SUM(oi.line_total) - SUM(
-        COALESCE(
-          (
-            SELECT sph.cost_of_goods
-            FROM sku_price_history sph
-            WHERE sph.normalized_sku = oi.normalized_sku
-              AND sph.effective_from <= o.placed_at
-              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-            ORDER BY sph.effective_from DESC
-            LIMIT 1
-          ),
-          0
-        ) * oi.quantity
+        get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
       ) as gross_profit,
       SUM(COALESCE(o.shipping_profit, 0)) / COUNT(DISTINCT o.id) as shipping_profit
     FROM orders o

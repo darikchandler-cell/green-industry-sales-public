@@ -61,18 +61,7 @@ export async function GET(request: NextRequest) {
           WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
         ), 0) as custom_orders_revenue,
         COALESCE(SUM(
-          COALESCE(
-            (
-              SELECT sph.cost_of_goods
-              FROM sku_price_history sph
-              WHERE sph.normalized_sku = oi.normalized_sku
-                AND sph.effective_from <= o.placed_at
-                AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-              ORDER BY sph.effective_from DESC
-              LIMIT 1
-            ),
-            0
-          ) * oi.quantity
+          get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
         ), 0) as cogs,
         COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,
         COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,

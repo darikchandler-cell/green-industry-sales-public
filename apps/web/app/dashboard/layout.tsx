@@ -2,6 +2,7 @@
 
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Header } from '@/components/layout/Header';
+import { FloatingAiChat } from '@/components/layout/FloatingAiChat';
 import { SidebarProvider, useSidebar } from '@/components/layout/SidebarContext';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +18,7 @@ function DashboardContent({ children }: { children: React.ReactNode }) {
           {children}
         </main>
       </div>
+      <FloatingAiChat />
     </div>
   );
 }

@@ -310,25 +310,91 @@ export async function updateSyncCheckpoint(storeId: number, lastSyncedAt: Date):
 }
 
 /**
+ * Add or update tracking numbers for an order
+ */
+export async function upsertOrderTrackingNumbers(
+  orderId: number,
+  trackingNumbers: Array<{
+    trackingNumber: string;
+    carrier?: string;
+    status?: string;
+    shippoTransactionId?: string;
+  }>
+): Promise<void> {
+  if (trackingNumbers.length === 0) return;
+  
+  // Delete existing tracking numbers for this order
+  await query(
+    `DELETE FROM order_tracking_numbers WHERE order_id = $1`,
+    [orderId]
+  );
+  
+  // Insert new tracking numbers
+  for (const tn of trackingNumbers) {
+    await query(
+      `INSERT INTO order_tracking_numbers (order_id, tracking_number, carrier, status, shippo_transaction_id)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (order_id, tracking_number) DO UPDATE
+       SET carrier = EXCLUDED.carrier,
+           status = EXCLUDED.status,
+           shippo_transaction_id = EXCLUDED.shippo_transaction_id,
+           updated_at = NOW()`,
+      [orderId, tn.trackingNumber, tn.carrier || null, tn.status || null, tn.shippoTransactionId || null]
+    );
+  }
+}
+
+/**
+ * Get all tracking numbers for an order
+ */
+export async function getOrderTrackingNumbers(orderId: number): Promise<Array<{
+  id: number;
+  trackingNumber: string;
+  carrier: string | null;
+  status: string | null;
+  shippoTransactionId: string | null;
+  createdAt: Date;
+}>> {
+  return await query(
+    `SELECT id, tracking_number, carrier, status, shippo_transaction_id, created_at
+     FROM order_tracking_numbers
+     WHERE order_id = $1
+     ORDER BY created_at ASC`,
+    [orderId]
+  );
+}
+
+/**
  * Update shipping cost from Shippo for an order
+ * Also stores multiple tracking numbers in the order_tracking_numbers table
  */
 export async function updateOrderShippingCost(
   orderId: number,
   shippingCostActual: number,
   shippingProfit: number,
   shippoCredentialId?: number | null,
-  trackingNumber?: string | null
+  trackingNumbers?: Array<{
+    trackingNumber: string;
+    carrier?: string;
+    status?: string;
+    shippoTransactionId?: string;
+  }> | null
 ): Promise<void> {
+  // Update the order with shipping cost and credential
   await query(
     `UPDATE orders
      SET shipping_cost_actual = $1,
          shipping_profit = $2,
          shippo_credential_id = $4,
-         tracking_number = $5,
          updated_row_at = NOW()
      WHERE id = $3`,
-    [shippingCostActual, shippingProfit, orderId, shippoCredentialId || null, trackingNumber || null]
+    [shippingCostActual, shippingProfit, orderId, shippoCredentialId || null]
   );
+  
+  // Store tracking numbers in the separate table
+  if (trackingNumbers && trackingNumbers.length > 0) {
+    await upsertOrderTrackingNumbers(orderId, trackingNumbers);
+  }
 }
 
 /**

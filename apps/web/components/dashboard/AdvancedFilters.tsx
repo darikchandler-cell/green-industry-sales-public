@@ -118,6 +118,11 @@ export function AdvancedFilters({
                 <div className="flex flex-wrap gap-2">
                   {availablePlatforms.map((platform) => {
                     const isSelected = filters.platform?.includes(platform);
+                    // Convert to title case for display
+                    const displayLabel = platform
+                      .split('-')
+                      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+                      .join(' ');
                     return (
                       <Button
                         key={platform}
@@ -126,7 +131,7 @@ export function AdvancedFilters({
                         onClick={() => handlePlatformToggle(platform)}
                         className="text-xs"
                       >
-                        {platform}
+                        {displayLabel}
                       </Button>
                     );
                   })}
@@ -167,10 +172,28 @@ export function AdvancedFilters({
             // Capitalize first letter for display
             const displayLabel = status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
             return (
-              <Badge key={status} variant="secondary" className="gap-1">
+            <Badge key={status} variant="secondary" className="gap-1">
                 Status: {displayLabel}
+              <button
+                onClick={() => handleStatusToggle(status)}
+                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+            );
+          })}
+          {filters.platform?.map((platform) => {
+            // Convert to title case for display
+            const displayLabel = platform
+              .split('-')
+              .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+              .join(' ');
+            return (
+              <Badge key={platform} variant="secondary" className="gap-1">
+                Platform: {displayLabel}
                 <button
-                  onClick={() => handleStatusToggle(status)}
+                  onClick={() => handlePlatformToggle(platform)}
                   className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
                 >
                   <X className="h-3 w-3" />
@@ -178,17 +201,6 @@ export function AdvancedFilters({
               </Badge>
             );
           })}
-          {filters.platform?.map((platform) => (
-            <Badge key={platform} variant="secondary" className="gap-1">
-              Platform: {platform}
-              <button
-                onClick={() => handlePlatformToggle(platform)}
-                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            </Badge>
-          ))}
           {filters.dateFrom && (
             <Badge variant="secondary" className="gap-1">
               From: {filters.dateFrom}

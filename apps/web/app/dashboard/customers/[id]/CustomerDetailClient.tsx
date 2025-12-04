@@ -6,12 +6,15 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Mail, Phone, Building, DollarSign, ShoppingCart, Calendar } from 'lucide-react';
+import { ArrowLeft, Mail, Phone, Building, DollarSign, ShoppingCart, Calendar, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 import type { APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
 import { toTitleCase } from '@/lib/utils';
+
+type SortColumn = 'orderNumber' | 'placedAt' | 'storeName' | 'status' | 'totalGross';
+type SortDirection = 'asc' | 'desc';
 
 interface CustomerOrdersResponse {
   customer: {
@@ -58,12 +61,82 @@ const formatCurrency = (value: number) => {
 
 export function CustomerDetailClient({ customerId }: { customerId: number }) {
   const [page, setPage] = useState(0);
+  // Multi-sort state: array of { column, direction }
+  const [sorts, setSorts] = useState<Array<{ column: SortColumn; direction: SortDirection }>>([]);
   const limit = 20;
 
-  const { data, isLoading, error } = useQuery({
+  const { data: rawData, isLoading, error } = useQuery({
     queryKey: ['customerOrders', customerId, page],
     queryFn: () => fetchCustomerOrders(customerId, page, limit),
   });
+
+  // Apply client-side sorting
+  const data = rawData ? {
+    ...rawData,
+    orders: [...rawData.orders].sort((a, b) => {
+      if (sorts.length === 0) return 0;
+      
+      for (const sort of sorts) {
+        let comparison = 0;
+        
+        switch (sort.column) {
+          case 'orderNumber':
+            comparison = a.orderNumber.localeCompare(b.orderNumber);
+            break;
+          case 'placedAt':
+            comparison = new Date(a.placedAt).getTime() - new Date(b.placedAt).getTime();
+            break;
+          case 'storeName':
+            comparison = a.storeName.localeCompare(b.storeName);
+            break;
+          case 'status':
+            comparison = a.status.localeCompare(b.status);
+            break;
+          case 'totalGross':
+            comparison = a.totalGross - b.totalGross;
+            break;
+        }
+        
+        if (comparison !== 0) {
+          return sort.direction === 'asc' ? comparison : -comparison;
+        }
+      }
+      
+      return 0;
+    })
+  } : rawData;
+
+  // Handle column sort
+  const handleSort = (column: SortColumn) => {
+    setSorts((currentSorts) => {
+      const existingIndex = currentSorts.findIndex(s => s.column === column);
+      
+      if (existingIndex >= 0) {
+        const existing = currentSorts[existingIndex];
+        // Cycle: asc -> desc -> remove
+        if (existing.direction === 'asc') {
+          // Change to desc
+          const newSorts = [...currentSorts];
+          newSorts[existingIndex] = { ...existing, direction: 'desc' };
+          return newSorts;
+        } else {
+          // Remove this sort
+          return currentSorts.filter((_, i) => i !== existingIndex);
+        }
+      } else {
+        // Add new sort (asc by default)
+        return [...currentSorts, { column, direction: 'asc' }];
+      }
+    });
+  };
+
+  // Get sort icon for a column
+  const getSortIcon = (column: SortColumn) => {
+    const sort = sorts.find(s => s.column === column);
+    if (!sort) return <ArrowUpDown className="h-3 w-3 ml-1 opacity-50" />;
+    if (sort.direction === 'asc') return <ArrowUp className="h-3 w-3 ml-1" />;
+    return <ArrowDown className="h-3 w-3 ml-1" />;
+  };
 
   if (error) {
     return (
@@ -219,17 +292,57 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                     <table className="w-full">
                       <thead>
                         <tr className="border-b">
-                          <th className="text-left p-2">Order #</th>
-                          <th className="text-left p-2">Date</th>
-                          <th className="text-left p-2">Store</th>
-                          <th className="text-left p-2">Status</th>
-                          <th className="text-right p-2">Total</th>
+                          <th 
+                            className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                            onClick={() => handleSort('orderNumber')}
+                          >
+                            <div className="flex items-center">
+                              Order #
+                              {getSortIcon('orderNumber')}
+                            </div>
+                          </th>
+                          <th 
+                            className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                            onClick={() => handleSort('placedAt')}
+                          >
+                            <div className="flex items-center">
+                              Date
+                              {getSortIcon('placedAt')}
+                            </div>
+                          </th>
+                          <th 
+                            className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                            onClick={() => handleSort('storeName')}
+                          >
+                            <div className="flex items-center">
+                              Store
+                              {getSortIcon('storeName')}
+                            </div>
+                          </th>
+                          <th 
+                            className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                            onClick={() => handleSort('status')}
+                          >
+                            <div className="flex items-center">
+                              Status
+                              {getSortIcon('status')}
+                            </div>
+                          </th>
+                          <th 
+                            className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                            onClick={() => handleSort('totalGross')}
+                          >
+                            <div className="flex items-center justify-end">
+                              Total
+                              {getSortIcon('totalGross')}
+                            </div>
+                          </th>
                         </tr>
                       </thead>
                       <tbody>
                         {data.orders.map((order) => (
                           <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
-                            <td className="p-2">
+                            <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">
                               <Link
                                 href={`/dashboard/orders?orderId=${order.id}`}
                                 className="text-primary hover:underline"
@@ -237,15 +350,15 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                                 {order.orderNumber}
                               </Link>
                             </td>
-                            <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
-                            <td className="p-2">
-                              <Badge variant="outline">{order.platform}</Badge>
+                            <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
+                            <td className="px-1.5 py-1.5">
+                              <Badge variant="outline" className="text-xs font-normal">{order.platform}</Badge>
                               <div className="text-xs text-muted-foreground mt-1">{order.storeName}</div>
                             </td>
-                            <td className="p-2">
-                              <Badge variant="outline">{order.status}</Badge>
+                            <td className="px-1.5 py-1.5">
+                              <Badge variant="outline" className="text-xs font-normal">{order.status}</Badge>
                             </td>
-                            <td className="p-2 text-right font-semibold text-foreground">
+                            <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal">
                               <CopyableText value={order.totalGross} copyRawValue>
                                 {formatCurrency(order.totalGross)}
                               </CopyableText>

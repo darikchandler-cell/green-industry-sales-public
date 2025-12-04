@@ -104,6 +104,7 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_profit NUMERIC(12,2), -- Overpaid shipping (profit) = total_shipping - shipping_cost_actual
   customer_email TEXT,
   customer_name TEXT,
+  customer_phone TEXT,
   shipping_country TEXT,
   shipping_state TEXT,
   shipping_city TEXT,
@@ -114,11 +115,17 @@ CREATE TABLE IF NOT EXISTS orders (
   UNIQUE (uuid)
 );
 
+-- Unique constraint: order_number must be unique per store (when not NULL)
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_store_order_number_unique 
+ON orders (store_id, order_number) 
+WHERE order_number IS NOT NULL;
+
 CREATE INDEX idx_orders_store_id ON orders(store_id);
 CREATE INDEX idx_orders_customer_id ON orders(customer_id);
 CREATE INDEX idx_orders_placed_at ON orders(placed_at);
 CREATE INDEX idx_orders_status ON orders(status);
 CREATE INDEX idx_orders_customer_email ON orders(customer_email);
+CREATE INDEX idx_orders_customer_phone ON orders(customer_phone);
 CREATE INDEX idx_orders_shipping_country ON orders(shipping_country);
 CREATE INDEX idx_orders_shipping_state ON orders(shipping_state);
 
@@ -190,6 +197,27 @@ CREATE TABLE IF NOT EXISTS sku_price_history (
 
 CREATE INDEX idx_sku_price_history_sku ON sku_price_history(normalized_sku);
 CREATE INDEX idx_sku_price_history_dates ON sku_price_history(effective_from, effective_to);
+
+-- Function: Get lowest COGS from sku_price_history at order time
+-- Uses MIN to ensure we get the lowest price when multiple prices exist for the same date range
+CREATE OR REPLACE FUNCTION get_lowest_cogs_from_history(
+  p_normalized_sku TEXT,
+  p_order_date TIMESTAMPTZ
+) RETURNS NUMERIC(12,2) AS $$
+DECLARE
+  v_lowest_price NUMERIC(12,2);
+BEGIN
+  SELECT MIN(cost_of_goods)
+  INTO v_lowest_price
+  FROM sku_price_history
+  WHERE normalized_sku = p_normalized_sku
+    AND effective_from <= p_order_date
+    AND (effective_to IS NULL OR effective_to > p_order_date)
+    AND cost_of_goods IS NOT NULL;
+  
+  RETURN COALESCE(v_lowest_price, 0);
+END;
+$$ LANGUAGE plpgsql STABLE;
 
 -- Current Price View
 CREATE OR REPLACE VIEW sku_current_price AS
@@ -299,4 +327,45 @@ CREATE INDEX idx_custom_orders_customer_email ON custom_orders(customer_email);
 CREATE INDEX idx_custom_orders_customer_phone ON custom_orders(customer_phone);
 CREATE INDEX idx_custom_orders_shipping_country ON custom_orders(shipping_country);
 CREATE INDEX idx_custom_orders_shipping_state ON custom_orders(shipping_state);
+
+-- Custom Order Items table: Line items for custom orders with SKU-level detail
+CREATE TABLE IF NOT EXISTS custom_order_items (
+  id BIGSERIAL PRIMARY KEY,
+  uuid UUID NOT NULL DEFAULT uuid_generate_v4(),
+  custom_order_id BIGINT NOT NULL REFERENCES custom_orders(id) ON DELETE CASCADE,
+  raw_sku TEXT NOT NULL,
+  normalized_sku TEXT NOT NULL REFERENCES sku_catalog(normalized_sku) ON DELETE RESTRICT,
+  title TEXT,
+  quantity INTEGER NOT NULL DEFAULT 1,
+  price_per_unit NUMERIC(12,2) NOT NULL,
+  line_total NUMERIC(12,2) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (uuid),
+  -- Prevent duplicate items in same order (same raw_sku)
+  UNIQUE (custom_order_id, raw_sku)
+);
+
+CREATE INDEX idx_custom_order_items_custom_order_id ON custom_order_items(custom_order_id);
+CREATE INDEX idx_custom_order_items_normalized_sku ON custom_order_items(normalized_sku);
+CREATE INDEX idx_custom_order_items_raw_sku ON custom_order_items(raw_sku);
+
+-- Customer Total Spend View: Aggregates total spend per customer across all stores
+CREATE OR REPLACE VIEW customer_total_spend_view AS
+SELECT 
+  c.id AS customer_id,
+  c.email,
+  c.phone,
+  COALESCE(SUM(o.total_gross), 0) + COALESCE(SUM(co.total_customer_paid), 0) AS total_revenue,
+  COUNT(DISTINCT o.id) + COUNT(DISTINCT co.id) AS order_count,
+  COALESCE(
+    ARRAY_AGG(DISTINCT s.name) FILTER (WHERE s.name IS NOT NULL),
+    ARRAY[]::TEXT[]
+  ) AS store_list
+FROM customers c
+LEFT JOIN orders o ON o.customer_id = c.id 
+  AND o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
+LEFT JOIN custom_orders co ON co.customer_id = c.id 
+  AND co.status = 'paid'
+LEFT JOIN stores s ON s.id = o.store_id
+GROUP BY c.id, c.email, c.phone;
 

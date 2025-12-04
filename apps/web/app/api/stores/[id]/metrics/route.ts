@@ -76,18 +76,7 @@ export async function GET(
         COUNT(DISTINCT o.id) as orders,
         COALESCE(SUM(oi.quantity), 0) as units_sold,
         COALESCE(SUM(oi.line_total) - SUM(
-          COALESCE(
-            (
-              SELECT sph.cost_of_goods
-              FROM sku_price_history sph
-              WHERE sph.normalized_sku = oi.normalized_sku
-                AND sph.effective_from <= o.placed_at
-                AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-              ORDER BY sph.effective_from DESC
-              LIMIT 1
-            ),
-            0
-          ) * oi.quantity
+          get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
         ), 0) as gross_profit,
         CASE 
           WHEN COUNT(DISTINCT o.id) > 0 

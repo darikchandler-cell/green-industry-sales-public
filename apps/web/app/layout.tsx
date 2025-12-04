@@ -15,6 +15,11 @@ const notoSans = Noto_Sans({
 export const metadata: Metadata = {
   title: 'Revnitic Light - Sales Intelligence Platform',
   description: 'Multi-channel sales intelligence and analytics',
+  icons: {
+    icon: '/logo.svg',
+    shortcut: '/logo.svg',
+    apple: '/logo.svg',
+  },
 }
 
 export default function RootLayout({

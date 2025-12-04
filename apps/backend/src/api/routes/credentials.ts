@@ -146,6 +146,33 @@ router.post('/', async (req: Request, res: Response) => {
   if (existing) {
     throw new ValidationError(`Credential with code "${code}" already exists for provider "${providerType}"`);
   }
+
+  // Check for duplicate credentials (same baseUrl for WooCommerce, same shop for Shopify)
+  if (providerType === 'woocommerce' && credentials.baseUrl) {
+    const baseUrl = (credentials.baseUrl as string).toLowerCase().trim().replace(/\/$/, '');
+    const duplicate = await queryOne<{ id: number; code: string }>(
+      `SELECT id, code FROM credentials 
+       WHERE provider_type = 'woocommerce' 
+         AND LOWER(TRIM(metadata->>'baseUrl')) = $1
+         AND metadata->>'baseUrl' IS NOT NULL`,
+      [baseUrl]
+    );
+    if (duplicate) {
+      throw new ValidationError(`Credentials for baseUrl "${credentials.baseUrl}" already exist (code: "${duplicate.code}"). Each store can only have one set of credentials.`);
+    }
+  } else if (providerType === 'shopify' && credentials.shop) {
+    const shop = (credentials.shop as string).toLowerCase().trim().replace(/\.myshopify\.com$/, '');
+    const duplicate = await queryOne<{ id: number; code: string }>(
+      `SELECT id, code FROM credentials 
+       WHERE provider_type = 'shopify' 
+         AND LOWER(TRIM(REPLACE(metadata->>'shop', '.myshopify.com', ''))) = $1
+         AND metadata->>'shop' IS NOT NULL`,
+      [shop]
+    );
+    if (duplicate) {
+      throw new ValidationError(`Credentials for shop "${credentials.shop}" already exist (code: "${duplicate.code}"). Each store can only have one set of credentials.`);
+    }
+  }
   
   // Encrypt credentials
   const encryptedData = await encryptCredentials(credentials);

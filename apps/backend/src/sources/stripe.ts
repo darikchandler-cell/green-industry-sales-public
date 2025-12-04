@@ -57,12 +57,132 @@ export interface StripeInvoice {
     };
     name?: string;
   } | null;
+  lines?: {
+    data: StripeInvoiceLineItem[];
+  };
+}
+
+export interface StripePaymentLinkLineItem {
+  id: string;
+  price?: {
+    id: string;
+    unit_amount: number;
+    currency: string;
+  };
+  description?: string | null;
+  quantity?: number;
 }
 
 export interface StripePaymentLink {
   id: string;
   active: boolean;
   created: number;
+  payment_intent?: string | StripePaymentIntent | null;
+  line_items?: {
+    data: StripePaymentLinkLineItem[];
+  };
+}
+
+export interface StripeInvoiceLineItem {
+  id: string;
+  description?: string | null;
+  amount: number;
+  currency: string;
+  quantity?: number;
+  price?: {
+    id: string;
+    unit_amount: number;
+    currency: string;
+  } | null;
+}
+
+/**
+ * Fetch Stripe Payment Links
+ */
+export async function fetchStripePaymentLinks(
+  config: StripeConfig,
+  since?: Date,
+  until?: Date
+): Promise<StripePaymentLink[]> {
+  const log = logger.child({ platform: 'stripe', operation: 'fetchPaymentLinks' });
+  const rateLimiter = new RateLimiter(2); // Stripe: 2 req/sec
+  
+  await rateLimiter.wait();
+  
+  const url = new URL('https://api.stripe.com/v1/payment_links');
+  url.searchParams.set('limit', '100');
+  url.searchParams.set('expand[]', 'data.payment_intent');
+  url.searchParams.set('expand[]', 'data.line_items');
+  
+  if (since) {
+    url.searchParams.set('created[gte]', Math.floor(since.getTime() / 1000).toString());
+  }
+  if (until) {
+    url.searchParams.set('created[lte]', Math.floor(until.getTime() / 1000).toString());
+  }
+  
+  const allLinks: StripePaymentLink[] = [];
+  let hasMore = true;
+  let startingAfter: string | undefined;
+  
+  while (hasMore) {
+    try {
+      if (startingAfter) {
+        url.searchParams.set('starting_after', startingAfter);
+      }
+      
+      const response = await withRetry(
+        async () => {
+          const res = await fetch(url.toString(), {
+            headers: {
+              'Authorization': `Bearer ${config.apiKey}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+          });
+          
+          if (res.status === 429) {
+            const retryAfter = res.headers.get('Retry-After');
+            const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 2000;
+            throw new Error(`Rate limit exceeded. Retry after ${waitTime}ms`);
+          }
+          
+          if (!res.ok) {
+            const errorText = await res.text();
+            throw new Error(`Stripe API error (${res.status}): ${errorText}`);
+          }
+          
+          return res;
+        },
+        3,
+        1000,
+        { platform: 'stripe' }
+      );
+      
+      const data = await response.json() as {
+        data: StripePaymentLink[];
+        has_more: boolean;
+      };
+      
+      // Filter to only active payment links
+      const activeLinks = data.data.filter(link => link.active === true);
+      allLinks.push(...activeLinks);
+      hasMore = data.has_more;
+      
+      if (hasMore && data.data.length > 0) {
+        startingAfter = data.data[data.data.length - 1].id;
+      } else {
+        hasMore = false;
+      }
+      
+      await rateLimiter.wait();
+    } catch (error) {
+      log.error('Failed to fetch Stripe payment links', error as Error);
+      throw error;
+    }
+  }
+  
+  log.info(`Fetched ${allLinks.length} Stripe payment links`);
+  return allLinks;
 }
 
 /**
@@ -130,7 +250,9 @@ export async function fetchStripePaymentIntents(
         has_more: boolean;
       };
       
-      allIntents.push(...data.data);
+      // Filter to only succeeded (paid) payment intents
+      const paidIntents = data.data.filter(intent => intent.status === 'succeeded');
+      allIntents.push(...paidIntents);
       hasMore = data.has_more;
       
       if (hasMore && data.data.length > 0) {
@@ -165,6 +287,7 @@ export async function fetchStripeInvoices(
   
   const url = new URL('https://api.stripe.com/v1/invoices');
   url.searchParams.set('limit', '100');
+  url.searchParams.set('expand[]', 'data.lines');
   
   if (since) {
     url.searchParams.set('created[gte]', Math.floor(since.getTime() / 1000).toString());
@@ -172,6 +295,9 @@ export async function fetchStripeInvoices(
   if (until) {
     url.searchParams.set('created[lte]', Math.floor(until.getTime() / 1000).toString());
   }
+  
+  // Filter to only paid invoices
+  url.searchParams.set('status', 'paid');
   
   const allInvoices: StripeInvoice[] = [];
   let hasMore = true;
@@ -215,7 +341,9 @@ export async function fetchStripeInvoices(
         has_more: boolean;
       };
       
-      allInvoices.push(...data.data);
+      // Filter to only paid invoices (status filter may not be perfect, double-check)
+      const paidInvoices = data.data.filter(inv => inv.status === 'paid');
+      allInvoices.push(...paidInvoices);
       hasMore = data.has_more;
       
       if (hasMore && data.data.length > 0) {

@@ -74,12 +74,15 @@ export function StoreAssociationsManager({
   const { data: stores, isLoading: storesLoading } = useQuery({
     queryKey: ['stores'],
     queryFn: fetchStores,
+    staleTime: 0, // Always fetch fresh data
+    cacheTime: 0, // Don't cache
   });
 
   const createMutation = useMutation({
     mutationFn: (storeId: number) => createAssociation(credentialId, storeId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['google-ads-associations', credentialId] });
+      queryClient.invalidateQueries({ queryKey: ['stores'] }); // Invalidate stores cache
       toast.success('Store association created');
       setSelectedStoreId('');
     },
@@ -103,9 +106,9 @@ export function StoreAssociationsManager({
     },
   });
 
-  // Get stores that are not already associated
+  // Get stores that are not already associated and are active
   const availableStores = stores?.filter(
-    (store) => !associations?.some((assoc) => assoc.storeId === store.id)
+    (store) => store.isActive && !associations?.some((assoc) => assoc.storeId === store.id)
   ) || [];
 
   const handleAdd = () => {

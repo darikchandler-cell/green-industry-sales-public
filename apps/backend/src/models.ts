@@ -283,3 +283,12 @@ export interface CustomOrder {
   updatedAt: Date;
 }
 
+// Customer Spend Response
+export interface CustomerSpendResponse {
+  customer: Customer;
+  totalRevenue: number;
+  orderCount: number;
+  stores: string[];
+  breakdown: Array<{ store: string; platform: string; revenue: number; orderCount: number }>;
+}
+

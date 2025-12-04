@@ -173,6 +173,33 @@ const providerColors: Record<string, string> = {
   'google-ads': 'bg-blue-400',
 };
 
+// Helper function to get placeholder text based on provider type
+function getPlaceholderName(providerType: string): string {
+  const placeholders: Record<string, string> = {
+    woocommerce: 'My WooCommerce Store',
+    shopify: 'My Shopify Store',
+    walmart: 'My Walmart Store',
+    amazon: 'My Amazon Store',
+    shippo: 'Shippo Account',
+    stripe: 'Stripe Account',
+    'google-ads': 'Google Ads Account',
+  };
+  return placeholders[providerType] || 'Store Name';
+}
+
+function getPlaceholderCode(providerType: string): string {
+  const placeholders: Record<string, string> = {
+    woocommerce: 'my-woocommerce-store',
+    shopify: 'my-shopify-store',
+    walmart: 'my-walmart-store',
+    amazon: 'my-amazon-store',
+    shippo: 'shippo-account',
+    stripe: 'stripe-account',
+    'google-ads': 'google-ads-account',
+  };
+  return placeholders[providerType] || 'store-code';
+}
+
 export function CredentialsClient() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
@@ -187,6 +214,7 @@ export function CredentialsClient() {
   });
   const [storeAssociationsOpen, setStoreAssociationsOpen] = useState<number | null>(null);
   const formRef = useRef<HTMLDivElement>(null);
+  const testedCredentialsRef = useRef<Set<number>>(new Set());
   const [formData, setFormData] = useState<{
     providerType: string;
     name: string;
@@ -218,6 +246,19 @@ export function CredentialsClient() {
       console.error('Credentials fetch error:', credentialsError);
     }
   }, [credentials, credentialsError]);
+
+  // Scroll to form when editing starts
+  useEffect(() => {
+    if (editingId && formRef.current) {
+      // Wait a bit for form to render, then scroll
+      const timer = setTimeout(() => {
+        if (formRef.current) {
+          formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }, 150);
+      return () => clearTimeout(timer);
+    }
+  }, [editingId]);
 
   // Handle OAuth callback
   useEffect(() => {
@@ -258,32 +299,37 @@ export function CredentialsClient() {
     }
   }, [searchParams, queryClient]);
 
-  // Test connections when credentials load
+  // Test connections when credentials load (silent background tests, no toasts)
   useEffect(() => {
     if (credentials && credentials.length > 0) {
       const activeCreds = credentials.filter(cred => cred.isActive);
-      console.log(`Testing connections for ${activeCreds.length} active credentials`);
       
       activeCreds.forEach((cred) => {
-        // Always test if no status exists or if it's been more than 5 minutes since last check
+        // Skip if already tested in this session
+        if (testedCredentialsRef.current.has(cred.id)) {
+          return;
+        }
+        
+        // Only test if no status exists or if it's been more than 5 minutes since last check
         const existingStatus = connectionStatuses[cred.id];
         const shouldTest = !existingStatus || 
           (existingStatus.lastChecked && 
            Date.now() - new Date(existingStatus.lastChecked).getTime() > 5 * 60 * 1000);
         
         if (shouldTest) {
-          console.log(`Testing connection for ${cred.name} (${cred.id})`);
-          // Test connection in background
+          // Mark as being tested
+          testedCredentialsRef.current.add(cred.id);
+          
+          // Test connection in background (silent - no toasts)
           testConnection(cred.id)
             .then((status) => {
-              console.log(`Connection test result for ${cred.name}:`, status);
               setConnectionStatuses((prev) => ({
                 ...prev,
                 [cred.id]: status,
               }));
             })
             .catch((error) => {
-              console.error(`Failed to test connection for ${cred.name}:`, error);
+              // Silent failure for automatic tests
               setConnectionStatuses((prev) => ({
                 ...prev,
                 [cred.id]: { 
@@ -292,12 +338,18 @@ export function CredentialsClient() {
                   lastChecked: new Date().toISOString(),
                 },
               }));
+            })
+            .finally(() => {
+              // Remove from tested set after a delay to allow re-testing after 5 minutes
+              setTimeout(() => {
+                testedCredentialsRef.current.delete(cred.id);
+              }, 5 * 60 * 1000);
             });
         }
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [credentials]);
+  }, [credentials?.length]); // Only depend on length to prevent re-triggering on every credential update
 
   const { data: viewingCredential } = useQuery({
     queryKey: ['credential', viewingId],
@@ -391,7 +443,7 @@ export function CredentialsClient() {
 
   // Handle create mutation success
   useEffect(() => {
-    if (createMutation.isSuccess) {
+    if (createMutation.isSuccess && createMutation.data) {
       queryClient.invalidateQueries({ queryKey: ['credentials'] });
       setShowCreateForm(false);
       setFormData({
@@ -405,8 +457,10 @@ export function CredentialsClient() {
       // Auto-trigger sync after creating credentials
       toast.info('Credential saved. Starting sync...', { duration: 3000 });
       syncMutation.mutate();
+      // Reset mutation to prevent re-triggering
+      createMutation.reset();
     }
-  }, [createMutation.isSuccess, queryClient, syncMutation]);
+  }, [createMutation.isSuccess, createMutation.data, queryClient, syncMutation]);
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => updateCredential(id, data),
@@ -428,6 +482,8 @@ export function CredentialsClient() {
       } else {
         toast.success('Credential updated successfully');
       }
+      // Reset mutation to prevent re-triggering
+      updateMutation.reset();
     }
   }, [updateMutation.isSuccess, updateMutation.variables, queryClient, syncMutation]);
 
@@ -458,16 +514,15 @@ export function CredentialsClient() {
   }
 
   const handleEdit = (credential: Credential) => {
-    // Save current scroll position before editing
-    const scrollY = window.scrollY;
-    
     // Set editing ID, which will trigger the query to fetch full credential data
     setEditingId(credential.id);
     
-    // Restore scroll position after a brief delay to prevent scroll to top
+    // Scroll to form after a brief delay to allow form to render
     setTimeout(() => {
-      window.scrollTo({ top: scrollY, behavior: 'instant' });
-    }, 0);
+      if (formRef.current) {
+        formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 100);
   };
 
   const handleSave = async () => {
@@ -1106,13 +1161,13 @@ export function CredentialsClient() {
                 className="w-full"
                 disabled={!!editingId}
               >
-                <option value="woocommerce">WooCommerce</option>
-                <option value="shopify">Shopify</option>
-                <option value="walmart">Walmart</option>
                 <option value="amazon">Amazon</option>
-                <option value="shippo">Shippo</option>
-                <option value="stripe">Stripe</option>
                 <option value="google-ads">Google Ads</option>
+                <option value="shippo">Shippo</option>
+                <option value="shopify">Shopify</option>
+                <option value="stripe">Stripe</option>
+                <option value="walmart">Walmart</option>
+                <option value="woocommerce">WooCommerce</option>
               </Select>
             </div>
             <div>
@@ -1122,7 +1177,7 @@ export function CredentialsClient() {
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                 className="w-full px-3 py-2 border rounded-md bg-background"
-                placeholder="Big Irrigation"
+                placeholder={getPlaceholderName(formData.providerType)}
               />
             </div>
             <div>
@@ -1132,7 +1187,7 @@ export function CredentialsClient() {
                 value={formData.code}
                 onChange={(e) => setFormData({ ...formData, code: e.target.value })}
                 className="w-full px-3 py-2 border rounded-md bg-background"
-                placeholder="big-irrigation"
+                placeholder={getPlaceholderCode(formData.providerType)}
               />
             </div>
             {renderCredentialFields(formData.providerType)}

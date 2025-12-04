@@ -25,6 +25,9 @@
     "backfill:customer-ids": "tsx src/scripts/backfill-customer-ids.ts",
     "backfill:customer-ids:dry": "tsx src/scripts/backfill-customer-ids.ts --dry-run",
     "check:integrity": "tsx src/scripts/check-data-integrity.ts",
+    "check:order": "tsx src/scripts/check-order-40721.ts",
+    "check:duplicate-stores": "tsx src/scripts/check-duplicate-stores.ts",
+    "check:all-duplicates": "tsx src/scripts/check-all-duplicates.ts",
     "fix:data-issues": "tsx src/scripts/fix-data-issues.ts",
     "fix:data-issues:dry": "tsx src/scripts/fix-data-issues.ts --dry-run",
     "recalculate:customer-stats": "tsx src/migrations/recalculateCustomerStats.ts",
@@ -37,7 +40,15 @@
     "migrate": "tsx src/migrations/run.ts",
     "migrate:categories": "tsx src/migrations/runCategoryMigration.ts",
     "migrate:normalize-statuses": "tsx src/migrations/normalizeOrderStatuses.ts",
-    "migrate:normalize-statuses:dry": "tsx src/migrations/normalizeOrderStatuses.ts --dry-run"
+    "migrate:normalize-statuses:dry": "tsx src/migrations/normalizeOrderStatuses.ts --dry-run",
+    "migrate:unique-order-number": "tsx src/migrations/add_unique_order_number_per_store.ts",
+    "migrate:unique-order-number:dry": "tsx src/migrations/add_unique_order_number_per_store.ts --dry-run",
+    "migrate:consolidate-stores": "tsx src/migrations/consolidate-duplicate-stores.ts",
+    "migrate:consolidate-stores:dry": "tsx src/migrations/consolidate-duplicate-stores.ts --dry-run",
+    "migrate:consolidate-smart-sprinkler": "tsx src/migrations/consolidate-smart-sprinkler-stores.ts",
+    "migrate:consolidate-smart-sprinkler:dry": "tsx src/migrations/consolidate-smart-sprinkler-stores.ts --dry-run",
+    "migrate:deduplicate-orders": "tsx src/migrations/deduplicate-orders.ts",
+    "migrate:deduplicate-orders:dry": "tsx src/migrations/deduplicate-orders.ts --dry-run"
   },
   "dependencies": {
     "@aws-crypto/sha256-js": "^5.2.0",

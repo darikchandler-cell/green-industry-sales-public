@@ -74,20 +74,18 @@ export function CopyableText({ value, children, className, copyRawValue = false 
       onMouseLeave={() => setIsHovered(false)}
     >
       {children}
-      {(isHovered || copied) && (
-        <button
-          onClick={handleCopy}
-          className="ml-1 opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center justify-center"
-          aria-label="Copy to clipboard"
-          type="button"
-        >
-          {copied ? (
-            <Check className="h-3 w-3 text-green-600 dark:text-green-400" />
-          ) : (
-            <Copy className="h-3 w-3 text-muted-foreground hover:text-foreground" />
-          )}
-        </button>
-      )}
+      <button
+        onClick={handleCopy}
+        className="ml-1 w-4 h-4 flex-shrink-0 inline-flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+        aria-label="Copy to clipboard"
+        type="button"
+      >
+        {copied ? (
+          <Check className="h-3 w-3 text-green-600 dark:text-green-400" />
+        ) : (
+          <Copy className="h-3 w-3 text-muted-foreground hover:text-foreground" />
+        )}
+      </button>
     </span>
   );
 }

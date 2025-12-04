@@ -81,7 +81,12 @@ export async function GET(request: NextRequest) {
         o.customer_name as "customerName", o.shipping_country as "shippingCountry",
         o.shipping_state as "shippingState", o.shipping_city as "shippingCity",
         o.shipping_postcode as "shippingPostcode", o.created_at as "createdAt",
-        o.updated_row_at as "updatedRowAt", s.platform
+        o.updated_row_at as "updatedRowAt", s.platform,
+        COALESCE((
+          SELECT SUM(get_lowest_cogs_from_history(oi2.normalized_sku, o.placed_at) * oi2.quantity)
+          FROM order_items oi2
+          WHERE oi2.order_id = o.id
+        ), 0) as "totalCogs"
       FROM orders o
       LEFT JOIN order_items oi ON oi.order_id = o.id
       LEFT JOIN stores s ON s.id = o.store_id
@@ -257,11 +262,21 @@ export async function GET(request: NextRequest) {
       itemsByOrderId.get(orderId)!.push(item);
     }
     
-    // Combine orders with their items
-    const ordersWithItems: OrderWithItems[] = orders.map(order => ({
-      ...order,
-      items: itemsByOrderId.get(order.id) || [],
-    }));
+    // Combine orders with their items and calculate margin
+    const ordersWithItems: OrderWithItems[] = orders.map(order => {
+      const totalCogs = parseFloat((order as any).totalCogs || '0');
+      const totalGross = order.totalGross || 0;
+      const marginPercent = totalGross > 0 
+        ? ((totalGross - totalCogs) / totalGross) * 100 
+        : 0;
+      
+      return {
+        ...order,
+        totalCogs,
+        marginPercent,
+        items: itemsByOrderId.get(order.id) || [],
+      };
+    });
 
     const totalDuration = Date.now() - requestStartTime;
     

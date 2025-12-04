@@ -18,6 +18,7 @@ import { loadConfig } from '../config.js';
 import { initDatabase, createSyncLog, updateSyncLog } from '../db.js';
 import { syncAllStores } from './syncOrders.js';
 import { sendEmail } from '../email/sendEmail.js';
+import { loadCredentialsFromDB } from '../utils/loadCredentialsFromDB.js';
 import { logger } from '../utils/logger.js';
 
 async function handler(): Promise<{ statusCode: number; body: string }> {
@@ -68,26 +69,72 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
       }
     }
     
-    // Sync Stripe custom orders (if configured)
-    let stripeSyncResult = null;
-    if (config.stripeApiKey) {
-      try {
-        log.info('Syncing Stripe custom orders');
-        const { syncStripeOrders } = await import('./syncStripeOrders.js');
+    // Sync Stripe custom orders (from credentials table)
+    let stripeSyncResults: Array<{
+      storeCode: string;
+      storeName: string;
+      paymentLinksProcessed: number;
+      invoicesProcessed: number;
+      itemsProcessed: number;
+      duplicatesSkipped: number;
+      errors: string[];
+    }> = [];
+    
+    try {
+      const credentials = await loadCredentialsFromDB();
+      if (credentials.stripeStores.length > 0) {
+        log.info('Syncing Stripe custom orders', { storeCount: credentials.stripeStores.length });
+        const { syncStripeStore } = await import('./syncStripeOrders.js');
+        
         // Sync orders from last 7 days
         const sevenDaysAgo = new Date();
         sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-        stripeSyncResult = await syncStripeOrders(sevenDaysAgo, new Date());
+        
+        for (const store of credentials.stripeStores) {
+          try {
+            const result = await syncStripeStore(store, sevenDaysAgo, new Date());
+            stripeSyncResults.push({
+              storeCode: store.code,
+              storeName: store.name,
+              paymentLinksProcessed: result.paymentLinksProcessed,
+              invoicesProcessed: result.invoicesProcessed,
+              itemsProcessed: result.itemsProcessed,
+              duplicatesSkipped: result.duplicatesSkipped,
+              errors: result.errors,
+            });
+          } catch (error) {
+            log.error('Stripe store sync failed', error as Error, { store: store.code });
+            stripeSyncResults.push({
+              storeCode: store.code,
+              storeName: store.name,
+              paymentLinksProcessed: 0,
+              invoicesProcessed: 0,
+              itemsProcessed: 0,
+              duplicatesSkipped: 0,
+              errors: [error instanceof Error ? error.message : 'Unknown error'],
+            });
+          }
+        }
+        
+        const totalPaymentLinks = stripeSyncResults.reduce((sum, r) => sum + r.paymentLinksProcessed, 0);
+        const totalInvoices = stripeSyncResults.reduce((sum, r) => sum + r.invoicesProcessed, 0);
+        const totalItems = stripeSyncResults.reduce((sum, r) => sum + r.itemsProcessed, 0);
+        const totalDuplicates = stripeSyncResults.reduce((sum, r) => sum + r.duplicatesSkipped, 0);
+        const totalErrors = stripeSyncResults.reduce((sum, r) => sum + r.errors.length, 0);
+        
         log.info('Stripe sync completed', {
-          paymentIntentsProcessed: stripeSyncResult.paymentIntentsProcessed,
-          invoicesProcessed: stripeSyncResult.invoicesProcessed,
-          errors: stripeSyncResult.errors.length,
-        });
-      } catch (error) {
-        log.warn('Stripe sync failed (non-critical)', { 
-          error: error instanceof Error ? error.message : String(error) 
+          stores: stripeSyncResults.length,
+          totalPaymentLinks,
+          totalInvoices,
+          totalItems,
+          totalDuplicates,
+          totalErrors,
         });
       }
+    } catch (error) {
+      log.warn('Stripe sync failed (non-critical)', { 
+        error: error instanceof Error ? error.message : String(error) 
+      });
     }
     
     // Update sync log
@@ -100,10 +147,14 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
         updated: shippoSyncResult.updated || 0,
         errors: shippoSyncResult.errors || 0,
       } : null,
-      stripeSync: stripeSyncResult ? {
-        paymentIntentsProcessed: stripeSyncResult.paymentIntentsProcessed,
-        invoicesProcessed: stripeSyncResult.invoicesProcessed,
-        errors: stripeSyncResult.errors.length,
+      stripeSync: stripeSyncResults.length > 0 ? {
+        stores: stripeSyncResults.length,
+        totalPaymentLinks: stripeSyncResults.reduce((sum, r) => sum + r.paymentLinksProcessed, 0),
+        totalInvoices: stripeSyncResults.reduce((sum, r) => sum + r.invoicesProcessed, 0),
+        totalItems: stripeSyncResults.reduce((sum, r) => sum + r.itemsProcessed, 0),
+        totalDuplicates: stripeSyncResults.reduce((sum, r) => sum + r.duplicatesSkipped, 0),
+        totalErrors: stripeSyncResults.reduce((sum, r) => sum + r.errors.length, 0),
+        results: stripeSyncResults,
       } as Record<string, unknown> : null,
     });
     

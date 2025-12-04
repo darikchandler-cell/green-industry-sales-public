@@ -31,18 +31,40 @@ async function main() {
   try {
     const config = loadConfig();
     
-    if (!config.shippoApiKey) {
-      log.error('SHIPPO_API_KEY not configured in environment variables', undefined, {
+    // Check if we have Shippo credentials in the database
+    const { query } = await import('../db.js');
+    const { initDatabase } = await import('../db.js');
+    initDatabase(config.databaseUrl);
+    
+    const shippoCredentials = await query<{ id: number }>(
+      `SELECT id FROM credentials WHERE provider_type = 'shippo' AND is_active = true LIMIT 1`
+    );
+    
+    if (!config.shippoApiKey && shippoCredentials.length === 0) {
+      log.error('No Shippo credentials found', undefined, {
         action: 'validation',
         required: true,
       });
-      console.error('❌ SHIPPO_API_KEY not configured in environment variables');
+      console.error('❌ No Shippo credentials found');
       console.error('');
-      console.error('Add to apps/backend/.env:');
-      console.error('  SHIPPO_API_KEY=your_shippo_api_key');
+      console.error('You need either:');
+      console.error('  1. SHIPPO_API_KEY in apps/backend/.env (global fallback), OR');
+      console.error('  2. Shippo credentials in the database with store associations');
       console.error('');
-      console.error('Note: This is required only if you want to sync shipping costs from Shippo.');
+      console.error('To add Shippo credentials:');
+      console.error('  - Go to Credentials page in dashboard');
+      console.error('  - Add a Shippo credential');
+      console.error('  - Link it to stores using the Link button');
       process.exit(1);
+    }
+    
+    if (shippoCredentials.length > 0) {
+      console.log(`✅ Found ${shippoCredentials.length} active Shippo credential(s) in database`);
+      if (config.shippoApiKey) {
+        console.log('   (Global SHIPPO_API_KEY also configured as fallback)');
+      }
+    } else if (config.shippoApiKey) {
+      console.log('✅ Using global SHIPPO_API_KEY (no store associations)');
     }
     
     let result;
