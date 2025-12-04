@@ -255,13 +255,13 @@ export function GoogleAdsSpendClient() {
                   <th className="p-3 text-left text-sm font-medium">Date</th>
                   <th className="p-3 text-left text-sm font-medium">Account</th>
                   <th className="p-3 text-left text-sm font-medium">Store</th>
-                  <th className="p-3 text-right text-sm font-medium">Spend</th>
-                  <th className="p-3 text-right text-sm font-medium">Impressions</th>
-                  <th className="p-3 text-right text-sm font-medium">Clicks</th>
-                  <th className="p-3 text-right text-sm font-medium">Conversions</th>
-                  <th className="p-3 text-right text-sm font-medium">CPC</th>
-                  <th className="p-3 text-right text-sm font-medium">CTR</th>
-                  <th className="p-3 text-right text-sm font-medium">Conv. Rate</th>
+                  <th className="p-3 text-left text-sm font-medium">Spend</th>
+                  <th className="p-3 text-left text-sm font-medium">Impressions</th>
+                  <th className="p-3 text-left text-sm font-medium">Clicks</th>
+                  <th className="p-3 text-left text-sm font-medium">Conversions</th>
+                  <th className="p-3 text-left text-sm font-medium">CPC</th>
+                  <th className="p-3 text-left text-sm font-medium">CTR</th>
+                  <th className="p-3 text-left text-sm font-medium">Conv. Rate</th>
                 </tr>
               </thead>
               <tbody>
@@ -272,19 +272,19 @@ export function GoogleAdsSpendClient() {
                     </td>
                     <td className="p-3 text-sm">{item.credentialName || 'N/A'}</td>
                     <td className="p-3 text-sm">{item.storeName || 'N/A'}</td>
-                    <td className="p-3 text-sm text-right font-medium">
+                    <td className="p-3 text-sm text-left font-medium">
                       {formatCurrency(item.spend)}
                     </td>
-                    <td className="p-3 text-sm text-right">{formatNumber(item.impressions)}</td>
-                    <td className="p-3 text-sm text-right">{formatNumber(item.clicks)}</td>
-                    <td className="p-3 text-sm text-right">{formatNumber(item.conversions)}</td>
-                    <td className="p-3 text-sm text-right">
+                    <td className="p-3 text-sm text-left">{formatNumber(item.impressions)}</td>
+                    <td className="p-3 text-sm text-left">{formatNumber(item.clicks)}</td>
+                    <td className="p-3 text-sm text-left">{formatNumber(item.conversions)}</td>
+                    <td className="p-3 text-sm text-left">
                       {item.costPerClick ? formatCurrency(item.costPerClick) : 'N/A'}
                     </td>
-                    <td className="p-3 text-sm text-right">
+                    <td className="p-3 text-sm text-left">
                       {item.clickThroughRate ? `${item.clickThroughRate.toFixed(2)}%` : 'N/A'}
                     </td>
-                    <td className="p-3 text-sm text-right">
+                    <td className="p-3 text-sm text-left">
                       {item.conversionRate ? `${item.conversionRate.toFixed(2)}%` : 'N/A'}
                     </td>
                   </tr>

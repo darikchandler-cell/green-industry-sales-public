@@ -488,19 +488,19 @@ export function CustomersClient() {
                         </div>
                       </th>
                       <th 
-                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
                         onClick={() => handleSort('orders')}
                       >
-                        <div className="flex items-center justify-end">
+                        <div className="flex items-center">
                           Orders
                           {getSortIcon('orders')}
                         </div>
                       </th>
                       <th 
-                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
                         onClick={() => handleSort('revenue')}
                       >
-                        <div className="flex items-center justify-end">
+                        <div className="flex items-center">
                           LTV
                           {getSortIcon('revenue')}
                         </div>
@@ -562,8 +562,8 @@ export function CustomersClient() {
                               '—'
                             )}
                           </td>
-                          <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal align-middle">{customer.totalOrders}</td>
-                          <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal align-middle">
+                          <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal align-middle">{customer.totalOrders}</td>
+                          <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal align-middle">
                             <CopyableText value={customer.totalRevenue} copyRawValue>
                               {formatCurrency(customer.totalRevenue)}
                             </CopyableText>

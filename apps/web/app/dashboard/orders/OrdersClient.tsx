@@ -511,17 +511,17 @@ export function OrdersClient() {
                           {getSortIcon('status')}
                         </div>
                       </th>
-                      <th className="text-right px-1.5 py-1.5 text-xs font-normal">
+                      <th className="text-left px-1.5 py-1.5 text-xs font-normal">
                         Total
                       </th>
-                      <th className="text-right px-1.5 py-1.5 text-xs font-normal">
+                      <th className="text-left px-1.5 py-1.5 text-xs font-normal">
                         Margin %
                       </th>
                       <th 
-                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
                         onClick={() => handleSort('totalGross')}
                       >
-                        <div className="flex items-center justify-end">
+                        <div className="flex items-center">
                           Total
                           {getSortIcon('totalGross')}
                         </div>
@@ -538,12 +538,14 @@ export function OrdersClient() {
                       return (
                         <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
                           <td className="px-1.5 py-1.5 text-xs font-mono text-foreground font-normal">
-                            <Link
-                              href={`/dashboard/orders/${order.id}`}
-                              className="text-primary hover:underline"
-                            >
-                              {order.orderNumber || order.externalOrderId || `#${order.id}`}
-                            </Link>
+                            <CopyableText value={order.orderNumber || order.externalOrderId || `#${order.id}`}>
+                              <Link
+                                href={`/dashboard/orders/${order.id}`}
+                                className="text-primary hover:underline"
+                              >
+                                {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                              </Link>
+                            </CopyableText>
                           </td>
                           <td className="px-1.5 py-1.5">
                             <Badge 
@@ -563,12 +565,12 @@ export function OrdersClient() {
                               {getStatusLabel(order.status || 'unknown')}
                             </Badge>
                           </td>
-                          <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal">
+                          <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal">
                             <CopyableText value={order.totalGross} copyRawValue>
                               {formatCurrency(order.totalGross)}
                             </CopyableText>
                           </td>
-                          <td className="px-1.5 py-1.5 text-right">
+                          <td className="px-1.5 py-1.5 text-left">
                             {order.marginPercent !== undefined ? (
                               <Badge
                                 variant={order.marginPercent >= 30 ? 'default' : order.marginPercent >= 0 ? 'outline' : 'destructive'}

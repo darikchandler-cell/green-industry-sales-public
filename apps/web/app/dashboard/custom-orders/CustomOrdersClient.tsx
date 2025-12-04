@@ -123,7 +123,7 @@ export function CustomOrdersClient() {
                       <th className="text-left p-2">Customer</th>
                       <th className="text-left p-2">Date</th>
                       <th className="text-left p-2">Status</th>
-                      <th className="text-right p-2">Amount</th>
+                      <th className="text-left p-2">Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -137,7 +137,7 @@ export function CustomOrdersClient() {
                         <td className="p-2">
                           <Badge className={getStatusColor(order.status)}>{order.status}</Badge>
                         </td>
-                        <td className="p-2 text-right text-foreground">{formatCurrency(order.totalCustomerPaid)}</td>
+                        <td className="p-2 text-left text-foreground">{formatCurrency(order.totalCustomerPaid)}</td>
                       </tr>
                     ))}
                   </tbody>

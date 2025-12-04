@@ -278,9 +278,9 @@ export function AnalyticsClient() {
                   <tr className="border-b">
                     <th className="text-left p-2">Store</th>
                     <th className="text-left p-2">Platform</th>
-                    <th className="text-right p-2">Orders</th>
-                    <th className="text-right p-2">Units Sold</th>
-                    <th className="text-right p-2">Revenue</th>
+                    <th className="text-left p-2">Orders</th>
+                    <th className="text-left p-2">Units Sold</th>
+                    <th className="text-left p-2">Revenue</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -297,9 +297,9 @@ export function AnalyticsClient() {
                       <td className="p-2">
                         <Badge variant="outline">{store.platform}</Badge>
                       </td>
-                      <td className="p-2 text-right text-foreground">{store.orders}</td>
-                      <td className="p-2 text-right text-foreground">{store.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-right font-semibold text-foreground">
+                      <td className="p-2 text-left text-foreground">{store.orders}</td>
+                      <td className="p-2 text-left text-foreground">{store.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-left font-semibold text-foreground">
                         <CopyableText value={store.revenue} copyRawValue>
                           {formatCurrency(store.revenue)}
                         </CopyableText>
@@ -512,11 +512,11 @@ export function AnalyticsClient() {
                 <thead>
                   <tr className="border-b">
                     <th className="text-left p-2">SKU / Product</th>
-                    <th className="text-right p-2">Units</th>
-                    <th className="text-right p-2">Revenue</th>
-                    <th className="text-right p-2">COGS</th>
-                    <th className="text-right p-2">Profit</th>
-                    <th className="text-right p-2">Margin %</th>
+                    <th className="text-left p-2">Units</th>
+                    <th className="text-left p-2">Revenue</th>
+                    <th className="text-left p-2">COGS</th>
+                    <th className="text-left p-2">Profit</th>
+                    <th className="text-left p-2">Margin %</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -536,23 +536,23 @@ export function AnalyticsClient() {
                           </div>
                         )}
                       </td>
-                      <td className="p-2 text-right text-foreground">{sku.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-right font-semibold text-foreground">
+                      <td className="p-2 text-left text-foreground">{sku.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-left font-semibold text-foreground">
                         <CopyableText value={sku.revenue} copyRawValue>
                           {formatCurrency(sku.revenue)}
                         </CopyableText>
                       </td>
-                      <td className="p-2 text-right text-red-600 dark:text-red-400">
+                      <td className="p-2 text-left text-red-600 dark:text-red-400">
                         <CopyableText value={sku.cogs} copyRawValue>
                           {formatCurrency(sku.cogs)}
                         </CopyableText>
                       </td>
-                      <td className="p-2 text-right text-emerald-600 font-semibold">
+                      <td className="p-2 text-left text-emerald-600 font-semibold">
                         <CopyableText value={sku.grossProfit} copyRawValue>
                           {formatCurrency(sku.grossProfit)}
                         </CopyableText>
                       </td>
-                      <td className="p-2 text-right">
+                      <td className="p-2 text-left">
                         <Badge
                           variant={sku.marginPercent >= 30 ? 'default' : 'outline'}
                           className={sku.marginPercent >= 30 ? 'bg-emerald-500' : ''}
@@ -626,9 +626,9 @@ export function AnalyticsClient() {
                 <thead>
                   <tr className="border-b">
                     <th className="text-left p-2">SKU</th>
-                    <th className="text-right p-2">Units Sold</th>
-                    <th className="text-right p-2">Orders</th>
-                    <th className="text-right p-2">Revenue</th>
+                    <th className="text-left p-2">Units Sold</th>
+                    <th className="text-left p-2">Orders</th>
+                    <th className="text-left p-2">Revenue</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -639,9 +639,9 @@ export function AnalyticsClient() {
                           {sku.sku}
                         </CopyableText>
                       </td>
-                      <td className="p-2 text-right text-foreground">{sku.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-right text-foreground">{sku.orders}</td>
-                      <td className="p-2 text-right font-semibold text-foreground">
+                      <td className="p-2 text-left text-foreground">{sku.unitsSold.toLocaleString()}</td>
+                      <td className="p-2 text-left text-foreground">{sku.orders}</td>
+                      <td className="p-2 text-left font-semibold text-foreground">
                         <CopyableText value={sku.revenue} copyRawValue>
                           {formatCurrency(sku.revenue)}
                         </CopyableText>

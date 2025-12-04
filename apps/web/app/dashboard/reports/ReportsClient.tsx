@@ -596,22 +596,22 @@ export function ReportsClient() {
                     <thead>
                       <tr className="border-b">
                         <th className="text-left p-2">Platform</th>
-                        <th className="text-right p-2">Stores</th>
-                        <th className="text-right p-2">Revenue</th>
-                        <th className="text-right p-2">Orders</th>
-                        <th className="text-right p-2">Avg Order Value</th>
+                        <th className="text-left p-2">Stores</th>
+                        <th className="text-left p-2">Revenue</th>
+                        <th className="text-left p-2">Orders</th>
+                        <th className="text-left p-2">Avg Order Value</th>
                       </tr>
                     </thead>
                     <tbody>
                       {platformComparison.byPlatform.map((platform) => (
                         <tr key={platform.platform} className="border-b hover:bg-muted/50 transition-colors">
                           <td className="p-2 font-medium text-foreground">{platform.platform}</td>
-                          <td className="p-2 text-right text-foreground">{platform.stores}</td>
-                          <td className="p-2 text-right font-semibold text-foreground">
+                          <td className="p-2 text-left text-foreground">{platform.stores}</td>
+                          <td className="p-2 text-left font-semibold text-foreground">
                             {formatCurrency(platform.revenue)}
                           </td>
-                          <td className="p-2 text-right text-foreground">{platform.orders}</td>
-                          <td className="p-2 text-right text-foreground">
+                          <td className="p-2 text-left text-foreground">{platform.orders}</td>
+                          <td className="p-2 text-left text-foreground">
                             {formatCurrency(platform.avgOrderValue)}
                           </td>
                         </tr>
@@ -629,10 +629,10 @@ export function ReportsClient() {
                       <tr className="border-b">
                         <th className="text-left p-2">Store</th>
                         <th className="text-left p-2">Platform</th>
-                        <th className="text-right p-2">Revenue</th>
-                        <th className="text-right p-2">Profit</th>
-                        <th className="text-right p-2">Margin %</th>
-                        <th className="text-right p-2">AOV</th>
+                        <th className="text-left p-2">Revenue</th>
+                        <th className="text-left p-2">Profit</th>
+                        <th className="text-left p-2">Margin %</th>
+                        <th className="text-left p-2">AOV</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -642,13 +642,13 @@ export function ReportsClient() {
                           <td className="p-2">
                             <Badge variant="outline">{store.platform}</Badge>
                           </td>
-                          <td className="p-2 text-right font-semibold text-foreground">
+                          <td className="p-2 text-left font-semibold text-foreground">
                             {formatCurrency(store.revenue)}
                           </td>
-                          <td className="p-2 text-right text-emerald-600">
+                          <td className="p-2 text-left text-emerald-600">
                             {formatCurrency(store.grossProfit)}
                           </td>
-                          <td className="p-2 text-right">
+                          <td className="p-2 text-left">
                             <Badge
                               variant={store.marginPercent >= 30 ? 'default' : 'outline'}
                               className={store.marginPercent >= 30 ? 'bg-emerald-500' : ''}
@@ -656,7 +656,7 @@ export function ReportsClient() {
                               {store.marginPercent.toFixed(1)}%
                             </Badge>
                           </td>
-                          <td className="p-2 text-right">
+                          <td className="p-2 text-left">
                             {formatCurrency(store.avgOrderValue)}
                           </td>
                         </tr>
@@ -797,26 +797,26 @@ export function ReportsClient() {
                   <thead>
                     <tr className="border-b">
                       <th className="text-left p-2">Brand</th>
-                      <th className="text-right p-2">Revenue</th>
-                      <th className="text-right p-2">Units Sold</th>
-                      <th className="text-right p-2">Gross Profit</th>
-                      <th className="text-right p-2">Margin</th>
-                      <th className="text-right p-2">Orders</th>
+                      <th className="text-left p-2">Revenue</th>
+                      <th className="text-left p-2">Units Sold</th>
+                      <th className="text-left p-2">Gross Profit</th>
+                      <th className="text-left p-2">Margin</th>
+                      <th className="text-left p-2">Orders</th>
                     </tr>
                   </thead>
                   <tbody>
                     {brandSales.map((brand) => (
                       <tr key={brand.brand} className="border-b">
                         <td className="p-2 font-medium">{brand.brand}</td>
-                        <td className="p-2 text-right">{formatCurrency(brand.revenue)}</td>
-                        <td className="p-2 text-right">{brand.unitsSold.toLocaleString()}</td>
-                        <td className="p-2 text-right">{formatCurrency(brand.grossProfit)}</td>
-                        <td className="p-2 text-right">
+                        <td className="p-2 text-left">{formatCurrency(brand.revenue)}</td>
+                        <td className="p-2 text-left">{brand.unitsSold.toLocaleString()}</td>
+                        <td className="p-2 text-left">{formatCurrency(brand.grossProfit)}</td>
+                        <td className="p-2 text-left">
                           <span className={brand.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}>
                             {brand.marginPercent.toFixed(1)}%
                           </span>
                         </td>
-                        <td className="p-2 text-right">{brand.orderCount}</td>
+                        <td className="p-2 text-left">{brand.orderCount}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -847,26 +847,26 @@ export function ReportsClient() {
                   <thead>
                     <tr className="border-b">
                       <th className="text-left p-2">Category</th>
-                      <th className="text-right p-2">Revenue</th>
-                      <th className="text-right p-2">Units Sold</th>
-                      <th className="text-right p-2">Gross Profit</th>
-                      <th className="text-right p-2">Margin</th>
-                      <th className="text-right p-2">Orders</th>
+                      <th className="text-left p-2">Revenue</th>
+                      <th className="text-left p-2">Units Sold</th>
+                      <th className="text-left p-2">Gross Profit</th>
+                      <th className="text-left p-2">Margin</th>
+                      <th className="text-left p-2">Orders</th>
                     </tr>
                   </thead>
                   <tbody>
                     {categorySales.map((category) => (
                       <tr key={category.category} className="border-b">
                         <td className="p-2 font-medium">{category.category}</td>
-                        <td className="p-2 text-right">{formatCurrency(category.revenue)}</td>
-                        <td className="p-2 text-right">{category.unitsSold.toLocaleString()}</td>
-                        <td className="p-2 text-right">{formatCurrency(category.grossProfit)}</td>
-                        <td className="p-2 text-right">
+                        <td className="p-2 text-left">{formatCurrency(category.revenue)}</td>
+                        <td className="p-2 text-left">{category.unitsSold.toLocaleString()}</td>
+                        <td className="p-2 text-left">{formatCurrency(category.grossProfit)}</td>
+                        <td className="p-2 text-left">
                           <span className={category.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}>
                             {category.marginPercent.toFixed(1)}%
                           </span>
                         </td>
-                        <td className="p-2 text-right">{category.orderCount}</td>
+                        <td className="p-2 text-left">{category.orderCount}</td>
                       </tr>
                     ))}
                   </tbody>

@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { CopyableText } from '@/components/ui/copyable-text';
 import { toast } from 'sonner';
 import type { APIResponse, Store, OrderWithItems } from '@/lib/types';
 
@@ -320,10 +321,10 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
                         </div>
                       </th>
                       <th 
-                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
                         onClick={() => handleSort('totalGross')}
                       >
-                        <div className="flex items-center justify-end">
+                        <div className="flex items-center">
                           Total
                           {getSortIcon('totalGross')}
                         </div>
@@ -334,19 +335,21 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
                     {ordersData.items.map((order) => (
                       <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
                         <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">
-                          <Link
-                            href={`/dashboard/orders/${order.id}`}
-                            className="text-primary hover:underline"
-                          >
-                            {order.orderNumber || order.externalOrderId}
-                          </Link>
+                          <CopyableText value={order.orderNumber || order.externalOrderId}>
+                            <Link
+                              href={`/dashboard/orders/${order.id}`}
+                              className="text-primary hover:underline"
+                            >
+                              {order.orderNumber || order.externalOrderId}
+                            </Link>
+                          </CopyableText>
                         </td>
                         <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{order.customerName || order.customerEmail || '—'}</td>
                         <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
                         <td className="px-1.5 py-1.5">
                           <Badge variant="outline" className="text-xs font-normal">{order.status}</Badge>
                         </td>
-                        <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal">{formatCurrency(order.totalGross)}</td>
+                        <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal">{formatCurrency(order.totalGross)}</td>
                       </tr>
                     ))}
                   </tbody>

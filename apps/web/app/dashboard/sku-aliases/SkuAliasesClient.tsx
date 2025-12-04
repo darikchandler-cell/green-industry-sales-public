@@ -210,7 +210,7 @@ export function SkuAliasesClient() {
                       <th className="text-left p-2">Normalized SKU</th>
                       <th className="text-left p-2">Product Title</th>
                       <th className="text-left p-2">Created</th>
-                      <th className="text-right p-2">Actions</th>
+                      <th className="text-left p-2">Actions</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -239,7 +239,7 @@ export function SkuAliasesClient() {
                         <td className="p-2 text-sm text-muted-foreground">
                           {new Date(alias.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="p-2 text-right">
+                        <td className="p-2 text-left">
                           <Button
                             variant="ghost"
                             size="sm"

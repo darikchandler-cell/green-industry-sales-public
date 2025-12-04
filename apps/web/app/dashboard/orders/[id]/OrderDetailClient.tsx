@@ -358,11 +358,11 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                     <tr className="border-b">
                       <th className="text-left p-2">SKU</th>
                       <th className="text-left p-2">Product</th>
-                      <th className="text-right p-2">Quantity</th>
-                      <th className="text-right p-2">Price</th>
-                      <th className="text-right p-2">COGS</th>
-                      <th className="text-right p-2">Total</th>
-                      <th className="text-right p-2">Margin %</th>
+                      <th className="text-left p-2">Quantity</th>
+                      <th className="text-left p-2">Price</th>
+                      <th className="text-left p-2">COGS</th>
+                      <th className="text-left p-2">Total</th>
+                      <th className="text-left p-2">Margin %</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -383,13 +383,13 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                             {item.title || item.rawSku}
                           </CopyableText>
                         </td>
-                        <td className="p-2 text-right text-foreground">{item.quantity}</td>
-                        <td className="p-2 text-right text-foreground">
+                        <td className="p-2 text-left text-foreground">{item.quantity}</td>
+                        <td className="p-2 text-left text-foreground">
                           <CopyableText value={item.pricePerUnit} copyRawValue>
                             {formatCurrency(item.pricePerUnit)}
                           </CopyableText>
                         </td>
-                        <td className="p-2 text-right text-foreground">
+                        <td className="p-2 text-left text-foreground">
                           {item.cogs !== undefined ? (
                             <CopyableText value={item.cogs} copyRawValue>
                               {formatCurrency(item.cogs)}
@@ -398,12 +398,12 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                             <span className="text-muted-foreground">—</span>
                           )}
                         </td>
-                        <td className="p-2 text-right font-semibold text-foreground">
+                        <td className="p-2 text-left font-semibold text-foreground">
                           <CopyableText value={item.lineTotal} copyRawValue>
                             {formatCurrency(item.lineTotal)}
                           </CopyableText>
                         </td>
-                        <td className="p-2 text-right">
+                        <td className="p-2 text-left">
                           {item.marginPercent !== undefined ? (
                             <Badge
                               variant={item.marginPercent >= 30 ? 'default' : item.marginPercent >= 0 ? 'outline' : 'destructive'}

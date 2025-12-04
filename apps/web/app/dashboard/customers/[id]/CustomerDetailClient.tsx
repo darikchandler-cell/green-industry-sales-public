@@ -329,10 +329,10 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                             </div>
                           </th>
                           <th 
-                            className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                            className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
                             onClick={() => handleSort('totalGross')}
                           >
-                            <div className="flex items-center justify-end">
+                            <div className="flex items-center">
                               Total
                               {getSortIcon('totalGross')}
                             </div>
@@ -343,12 +343,14 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                         {data.orders.map((order) => (
                           <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
                             <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">
-                              <Link
-                                href={`/dashboard/orders?orderId=${order.id}`}
-                                className="text-primary hover:underline"
-                              >
-                                {order.orderNumber}
-                              </Link>
+                              <CopyableText value={order.orderNumber}>
+                                <Link
+                                  href={`/dashboard/orders?orderId=${order.id}`}
+                                  className="text-primary hover:underline"
+                                >
+                                  {order.orderNumber}
+                                </Link>
+                              </CopyableText>
                             </td>
                             <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
                             <td className="px-1.5 py-1.5">
@@ -358,7 +360,7 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
                             <td className="px-1.5 py-1.5">
                               <Badge variant="outline" className="text-xs font-normal">{order.status}</Badge>
                             </td>
-                            <td className="px-1.5 py-1.5 text-right text-xs text-foreground font-normal">
+                            <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal">
                               <CopyableText value={order.totalGross} copyRawValue>
                                 {formatCurrency(order.totalGross)}
                               </CopyableText>
