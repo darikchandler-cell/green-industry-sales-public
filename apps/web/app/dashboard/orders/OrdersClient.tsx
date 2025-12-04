@@ -36,6 +36,50 @@ async function fetchOrders(params: {
   queryParams.set('offset', (params.offset || 0).toString());
 
   const response = await fetch(`/api/orders?${queryParams}`);
+  const contentType = response.headers.get('content-type');
+  
+  // Check if response is OK before parsing JSON
+  if (!response.ok) {
+    let errorMessage = `Error loading orders: ${response.status} ${response.statusText}`;
+    
+    // Try to extract error message from JSON response if available
+    if (contentType && contentType.includes('application/json')) {
+      try {
+        const errorData = await response.json();
+        errorMessage = errorData.error || errorData.message || errorMessage;
+      } catch {
+        // If JSON parsing fails, use the status text
+      }
+    } else {
+      // If response is not JSON (e.g., HTML error page), provide a helpful message
+      try {
+        const text = await response.text();
+        if (text.includes('<!DOCTYPE') || text.includes('<html')) {
+          errorMessage = `Error loading orders: Server returned an HTML error page (${response.status}). This usually indicates a server error. Please try again or contact support.`;
+        } else {
+          errorMessage = `Error loading orders: ${text.substring(0, 200)}`;
+        }
+      } catch {
+        // If text parsing also fails, use the status text
+      }
+    }
+    
+    throw new Error(errorMessage);
+  }
+  
+  // Verify Content-Type is JSON before parsing
+  if (!contentType || !contentType.includes('application/json')) {
+    try {
+      const text = await response.text();
+      throw new Error(`Error loading orders: Expected JSON response but received ${contentType || 'unknown content type'}. Response: ${text.substring(0, 200)}`);
+    } catch (error) {
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error(`Error loading orders: Expected JSON response but received ${contentType || 'unknown content type'}`);
+    }
+  }
+  
   const result: APIResponse<PaginatedResponse<OrderWithItems>> = await response.json();
   if (!result.success || !result.data) {
     throw new Error(result.error || 'Failed to fetch orders');
@@ -64,9 +108,50 @@ export function OrdersClient() {
     queryKey: ['order-statuses'],
     queryFn: async () => {
       const response = await fetch('/api/orders/statuses');
+      const contentType = response.headers.get('content-type');
+      
+      // Check if response is OK before parsing JSON
       if (!response.ok) {
-        throw new Error(`Failed to fetch statuses: ${response.statusText}`);
+        let errorMessage = `Failed to fetch statuses: ${response.status} ${response.statusText}`;
+        
+        // Try to extract error message from JSON response if available
+        if (contentType && contentType.includes('application/json')) {
+          try {
+            const errorData = await response.json();
+            errorMessage = errorData.error || errorData.message || errorMessage;
+          } catch {
+            // If JSON parsing fails, use the status text
+          }
+        } else {
+          // If response is not JSON (e.g., HTML error page), provide a helpful message
+          try {
+            const text = await response.text();
+            if (text.includes('<!DOCTYPE') || text.includes('<html')) {
+              errorMessage = `Failed to fetch statuses: Server returned an HTML error page (${response.status}). This usually indicates a server error.`;
+            } else {
+              errorMessage = `Failed to fetch statuses: ${text.substring(0, 200)}`;
+            }
+          } catch {
+            // If text parsing also fails, use the status text
+          }
+        }
+        
+        throw new Error(errorMessage);
       }
+      
+      // Verify Content-Type is JSON before parsing
+      if (!contentType || !contentType.includes('application/json')) {
+        try {
+          const text = await response.text();
+          throw new Error(`Failed to fetch statuses: Expected JSON response but received ${contentType || 'unknown content type'}. Response: ${text.substring(0, 200)}`);
+        } catch (error) {
+          if (error instanceof Error) {
+            throw error;
+          }
+          throw new Error(`Failed to fetch statuses: Expected JSON response but received ${contentType || 'unknown content type'}`);
+        }
+      }
+      
       const result = await response.json();
       if (!result.success || !result.data) {
         throw new Error(result.error || 'Failed to fetch statuses');

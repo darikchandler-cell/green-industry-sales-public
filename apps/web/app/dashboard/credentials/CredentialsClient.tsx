@@ -217,6 +217,88 @@ function getPlaceholderCode(providerType: string): string {
   return placeholders[providerType] || 'store-code';
 }
 
+// Helper function to get required fields for each provider
+function getRequiredFields(providerType: string): {
+  credentials: string[];
+  metadata: string[];
+} {
+  const requiredFields: Record<string, { credentials: string[]; metadata: string[] }> = {
+    woocommerce: {
+      credentials: ['consumerKey', 'consumerSecret'],
+      metadata: ['baseUrl'],
+    },
+    shopify: {
+      credentials: ['accessToken'],
+      metadata: ['shop'],
+    },
+    walmart: {
+      credentials: ['clientId', 'clientSecret'],
+      metadata: ['environment'],
+    },
+    amazon: {
+      credentials: ['clientId', 'clientSecret', 'refreshToken', 'awsAccessKeyId', 'awsSecretAccessKey', 'iamRoleArn'],
+      metadata: ['region', 'marketplaceIds'],
+    },
+    shippo: {
+      credentials: ['apiKey'],
+      metadata: [],
+    },
+    stripe: {
+      credentials: ['apiKey'],
+      metadata: [],
+    },
+    'google-ads': {
+      credentials: ['clientId', 'clientSecret', 'refreshToken', 'developerToken'],
+      metadata: [],
+    },
+    openai: {
+      credentials: ['apiKey'],
+      metadata: [],
+    },
+    groq: {
+      credentials: ['apiKey'],
+      metadata: [],
+    },
+    huggingface: {
+      credentials: ['apiKey'],
+      metadata: [],
+    },
+    gemini: {
+      credentials: ['apiKey'],
+      metadata: [],
+    },
+  };
+  return requiredFields[providerType] || { credentials: [], metadata: [] };
+}
+
+// Helper function to validate required fields
+function validateRequiredFields(
+  providerType: string,
+  credentials: Record<string, unknown>,
+  metadata: Record<string, unknown>
+): { valid: boolean; errors: string[] } {
+  const required = getRequiredFields(providerType);
+  const errors: string[] = [];
+
+  // Check required credentials
+  for (const field of required.credentials) {
+    const value = credentials[field];
+    if (!value || (typeof value === 'string' && value.trim() === '')) {
+      errors.push(`${field} is required`);
+    }
+  }
+
+  // Check required metadata
+  for (const field of required.metadata) {
+    const value = metadata[field];
+    if (!value || (typeof value === 'string' && value.trim() === '') || (Array.isArray(value) && value.length === 0)) {
+      errors.push(`${field} is required`);
+    }
+  }
+
+  return { valid: errors.length === 0, errors };
+}
+
 export function CredentialsClient() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
@@ -247,6 +329,7 @@ export function CredentialsClient() {
     metadata: {},
     isActive: true,
   });
+  const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
   const { data: credentials, isLoading, error: credentialsError } = useQuery({
     queryKey: ['credentials'],
@@ -463,6 +546,7 @@ export function CredentialsClient() {
     if (createMutation.isSuccess && createMutation.data) {
       queryClient.invalidateQueries({ queryKey: ['credentials'] });
       setShowCreateForm(false);
+      setValidationErrors([]);
       setFormData({
         providerType: 'woocommerce',
         name: '',
@@ -489,6 +573,7 @@ export function CredentialsClient() {
       queryClient.invalidateQueries({ queryKey: ['credentials'] });
       queryClient.invalidateQueries({ queryKey: ['credential'] });
       setEditingId(null);
+      setValidationErrors([]);
       // Auto-trigger sync after updating credentials (only if credentials were actually updated)
       // Check if credentials were provided and not empty
       const hasCredentials = updateMutation.variables.data.credentials && 
@@ -543,6 +628,38 @@ export function CredentialsClient() {
   };
 
   const handleSave = async () => {
+    // Validate required fields
+    const validation = validateRequiredFields(
+      formData.providerType,
+      formData.credentials,
+      formData.metadata
+    );
+
+    if (!validation.valid) {
+      setValidationErrors(validation.errors);
+      toast.error('Please fill in all required fields', {
+        description: validation.errors.join(', '),
+        duration: 5000,
+      });
+      return;
+    }
+
+    // Clear validation errors
+    setValidationErrors([]);
+
+    // Validate name and code
+    if (!formData.name.trim()) {
+      setValidationErrors(['Name is required']);
+      toast.error('Name is required');
+      return;
+    }
+
+    if (!formData.code.trim()) {
+      setValidationErrors(['Code is required']);
+      toast.error('Code is required');
+      return;
+    }
+
     // If creating a new Google Ads credential, check for OAuth tokens
     if (!editingId && formData.providerType === 'google-ads') {
       try {
@@ -575,6 +692,7 @@ export function CredentialsClient() {
     
     setEditingId(null);
     setShowCreateForm(false);
+    setValidationErrors([]);
     setFormData({
       providerType: 'woocommerce',
       name: '',
@@ -590,13 +708,28 @@ export function CredentialsClient() {
     }, 0);
   };
 
+  // Helper function to render label with required indicator
+  const renderLabel = (label: string, fieldName: string, providerType: string, isMetadata = false) => {
+    const required = getRequiredFields(providerType);
+    const isRequired = isMetadata 
+      ? required.metadata.includes(fieldName)
+      : required.credentials.includes(fieldName);
+    
+    return (
+      <label className="block text-sm font-medium mb-1">
+        {label}
+        {isRequired && <span className="text-red-500 ml-1">*</span>}
+      </label>
+    );
+  };
+
   const renderCredentialFields = (providerType: string) => {
     switch (providerType) {
       case 'woocommerce':
         return (
           <>
             <div>
-              <label className="block text-sm font-medium mb-1">Base URL</label>
+              {renderLabel('Base URL', 'baseUrl', providerType, true)}
               <input
                 type="text"
                 value={(formData.metadata?.baseUrl as string) || ''}
@@ -611,7 +744,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Consumer Key</label>
+              {renderLabel('Consumer Key', 'consumerKey', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.consumerKey as string) || ''}
@@ -626,7 +759,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Consumer Secret</label>
+              {renderLabel('Consumer Secret', 'consumerSecret', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.consumerSecret as string) || ''}
@@ -646,7 +779,7 @@ export function CredentialsClient() {
         return (
           <>
             <div>
-              <label className="block text-sm font-medium mb-1">Shop Domain</label>
+              {renderLabel('Shop Domain', 'shop', providerType, true)}
               <input
                 type="text"
                 value={(formData.metadata?.shop as string) || ''}
@@ -661,7 +794,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Access Token</label>
+              {renderLabel('Access Token', 'accessToken', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.accessToken as string) || ''}
@@ -681,7 +814,7 @@ export function CredentialsClient() {
         return (
           <>
             <div>
-              <label className="block text-sm font-medium mb-1">Client ID</label>
+              {renderLabel('Client ID', 'clientId', providerType)}
               <input
                 type="text"
                 value={(formData.credentials?.clientId as string) || ''}
@@ -695,7 +828,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Client Secret</label>
+              {renderLabel('Client Secret', 'clientSecret', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.clientSecret as string) || ''}
@@ -709,7 +842,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Environment</label>
+              {renderLabel('Environment', 'environment', providerType, true)}
               <Select
                 value={(formData.metadata?.environment as string) || 'production'}
                 onChange={(e) =>
@@ -737,7 +870,7 @@ export function CredentialsClient() {
         return (
           <>
             <div>
-              <label className="block text-sm font-medium mb-1">Client ID</label>
+              {renderLabel('Client ID', 'clientId', providerType)}
               <input
                 type="text"
                 value={(formData.credentials?.clientId as string) || ''}
@@ -751,7 +884,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Client Secret</label>
+              {renderLabel('Client Secret', 'clientSecret', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.clientSecret as string) || ''}
@@ -765,7 +898,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Refresh Token</label>
+              {renderLabel('Refresh Token', 'refreshToken', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.refreshToken as string) || ''}
@@ -781,7 +914,7 @@ export function CredentialsClient() {
             <div className="border-t pt-4 mt-4">
               <h3 className="text-sm font-semibold mb-3 text-muted-foreground">AWS Credentials (Required for SP-API)</h3>
               <div>
-                <label className="block text-sm font-medium mb-1">AWS Access Key ID</label>
+                {renderLabel('AWS Access Key ID', 'awsAccessKeyId', providerType)}
                 <input
                   type="text"
                   value={(formData.credentials?.awsAccessKeyId as string) || ''}
@@ -799,7 +932,7 @@ export function CredentialsClient() {
                 </p>
               </div>
               <div className="mt-3">
-                <label className="block text-sm font-medium mb-1">AWS Secret Access Key</label>
+                {renderLabel('AWS Secret Access Key', 'awsSecretAccessKey', providerType)}
                 <input
                   type="password"
                   value={(formData.credentials?.awsSecretAccessKey as string) || ''}
@@ -814,7 +947,7 @@ export function CredentialsClient() {
                 />
               </div>
               <div className="mt-3">
-                <label className="block text-sm font-medium mb-1">IAM Role ARN</label>
+                {renderLabel('IAM Role ARN', 'iamRoleArn', providerType)}
                 <input
                   type="text"
                   value={(formData.credentials?.iamRoleArn as string) || (formData.metadata?.iamRoleArn as string) || ''}
@@ -835,7 +968,7 @@ export function CredentialsClient() {
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Region</label>
+              {renderLabel('Region', 'region', providerType, true)}
               <Select
                 value={currentRegion}
                 onChange={(e) =>
@@ -858,7 +991,7 @@ export function CredentialsClient() {
               </p>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Marketplace IDs</label>
+              {renderLabel('Marketplace IDs', 'marketplaceIds', providerType, true)}
               <input
                 type="text"
                 value={marketplaceIdsString}
@@ -899,7 +1032,7 @@ export function CredentialsClient() {
       case 'shippo':
         return (
           <div>
-            <label className="block text-sm font-medium mb-1">API Key</label>
+            {renderLabel('API Key', 'apiKey', providerType)}
             <input
               type="password"
               value={(formData.credentials?.apiKey as string) || ''}
@@ -917,7 +1050,7 @@ export function CredentialsClient() {
       case 'stripe':
         return (
           <div>
-            <label className="block text-sm font-medium mb-1">API Key</label>
+            {renderLabel('API Key', 'apiKey', providerType)}
             <input
               type="password"
               value={(formData.credentials?.apiKey as string) || ''}
@@ -981,7 +1114,7 @@ export function CredentialsClient() {
               </div>
             </div>
             <div className="mt-4">
-              <label className="block text-sm font-medium mb-1">Client ID</label>
+              {renderLabel('Client ID', 'clientId', providerType)}
               <input
                 type="text"
                 value={(formData.credentials?.clientId as string) || ''}
@@ -996,7 +1129,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Client Secret</label>
+              {renderLabel('Client Secret', 'clientSecret', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.clientSecret as string) || ''}
@@ -1011,7 +1144,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Refresh Token</label>
+              {renderLabel('Refresh Token', 'refreshToken', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.refreshToken as string) || ''}
@@ -1026,7 +1159,7 @@ export function CredentialsClient() {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Developer Token</label>
+              {renderLabel('Developer Token', 'developerToken', providerType)}
               <input
                 type="password"
                 value={(formData.credentials?.developerToken as string) || ''}
@@ -1063,7 +1196,7 @@ export function CredentialsClient() {
       case 'openai':
         return (
           <div>
-            <label className="block text-sm font-medium mb-1">API Key</label>
+            {renderLabel('API Key', 'apiKey', providerType)}
             <input
               type="password"
               value={(formData.credentials?.apiKey as string) || ''}
@@ -1084,7 +1217,7 @@ export function CredentialsClient() {
       case 'groq':
         return (
           <div>
-            <label className="block text-sm font-medium mb-1">API Key</label>
+            {renderLabel('API Key', 'apiKey', providerType)}
             <input
               type="password"
               value={(formData.credentials?.apiKey as string) || ''}
@@ -1105,7 +1238,7 @@ export function CredentialsClient() {
       case 'huggingface':
         return (
           <div>
-            <label className="block text-sm font-medium mb-1">API Key</label>
+            {renderLabel('API Key', 'apiKey', providerType)}
             <input
               type="password"
               value={(formData.credentials?.apiKey as string) || ''}
@@ -1126,7 +1259,7 @@ export function CredentialsClient() {
       case 'gemini':
         return (
           <div>
-            <label className="block text-sm font-medium mb-1">API Key</label>
+            {renderLabel('API Key', 'apiKey', providerType)}
             <input
               type="password"
               value={(formData.credentials?.apiKey as string) || ''}
@@ -1244,6 +1377,7 @@ export function CredentialsClient() {
                 value={formData.providerType}
                 onChange={(e) => {
                   const newProviderType = e.target.value;
+                  setValidationErrors([]);
                   // Set defaults for Amazon when switching to it
                   if (newProviderType === 'amazon' && !editingId) {
                     setFormData({ 
@@ -1276,25 +1410,47 @@ export function CredentialsClient() {
               </Select>
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Name</label>
+              <label className="block text-sm font-medium mb-1">
+                Name<span className="text-red-500 ml-1">*</span>
+              </label>
               <input
                 type="text"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, name: e.target.value });
+                  setValidationErrors([]);
+                }}
                 className="w-full px-3 py-2 border rounded-md bg-background"
                 placeholder={getPlaceholderName(formData.providerType)}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-1">Code</label>
+              <label className="block text-sm font-medium mb-1">
+                Code<span className="text-red-500 ml-1">*</span>
+              </label>
               <input
                 type="text"
                 value={formData.code}
-                onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, code: e.target.value });
+                  setValidationErrors([]);
+                }}
                 className="w-full px-3 py-2 border rounded-md bg-background"
                 placeholder={getPlaceholderCode(formData.providerType)}
               />
             </div>
+            {validationErrors.length > 0 && (
+              <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+                <p className="text-sm text-red-800 dark:text-red-200 font-medium mb-2">
+                  ⚠️ Missing Required Fields
+                </p>
+                <ul className="list-disc list-inside text-xs text-red-700 dark:text-red-300 space-y-1">
+                  {validationErrors.map((error, index) => (
+                    <li key={index}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {renderCredentialFields(formData.providerType)}
             <div className="flex items-center gap-2">
               <input

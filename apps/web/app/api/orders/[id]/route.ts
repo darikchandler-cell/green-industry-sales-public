@@ -27,7 +27,7 @@ export async function GET(
       );
     }
 
-    const order = await queryOne<Order & { shippoCredentialName?: string }>(
+    const order = await queryOne<Order & { shippoCredentialName?: string; returnCost?: number | null }>(
       `SELECT
         o.id, o.store_id as "storeId", o.customer_id as "customerId",
         o.external_order_id as "externalOrderId",
@@ -35,7 +35,8 @@ export async function GET(
         o.updated_at as "updatedAt", o.currency, o.total_gross as "totalGross",
         o.total_tax as "totalTax", o.total_shipping as "totalShipping",
         o.total_discount as "totalDiscount", o.shipping_cost_actual as "shippingCostActual",
-        o.shipping_profit as "shippingProfit", o.tracking_number as "trackingNumber",
+        o.shipping_profit as "shippingProfit", o.return_cost as "returnCost",
+        o.tracking_number as "trackingNumber",
         o.shippo_credential_id as "shippoCredentialId", o.customer_email as "customerEmail",
         o.customer_name as "customerName", o.shipping_country as "shippingCountry",
         o.shipping_state as "shippingState", o.shipping_city as "shippingCity",
@@ -48,13 +49,14 @@ export async function GET(
       [orderId]
     );
 
-    // Fetch all tracking numbers for this order
-    const trackingNumbers = await query<{
+    // Fetch all tracking numbers for this order (outbound and return)
+    const allTrackingNumbers = await query<{
       id: number;
       trackingNumber: string;
       carrier: string | null;
       status: string | null;
       shippoTransactionId: string | null;
+      labelType: string | null;
       createdAt: Date;
     }>(
       `SELECT 
@@ -63,12 +65,17 @@ export async function GET(
         carrier,
         status,
         shippo_transaction_id as "shippoTransactionId",
+        label_type as "labelType",
         created_at as "createdAt"
       FROM order_tracking_numbers
       WHERE order_id = $1
-      ORDER BY created_at ASC`,
+      ORDER BY label_type, created_at ASC`,
       [orderId]
     );
+    
+    // Separate outbound and return tracking numbers
+    const trackingNumbers = allTrackingNumbers.filter(tn => tn.labelType !== 'return');
+    const returnLabels = allTrackingNumbers.filter(tn => tn.labelType === 'return');
 
     if (!order) {
       return NextResponse.json(
@@ -106,12 +113,23 @@ export async function GET(
 
     const orderWithItems: OrderWithItems = {
       ...order,
+      returnCost: order.returnCost || null,
       trackingNumbers: trackingNumbers.map(tn => ({
         id: tn.id,
         trackingNumber: tn.trackingNumber,
         carrier: tn.carrier,
         status: tn.status,
         shippoTransactionId: tn.shippoTransactionId,
+        labelType: (tn.labelType || 'outbound') as 'outbound' | 'return',
+        createdAt: tn.createdAt,
+      })),
+      returnLabels: returnLabels.map(tn => ({
+        id: tn.id,
+        trackingNumber: tn.trackingNumber,
+        carrier: tn.carrier,
+        status: tn.status,
+        shippoTransactionId: tn.shippoTransactionId,
+        labelType: 'return' as const,
         createdAt: tn.createdAt,
       })),
       totalCogs,

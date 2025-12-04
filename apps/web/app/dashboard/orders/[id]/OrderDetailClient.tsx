@@ -239,7 +239,7 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
           )}
 
           {/* Shippo Shipping Costs */}
-          {(order.shippingCostActual !== null || order.trackingNumber) && (
+          {(order.shippingCostActual !== null || (order.trackingNumbers && order.trackingNumbers.length > 0)) && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -273,21 +273,71 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                       )}
                     </div>
                   )}
-                  {order.trackingNumber && (
+                  {order.trackingNumbers && order.trackingNumbers.length > 0 && (
                     <div className="pt-3 border-t">
-                      <div className="text-xs text-muted-foreground mb-1">Tracking Number</div>
-                      <div className="flex items-center gap-2">
-                        <CopyableText value={order.trackingNumber}>
-                          <span className="font-mono text-sm">{order.trackingNumber}</span>
-                        </CopyableText>
-                        <a
-                          href={`https://goshippo.com/tracking/${order.trackingNumber}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-primary hover:underline flex items-center gap-1 text-xs"
-                        >
-                          Track <ExternalLink className="h-3 w-3" />
-                        </a>
+                      <div className="text-xs text-muted-foreground mb-2">Tracking Numbers</div>
+                      <div className="space-y-2">
+                        {order.trackingNumbers.map((tn) => (
+                          <div key={tn.id} className="flex items-center gap-2">
+                            <CopyableText value={tn.trackingNumber}>
+                              <span className="font-mono text-sm">{tn.trackingNumber}</span>
+                            </CopyableText>
+                            <a
+                              href={`https://goshippo.com/tracking/${tn.trackingNumber}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline flex items-center gap-1 text-xs"
+                            >
+                              Track <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Return Labels */}
+          {(order.returnCost !== null || (order.returnLabels && order.returnLabels.length > 0)) && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Truck className="h-5 w-5" />
+                  Return Labels
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {order.returnCost !== null && order.returnCost > 0 && (
+                    <div>
+                      <div className="text-xs text-muted-foreground mb-1">Return Cost</div>
+                      <div className="text-lg font-semibold text-red-600">
+                        {formatCurrency(order.returnCost)}
+                      </div>
+                    </div>
+                  )}
+                  {order.returnLabels && order.returnLabels.length > 0 && (
+                    <div className={order.returnCost !== null && order.returnCost > 0 ? "pt-3 border-t" : ""}>
+                      <div className="text-xs text-muted-foreground mb-2">Return Tracking Numbers</div>
+                      <div className="space-y-2">
+                        {order.returnLabels.map((tn) => (
+                          <div key={tn.id} className="flex items-center gap-2">
+                            <CopyableText value={tn.trackingNumber}>
+                              <span className="font-mono text-sm">{tn.trackingNumber}</span>
+                            </CopyableText>
+                            <a
+                              href={`https://goshippo.com/tracking/${tn.trackingNumber}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline flex items-center gap-1 text-xs"
+                            >
+                              Track <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   )}

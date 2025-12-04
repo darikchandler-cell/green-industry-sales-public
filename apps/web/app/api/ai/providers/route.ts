@@ -294,7 +294,50 @@ async function checkOpenAI(): Promise<{ available: boolean; error?: string }> {
     };
   }
   
-  console.log(`Testing OpenAI API with key from ${keySource}`);
+  // Trim whitespace and remove quotes from key
+  const originalKey = apiKey;
+  apiKey = apiKey.trim();
+  
+  // Remove surrounding quotes if present (common issue in .env files)
+  if ((apiKey.startsWith('"') && apiKey.endsWith('"')) || 
+      (apiKey.startsWith("'") && apiKey.endsWith("'"))) {
+    apiKey = apiKey.slice(1, -1).trim();
+    console.warn(`OpenAI key from ${keySource} had quotes removed`);
+  }
+  
+  if (!apiKey) {
+    return {
+      available: false,
+      error: 'OpenAI API key is empty after trimming whitespace and quotes',
+    };
+  }
+  
+  // Validate key format
+  if (!apiKey.startsWith('sk-')) {
+    const firstChars = apiKey.substring(0, Math.min(20, apiKey.length));
+    const preview = apiKey.length > 11 ? `${apiKey.substring(0, 7)}...${apiKey.substring(apiKey.length - 4)}` : firstChars;
+    return {
+      available: false,
+      error: `Invalid OpenAI API key format (does not start with "sk-"). First characters: "${firstChars}". Preview: ${preview}`,
+    };
+  }
+  
+  if (apiKey.length < 20) {
+    const preview = apiKey.length > 11 ? `${apiKey.substring(0, 7)}...${apiKey.substring(apiKey.length - 4)}` : '***';
+    return {
+      available: false,
+      error: `OpenAI API key is too short (${apiKey.length} chars, expected 50+). Preview: ${preview}`,
+    };
+  }
+  
+  // Log if whitespace was trimmed
+  if (originalKey !== apiKey) {
+    const preview = apiKey.length > 11 ? `${apiKey.substring(0, 7)}...${apiKey.substring(apiKey.length - 4)}` : '***';
+    console.warn(`OpenAI key from ${keySource} had whitespace trimmed. Preview: ${preview}`);
+  } else {
+    const preview = apiKey.length > 11 ? `${apiKey.substring(0, 7)}...${apiKey.substring(apiKey.length - 4)}` : '***';
+    console.log(`Testing OpenAI API with key from ${keySource}. Preview: ${preview}`);
+  }
 
   try {
     // Test OpenAI API
@@ -312,16 +355,19 @@ async function checkOpenAI(): Promise<{ available: boolean; error?: string }> {
     });
 
     if (response.status === 401) {
+      const preview = apiKey.length > 11 ? `${apiKey.substring(0, 7)}...${apiKey.substring(apiKey.length - 4)}` : '***';
       return {
         available: false,
-        error: 'Invalid API key',
+        error: `Invalid API key (401 Unauthorized). Key source: ${keySource}, Preview: ${preview}, Length: ${apiKey.length}. Please verify the key is correct and has not expired.`,
       };
     }
 
     if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      const errorMessage = errorData.error?.message || errorData.message || response.statusText;
       return {
         available: false,
-        error: `OpenAI API returned status ${response.status}`,
+        error: `OpenAI API returned status ${response.status}: ${errorMessage}`,
       };
     }
 
@@ -459,7 +505,8 @@ export async function GET() {
       }
     } catch {}
     
-    if (groqStatus.available || hasGroqCredentials) {
+    // Only show Groq if credentials are configured (don't show if no credentials at all)
+    if (hasGroqCredentials) {
       providers.push({
         id: 'groq',
         name: PROVIDER_NAMES.groq,

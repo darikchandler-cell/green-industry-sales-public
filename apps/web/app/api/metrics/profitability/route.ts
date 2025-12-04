@@ -13,6 +13,17 @@ const querySchema = z.object({
   to: z.string(),
 });
 
+// Helper to safely query optional tables
+async function safeQuery<T>(sql: string, params: unknown[]): Promise<T[]> {
+  try {
+    return await query<T>(sql, params);
+  } catch (error) {
+    // Log but don't fail - table might not exist
+    console.warn('Optional query failed (table may not exist):', error);
+    return [];
+  }
+}
+
 export async function GET(request: NextRequest) {
   const authResponse = await protectAPI(request);
   if (authResponse) return authResponse;
@@ -25,10 +36,10 @@ export async function GET(request: NextRequest) {
     const toDate = new Date(params.to);
     toDate.setHours(23, 59, 59, 999);
 
-    // Get comprehensive profitability metrics with COGS and ad spend
+    // Main metrics query - uses only core tables that always exist
+    // COGS uses sku_catalog.cost_of_goods as fallback if function doesn't exist
     const metrics = await query<{
       revenue: string;
-      custom_orders_revenue: string;
       cogs: string;
       gross_profit: string;
       shipping_cost: string;
@@ -36,48 +47,66 @@ export async function GET(request: NextRequest) {
       shipping_profit: string;
       tax: string;
       discount: string;
-      total_revenue: string;
-      margin_dollars: string;
-      ad_spend: string;
+      platform_fees: string;
     }>(
       `SELECT
         COALESCE(SUM(oi.line_total), 0) as revenue,
-        COALESCE((
-          SELECT SUM(total_customer_paid)
-          FROM custom_orders
-          WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
-        ), 0) as custom_orders_revenue,
         COALESCE(SUM(
-          get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
+          COALESCE(sc.cost_of_goods, 0) * oi.quantity
         ), 0) as cogs,
         COALESCE(SUM(oi.line_total) - SUM(
-          get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
+          COALESCE(sc.cost_of_goods, 0) * oi.quantity
         ), 0) as gross_profit,
         COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,
         COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,
         COALESCE(SUM(COALESCE(o.shipping_profit, 0)), 0) as shipping_profit,
         COALESCE(SUM(COALESCE(o.total_tax, 0)), 0) as tax,
         COALESCE(SUM(COALESCE(o.total_discount, 0)), 0) as discount,
-        COALESCE(SUM(oi.line_total), 0) + COALESCE((
-          SELECT SUM(total_customer_paid)
-          FROM custom_orders
-          WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
-        ), 0) as total_revenue,
-        COALESCE((
-          SELECT SUM(spend)
-          FROM google_ads_spend
-          WHERE date >= $1::date AND date <= $2::date
-        ), 0) as ad_spend
+        COALESCE(SUM(
+          CASE 
+            WHEN s.platform IN ('walmart', 'amazon') THEN oi.line_total * 0.15
+            ELSE 0
+          END
+        ), 0) as platform_fees
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
+      JOIN stores s ON s.id = o.store_id
+      LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
-        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')`,
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
       [fromDate, toDate]
     );
 
+    // Try to get custom orders revenue (optional table)
+    const customOrdersResult = await safeQuery<{ total: string }>(
+      `SELECT COALESCE(SUM(total_customer_paid), 0) as total
+       FROM custom_orders
+       WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'`,
+      [fromDate, toDate]
+    );
+    const customOrdersRevenue = parseFloat(customOrdersResult[0]?.total || '0');
+
+    // Try to get ad spend (optional table)
+    const adSpendResult = await safeQuery<{ total: string }>(
+      `SELECT COALESCE(SUM(spend), 0) as total
+       FROM google_ads_spend
+       WHERE date >= $1::date AND date <= $2::date`,
+      [fromDate, toDate]
+    );
+    const adSpend = parseFloat(adSpendResult[0]?.total || '0');
+
+    // Try to get return costs (optional column from migration)
+    const returnCostResult = await safeQuery<{ total: string }>(
+      `SELECT COALESCE(SUM(COALESCE(return_cost, 0)), 0) as total
+       FROM orders
+       WHERE placed_at >= $1 AND placed_at <= $2
+         AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
+      [fromDate, toDate]
+    );
+    const returnCost = parseFloat(returnCostResult[0]?.total || '0');
+
     const row = metrics[0] || {};
     const revenue = parseFloat(row.revenue || '0');
-    const customOrdersRevenue = parseFloat(row.custom_orders_revenue || '0');
     const totalRevenue = revenue + customOrdersRevenue;
     const cogs = parseFloat(row.cogs || '0');
     const grossProfit = parseFloat(row.gross_profit || '0');
@@ -86,10 +115,12 @@ export async function GET(request: NextRequest) {
     const shippingProfit = parseFloat(row.shipping_profit || '0');
     const tax = parseFloat(row.tax || '0');
     const discount = parseFloat(row.discount || '0');
-    const adSpend = parseFloat(row.ad_spend || '0');
+    const platformFees = parseFloat(row.platform_fees || '0');
+    // returnCost is fetched separately above as an optional column
     
-    // Margin = Gross Profit + Shipping Profit + Custom Orders (no COGS)
-    const marginDollars = grossProfit + shippingProfit + customOrdersRevenue;
+    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees + Custom Orders (no COGS)
+    // Platform fees (15% for Walmart/Amazon) and return costs are expenses that reduce margin
+    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees + customOrdersRevenue;
     const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
     const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
     
@@ -110,9 +141,12 @@ export async function GET(request: NextRequest) {
         cogs,
         grossProfit,
         grossProfitPercent,
+        platformFees,
         marginDollars,
         marginPercent,
         shippingCost,
+        returnCost,
+        totalShippingCosts: shippingCost + returnCost,
         shippingRevenue,
         shippingProfit,
         shippingProfitPercent: shippingRevenue > 0 ? (shippingProfit / shippingRevenue) * 100 : 0,

@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get regular orders summary
+    // Get regular orders summary (exclude refunded/cancelled)
     const regularSummary = await query<{
       revenue: string;
       tax: string;
@@ -51,7 +51,8 @@ export async function GET(request: NextRequest) {
         COALESCE(SUM(shipping_profit), 0) as shipping_profit,
         COUNT(*) as orders
       FROM orders
-      WHERE placed_at >= $1 AND placed_at <= $2`,
+      WHERE placed_at >= $1 AND placed_at <= $2
+        AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
       [fromDate, toDate]
     );
 
@@ -68,7 +69,7 @@ export async function GET(request: NextRequest) {
       [fromDate, toDate]
     );
 
-    // Get units sold from regular orders
+    // Get units sold from regular orders (exclude refunded/cancelled)
     const unitsSummary = await query<{
       units: string;
     }>(
@@ -76,7 +77,8 @@ export async function GET(request: NextRequest) {
         COALESCE(SUM(oi.quantity), 0) as units
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
-      WHERE o.placed_at >= $1 AND o.placed_at <= $2`,
+      WHERE o.placed_at >= $1 AND o.placed_at <= $2
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
       [fromDate, toDate]
     );
 

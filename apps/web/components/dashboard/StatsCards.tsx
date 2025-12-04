@@ -26,10 +26,15 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
     return new Intl.NumberFormat('en-US').format(value);
   };
 
+  // Check if we have ANY data - if so, show it even while loading
+  const hasData = revenue !== undefined || profit !== undefined || 
+                  unitsSold !== undefined || orders !== undefined;
+
   const stats = [
     {
       title: 'Total Revenue',
       value: revenue !== undefined ? formatCurrency(revenue) : '—',
+      hasValue: revenue !== undefined,
       icon: DollarSign,
       gradient: 'from-emerald-500 to-teal-600',
       bgGradient: 'from-emerald-500/10 to-teal-600/10',
@@ -38,6 +43,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
     {
       title: 'Gross Profit',
       value: profit !== undefined ? formatCurrency(profit) : '—',
+      hasValue: profit !== undefined,
       icon: TrendingUp,
       gradient: 'from-green-500 to-emerald-600',
       bgGradient: 'from-green-500/10 to-emerald-600/10',
@@ -46,6 +52,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
     {
       title: 'Units Sold',
       value: unitsSold !== undefined ? formatNumber(unitsSold) : '—',
+      hasValue: unitsSold !== undefined,
       icon: Package,
       gradient: 'from-teal-500 to-cyan-600',
       bgGradient: 'from-teal-500/10 to-cyan-600/10',
@@ -54,6 +61,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
     {
       title: 'Total Orders',
       value: orders !== undefined ? formatNumber(orders) : '—',
+      hasValue: orders !== undefined,
       icon: ShoppingCart,
       gradient: 'from-lime-500 to-green-600',
       bgGradient: 'from-lime-500/10 to-green-600/10',
@@ -61,7 +69,8 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
     },
   ];
 
-  if (loading) {
+  // Only show full skeleton state if loading AND we have NO data at all
+  if (loading && !hasData) {
     return (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {stats.map((stat) => (

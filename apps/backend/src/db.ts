@@ -319,6 +319,7 @@ export async function upsertOrderTrackingNumbers(
     carrier?: string;
     status?: string;
     shippoTransactionId?: string;
+    labelType?: 'outbound' | 'return';
   }>
 ): Promise<void> {
   if (trackingNumbers.length === 0) return;
@@ -332,16 +333,44 @@ export async function upsertOrderTrackingNumbers(
   // Insert new tracking numbers
   for (const tn of trackingNumbers) {
     await query(
-      `INSERT INTO order_tracking_numbers (order_id, tracking_number, carrier, status, shippo_transaction_id)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO order_tracking_numbers (order_id, tracking_number, carrier, status, shippo_transaction_id, label_type)
+       VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (order_id, tracking_number) DO UPDATE
        SET carrier = EXCLUDED.carrier,
            status = EXCLUDED.status,
            shippo_transaction_id = EXCLUDED.shippo_transaction_id,
+           label_type = EXCLUDED.label_type,
            updated_at = NOW()`,
-      [orderId, tn.trackingNumber, tn.carrier || null, tn.status || null, tn.shippoTransactionId || null]
+      [
+        orderId, 
+        tn.trackingNumber, 
+        tn.carrier || null, 
+        tn.status || null, 
+        tn.shippoTransactionId || null,
+        tn.labelType || 'outbound'
+      ]
     );
   }
+}
+
+/**
+ * Get return labels for an order
+ */
+export async function getOrderReturnLabels(orderId: number): Promise<Array<{
+  id: number;
+  trackingNumber: string;
+  carrier: string | null;
+  status: string | null;
+  shippoTransactionId: string | null;
+  createdAt: Date;
+}>> {
+  return await query(
+    `SELECT id, tracking_number, carrier, status, shippo_transaction_id, created_at
+     FROM order_tracking_numbers
+     WHERE order_id = $1 AND label_type = 'return'
+     ORDER BY created_at ASC`,
+    [orderId]
+  );
 }
 
 /**
@@ -367,6 +396,7 @@ export async function getOrderTrackingNumbers(orderId: number): Promise<Array<{
 /**
  * Update shipping cost from Shippo for an order
  * Also stores multiple tracking numbers in the order_tracking_numbers table
+ * Now handles separate outbound and return costs
  */
 export async function updateOrderShippingCost(
   orderId: number,
@@ -378,17 +408,20 @@ export async function updateOrderShippingCost(
     carrier?: string;
     status?: string;
     shippoTransactionId?: string;
-  }> | null
+    labelType?: 'outbound' | 'return';
+  }> | null,
+  returnCost?: number | null
 ): Promise<void> {
-  // Update the order with shipping cost and credential
+  // Update the order with shipping cost, return cost, and credential
   await query(
     `UPDATE orders
      SET shipping_cost_actual = $1,
          shipping_profit = $2,
+         return_cost = $5,
          shippo_credential_id = $4,
          updated_row_at = NOW()
      WHERE id = $3`,
-    [shippingCostActual, shippingProfit, orderId, shippoCredentialId || null]
+    [shippingCostActual, shippingProfit, orderId, shippoCredentialId || null, returnCost || null]
   );
   
   // Store tracking numbers in the separate table

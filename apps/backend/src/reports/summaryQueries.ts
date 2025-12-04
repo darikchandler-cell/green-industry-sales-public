@@ -16,7 +16,9 @@ export interface SalesMetrics {
   grossProfitPercent: number;
   marginDollars: number; // Gross profit including shipping profit
   marginPercent: number; // Margin % including shipping profit
-  shippingCost: number; // Total actual shipping costs
+  shippingCost: number; // Total actual outbound shipping costs
+  returnCost: number; // Total return label costs
+  totalShippingCosts: number; // shippingCost + returnCost
   shippingRevenue: number; // Total customer-paid shipping
   shippingProfit: number; // Overpaid shipping (profit)
   adSpend: number; // Google Ads spend
@@ -91,8 +93,10 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     custom_orders_revenue: string;
     gross_profit: string;
     shipping_cost: string;
+    return_cost: string;
     shipping_revenue: string;
     shipping_profit: string;
+    platform_fees: string;
     units_sold: string;
     order_count: string;
     custom_order_count: string;
@@ -114,8 +118,16 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
         get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
       ), 0) as gross_profit,
       COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,
+      COALESCE(SUM(COALESCE(o.return_cost, 0)), 0) as return_cost,
       COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,
       COALESCE(SUM(COALESCE(o.shipping_profit, 0)), 0) as shipping_profit,
+      -- Platform fees: 15% for Walmart and Amazon orders
+      COALESCE(SUM(
+        CASE 
+          WHEN s.platform IN ('walmart', 'amazon') THEN oi.line_total * 0.15
+          ELSE 0
+        END
+      ), 0) as platform_fees,
       COALESCE(SUM(oi.quantity), 0) as units_sold,
       COUNT(DISTINCT o.id) as order_count,
       COALESCE((
@@ -149,9 +161,10 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
       ), 0) as ad_spend
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
+    JOIN stores s ON s.id = o.store_id
     WHERE o.placed_at >= $1::date
       AND o.placed_at <= $2::date
-      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')`,
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
     [from, to]
   );
   
@@ -161,14 +174,19 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   const totalRevenue = revenue + customOrdersRevenue;
   const grossProfit = parseFloat(row?.gross_profit || '0');
   const shippingCost = parseFloat(row?.shipping_cost || '0');
+  const returnCost = parseFloat(row?.return_cost || '0');
   const shippingRevenue = parseFloat(row?.shipping_revenue || '0');
   const shippingProfit = parseFloat(row?.shipping_profit || '0');
+  const platformFees = parseFloat(row?.platform_fees || '0');
   const adSpend = parseFloat(row?.ad_spend || '0');
   
-  // Margin = Gross Profit + Shipping Profit
-  // (Product profit + overpaid shipping)
+  // Total shipping costs = outbound shipping + return costs
+  const totalShippingCosts = shippingCost + returnCost;
+  
+  // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees
+  // Platform fees (15% for Walmart/Amazon) and return costs reduce margin
   // Note: Custom orders don't have COGS, so they're pure revenue
-  const marginDollars = grossProfit + shippingProfit + customOrdersRevenue;
+  const marginDollars = grossProfit + shippingProfit - returnCost - platformFees + customOrdersRevenue;
   const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
   const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
   
@@ -186,9 +204,12 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     totalRevenue,
     grossProfit,
     grossProfitPercent,
+    platformFees,
     marginDollars,
     marginPercent,
     shippingCost,
+    returnCost,
+    totalShippingCosts: shippingCost + returnCost,
     shippingRevenue,
     shippingProfit,
     adSpend,

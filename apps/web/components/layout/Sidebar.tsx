@@ -21,6 +21,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Info,
+  UserCircle,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -37,8 +38,8 @@ const navigation = [
   { name: 'Logs', href: '/dashboard/logs', icon: Activity },
   { name: 'AI Chat', href: '/dashboard/ai-chat', icon: MessageSquare },
   { name: 'SKU Aliases', href: '/dashboard/sku-aliases', icon: FileText },
-  { name: 'Settings', href: '/dashboard/settings', icon: Settings },
-  { name: 'Credentials', href: '/dashboard/credentials', icon: Key },
+  { name: 'Account', href: '/dashboard/settings', icon: UserCircle },
+  { name: 'Settings', href: '/dashboard/credentials', icon: Settings },
 ];
 
 export function Sidebar() {

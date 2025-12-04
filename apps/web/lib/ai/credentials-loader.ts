@@ -57,22 +57,48 @@ export async function loadAICredentialsFromDB(): Promise<{
         const decrypted = await decryptCredentials(cred.encrypted_data);
         const apiKey = decrypted.apiKey as string | undefined;
         
+        // Trim whitespace and remove quotes from API keys
+        let trimmedKey = apiKey?.trim();
+        
+        // Remove surrounding quotes if present (single or double)
+        if (trimmedKey && ((trimmedKey.startsWith('"') && trimmedKey.endsWith('"')) || 
+            (trimmedKey.startsWith("'") && trimmedKey.endsWith("'")))) {
+          trimmedKey = trimmedKey.slice(1, -1).trim();
+          console.warn(`${cred.provider_type} key from database had quotes removed`);
+        }
+        
+        // Validate OpenAI key format if it's OpenAI
+        if (cred.provider_type === 'openai' && trimmedKey) {
+          if (!trimmedKey.startsWith('sk-')) {
+            const firstChars = trimmedKey.substring(0, Math.min(20, trimmedKey.length));
+            console.warn(`OpenAI key from database does not start with "sk-" (invalid format). First characters: "${firstChars}"`);
+          }
+          if (trimmedKey.length < 20) {
+            console.warn(`OpenAI key from database is too short (${trimmedKey.length} chars). Preview: ${trimmedKey.length > 11 ? `${trimmedKey.substring(0, 7)}...${trimmedKey.substring(trimmedKey.length - 4)}` : '***'}`);
+          }
+          if (apiKey !== trimmedKey) {
+            console.warn(`OpenAI key from database had whitespace/quotes removed. Original length: ${apiKey.length}, Cleaned length: ${trimmedKey.length}`);
+          }
+        }
+        
         switch (cred.provider_type) {
           case 'openai':
-            result.openaiApiKey = apiKey;
+            result.openaiApiKey = trimmedKey || undefined;
             break;
           case 'groq':
-            result.groqApiKey = apiKey;
+            result.groqApiKey = trimmedKey || undefined;
             break;
           case 'huggingface':
-            result.huggingfaceApiKey = apiKey;
+            result.huggingfaceApiKey = trimmedKey || undefined;
             break;
           case 'gemini':
-            result.geminiApiKey = apiKey;
+            result.geminiApiKey = trimmedKey || undefined;
             break;
         }
       } catch (decryptError) {
         console.error(`Error decrypting ${cred.provider_type} credential:`, decryptError);
+        // Clear cache on decryption error to force reload
+        cachedCredentials = null;
       }
     }
 
@@ -93,10 +119,23 @@ export async function getAPIKey(provider: 'openai' | 'groq' | 'huggingface' | 'g
                  process.env[provider === 'huggingface' ? 'HUGGINGFACE_API_KEY' : `${provider.toUpperCase()}_API_KEY`];
   
   if (envKey) {
-    return envKey;
+    // Trim whitespace and remove quotes from env key
+    let trimmed = envKey.trim();
+    
+    // Remove surrounding quotes if present (common issue in .env files)
+    if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || 
+        (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+      trimmed = trimmed.slice(1, -1).trim();
+      console.warn(`${provider.toUpperCase()}_API_KEY from environment had quotes removed`);
+    }
+    
+    if (trimmed !== envKey) {
+      console.warn(`${provider.toUpperCase()}_API_KEY from environment had whitespace/quotes removed`);
+    }
+    return trimmed || undefined;
   }
 
-  // Then check database
+  // Then check database (already trimmed in loadAICredentialsFromDB)
   const dbCredentials = await loadAICredentialsFromDB();
   
   switch (provider) {

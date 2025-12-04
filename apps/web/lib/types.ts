@@ -108,6 +108,7 @@ export interface Order {
   totalDiscount: number | null;
   shippingCostActual: number | null;
   shippingProfit: number | null;
+  returnCost: number | null;
   trackingNumber: string | null;
   shippoCredentialId: number | null;
   customerEmail: string | null;
@@ -143,12 +144,14 @@ export interface TrackingNumber {
   carrier: string | null;
   status: string | null;
   shippoTransactionId: string | null;
+  labelType?: 'outbound' | 'return';
   createdAt: Date;
 }
 
 export interface OrderWithItems extends Order {
   items: OrderItem[];
   trackingNumbers?: TrackingNumber[];
+  returnLabels?: TrackingNumber[];
 }
 
 // Custom Order Models (Stripe)

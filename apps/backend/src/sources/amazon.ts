@@ -88,6 +88,14 @@ async function getLWAToken(
   }
   
   const data = await response.json() as LWATokenResponse;
+  
+  // Log token info for debugging (first 20 chars only for security)
+  console.log('✅ LWA token obtained:', {
+    tokenType: data.token_type,
+    expiresIn: data.expires_in,
+    tokenPreview: data.access_token.substring(0, 20) + '...',
+  });
+  
   return data.access_token;
 }
 
@@ -123,19 +131,100 @@ function getSPApiEndpoint(region: string): string {
 }
 
 /**
- * Create SP-API request headers
+ * Create SP-API request headers with optional AWS Signature V4 signing
  * 
- * SP-API requires x-amz-access-token header.
- * Per Amazon SP-API specification, we include standard headers.
+ * If AWS credentials are provided, uses AWS Signature V4 signing (preferred).
+ * Otherwise, falls back to LWA token only.
  */
-function createRequestHeaders(accessToken: string): Record<string, string> {
-  return {
+async function createRequestHeaders(
+  accessToken: string,
+  url: URL,
+  method: string = 'GET',
+  awsAccessKeyId?: string,
+  awsSecretAccessKey?: string,
+  awsRegion?: string
+): Promise<Record<string, string>> {
+  const baseHeaders: Record<string, string> = {
     'x-amz-access-token': accessToken,
-    'Authorization': `Bearer ${accessToken}`, // Include both headers for compatibility
     'Content-Type': 'application/json',
-    'Accept': 'application/json',
-    'User-Agent': 'SalesDataSync/1.0 (Language=TypeScript)',
   };
+  
+  // If IAM credentials are available, use AWS Signature V4 signing
+  if (awsAccessKeyId && awsSecretAccessKey && awsRegion) {
+    try {
+      // Use aws4 package (same as working app)
+      const { createRequire } = await import('module');
+      const require = createRequire(import.meta.url);
+      const aws4 = require('aws4');
+      
+      // Prepare request for AWS Signature V4 signing (matching working app format exactly)
+      // Note: aws4 expects 'host' (not hostname) and 'path' (includes query string)
+      // Don't set Host header - aws4 will set it automatically
+      // Ensure path starts with / and includes query string
+      const path = url.pathname + url.search;
+      
+      // Headers must be lowercase for AWS Signature V4 canonical headers
+      // x-amz-access-token is case-sensitive and must be lowercase
+      const request = {
+        host: url.hostname,
+        method: method,
+        path: path.startsWith('/') ? path : '/' + path,
+        headers: {
+          'x-amz-access-token': accessToken,  // Must be lowercase
+          'content-type': 'application/json',  // Lowercase for signing
+        },
+      };
+      
+      // Log request before signing
+      console.log('📝 Request before signing:', {
+        host: request.host,
+        method: request.method,
+        path: request.path,
+        headers: Object.keys(request.headers),
+      });
+      
+      // Sign the request with AWS Signature V4
+      // aws4.sign modifies the request object in place and returns it
+      const signedRequest = aws4.sign(request, {
+        accessKeyId: awsAccessKeyId,
+        secretAccessKey: awsSecretAccessKey,
+        region: awsRegion,
+        service: 'execute-api',
+      });
+      
+      // Log signed headers for debugging (excluding sensitive values)
+      const headerKeys = Object.keys(signedRequest.headers || {});
+      console.log('✅ AWS Signature V4 signing successful');
+      console.log(`   Region: ${awsRegion}`);
+      console.log(`   Service: execute-api`);
+      console.log(`   Signed headers: ${headerKeys.join(', ')}`);
+      if (signedRequest.headers?.['Authorization']) {
+        console.log(`   Authorization: ${signedRequest.headers['Authorization'].substring(0, 50)}...`);
+      }
+      if (signedRequest.headers?.['X-Amz-Date']) {
+        console.log(`   X-Amz-Date: ${signedRequest.headers['X-Amz-Date']}`);
+      }
+      if (signedRequest.headers?.['Host']) {
+        console.log(`   Host: ${signedRequest.headers['Host']}`);
+      }
+      
+      // Return signed headers exactly as aws4 provides them
+      // aws4 modifies the request object in place, so signedRequest.headers is the same as request.headers
+      // Create a clean copy to avoid any reference issues
+      const finalHeaders: Record<string, string> = {};
+      for (const [key, value] of Object.entries(signedRequest.headers || {})) {
+        finalHeaders[key] = value as string;
+      }
+      return finalHeaders;
+    } catch (error) {
+      // If signing fails, fall back to LWA token only
+      console.warn('⚠️  AWS Signature V4 signing failed, falling back to LWA token only:', error);
+      return baseHeaders;
+    }
+  }
+  
+  // Fallback: LWA token only (may work for some endpoints)
+  return baseHeaders;
 }
 
 /**
@@ -146,7 +235,9 @@ async function fetchAmazonOrdersPage(
   accessToken: string,
   createdAfter?: Date,
   createdBefore?: Date,
-  nextToken?: string
+  nextToken?: string,
+  awsAccessKeyId?: string,
+  awsSecretAccessKey?: string
 ): Promise<{ orders: AmazonOrder[]; nextToken?: string }> {
   const log = logger.child({ store: store.code, platform: 'amazon', operation: 'fetchOrdersPage' });
   
@@ -166,6 +257,7 @@ async function fetchAmazonOrdersPage(
     url.searchParams.set('NextToken', nextToken);
   } else {
     // Initial request - set date filters and page size
+    // Note: CreatedAfter is optional but recommended for incremental syncs
     if (createdAfter) {
       url.searchParams.set('CreatedAfter', createdAfter.toISOString());
     }
@@ -175,13 +267,35 @@ async function fetchAmazonOrdersPage(
     url.searchParams.set('MaxResultsPerPage', '100');
   }
   
-  // Create request headers (SP-API no longer requires AWS Signature V4 as of Oct 2023)
-  const headers = createRequestHeaders(accessToken);
+  // Log URL for debugging
+  console.log(`🔗 Final URL: ${url.toString()}`);
+  
+  // Map geographic code to AWS region for signing
+  // For signing, we need AWS region (e.g., us-west-2), not geographic code (e.g., na)
+  // Use the store's configured region if it's an AWS region (e.g., us-west-2)
+  // Otherwise map geographic code to a default AWS region
+  const awsRegion = region.includes('-') ? region : 
+    (region === 'na' ? 'us-west-2' :  // Use us-west-2 for na (matching working app)
+     region === 'eu' ? 'eu-west-1' : 
+     region === 'fe' ? 'ap-southeast-1' : 'us-west-2');
+  
+  // Create request headers with AWS Signature V4 if credentials available
+  const useSignatureV4 = !!(awsAccessKeyId && awsSecretAccessKey);
+  const headers = await createRequestHeaders(
+    accessToken,
+    url,
+    'GET',
+    awsAccessKeyId,
+    awsSecretAccessKey,
+    awsRegion
+  );
   
   log.debug('Making Amazon SP-API request', {
     url: url.toString(),
     method: 'GET',
     hasNextToken: !!nextToken,
+    useSignatureV4,
+    hasAwsCredentials: useSignatureV4,
   });
   
   const response = await fetch(url.toString(), {
@@ -224,7 +338,9 @@ async function fetchAmazonOrdersPage(
 async function fetchAmazonOrderItems(
   store: StoreAmazonConfig,
   accessToken: string,
-  orderId: string
+  orderId: string,
+  awsAccessKeyId?: string,
+  awsSecretAccessKey?: string
 ): Promise<AmazonOrder['OrderItems']> {
   // Use the same region as the orders endpoint
   const region = store.region || 'na';
@@ -233,8 +349,22 @@ async function fetchAmazonOrderItems(
     `${baseUrl}/orders/v0/orders/${orderId}/orderItems`
   );
   
-  // Create request headers (SP-API no longer requires AWS Signature V4 as of Oct 2023)
-  const headers = createRequestHeaders(accessToken);
+  // Map geographic code to AWS region for signing
+  // Use the store's configured region if it's an AWS region (e.g., us-west-2)
+  const awsRegion = region.includes('-') ? region : 
+    (region === 'na' ? 'us-west-2' :  // Use us-west-2 for na (matching working app)
+     region === 'eu' ? 'eu-west-1' : 
+     region === 'fe' ? 'ap-southeast-1' : 'us-west-2');
+  
+  // Create request headers with AWS Signature V4 if credentials available
+  const headers = await createRequestHeaders(
+    accessToken,
+    url,
+    'GET',
+    awsAccessKeyId,
+    awsSecretAccessKey,
+    awsRegion
+  );
   
   const response = await fetch(url.toString(), {
     method: 'GET',
@@ -272,6 +402,8 @@ export async function fetchOrders(
   const clientId = process.env[`${store.credentialsEnvPrefix}_CLIENT_ID`];
   const clientSecret = process.env[`${store.credentialsEnvPrefix}_CLIENT_SECRET`];
   const refreshToken = process.env[`${store.credentialsEnvPrefix}_REFRESH_TOKEN`];
+  const awsAccessKeyId = process.env[`${store.credentialsEnvPrefix}_AWS_ACCESS_KEY_ID`];
+  const awsSecretAccessKey = process.env[`${store.credentialsEnvPrefix}_AWS_SECRET_ACCESS_KEY`];
   
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error(
@@ -279,6 +411,14 @@ export async function fetchOrders(
       `${store.credentialsEnvPrefix}_CLIENT_SECRET, and ${store.credentialsEnvPrefix}_REFRESH_TOKEN`
     );
   }
+  
+  // Log credential availability
+  const hasAwsCredentials = !!(awsAccessKeyId && awsSecretAccessKey);
+  log.info('Amazon credentials loaded', {
+    hasLwaCredentials: true,
+    hasAwsCredentials,
+    willUseSignatureV4: hasAwsCredentials,
+  });
   
   // Get access token
   const accessToken = await getLWAToken(clientId, clientSecret, refreshToken);
@@ -294,7 +434,9 @@ export async function fetchOrders(
         accessToken, 
         since, 
         until, 
-        nextToken
+        nextToken,
+        awsAccessKeyId,
+        awsSecretAccessKey
       );
       
       if (result.orders.length === 0) {
@@ -306,7 +448,9 @@ export async function fetchOrders(
             const items = await fetchAmazonOrderItems(
               store, 
               accessToken, 
-              order.AmazonOrderId
+              order.AmazonOrderId,
+              awsAccessKeyId,
+              awsSecretAccessKey
             );
             order.OrderItems = items;
           } catch (error) {

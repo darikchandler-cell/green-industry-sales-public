@@ -117,22 +117,33 @@ async function getWalmartToken(
   const contentType = response.headers.get('content-type') || '';
   const responseText = await response.text();
   
+  let accessToken: string | null = null;
+  
   if (contentType.includes('application/xml') || contentType.includes('text/xml') || responseText.trim().startsWith('<')) {
-    // Parse XML response
-    const accessTokenMatch = responseText.match(/<accessToken>([^<]+)<\/accessToken>/);
-    if (accessTokenMatch && accessTokenMatch[1]) {
-      return accessTokenMatch[1];
+    // Parse XML response - try multiple patterns to handle different XML structures
+    const tokenMatch = responseText.match(/<accessToken>([^<]+)<\/accessToken>/i) || 
+                      responseText.match(/<OAuthTokenDTO>[\s\S]*?<accessToken>([^<]+)<\/accessToken>/i);
+    
+    if (tokenMatch && tokenMatch[1]) {
+      accessToken = tokenMatch[1].trim();
     }
-    throw new Error(`Walmart token error: Could not extract accessToken from XML response: ${responseText.substring(0, 200)}`);
   }
   
-  // Try JSON as fallback
-  try {
-    const data = await JSON.parse(responseText) as WalmartTokenResponse;
-    return data.access_token;
-  } catch {
-    throw new Error(`Walmart token error: Could not parse response as JSON or XML: ${responseText.substring(0, 200)}`);
+  // If not found in XML, try JSON format (some versions might return JSON)
+  if (!accessToken && responseText.includes('access_token')) {
+    try {
+      const tokenJson = JSON.parse(responseText);
+      accessToken = tokenJson.access_token || tokenJson.accessToken;
+    } catch {
+      // Not JSON, continue
+    }
   }
+  
+  if (!accessToken) {
+    throw new Error(`Walmart token error: Could not extract accessToken from response: ${responseText.substring(0, 200)}`);
+  }
+  
+  return accessToken;
 }
 
 /**
@@ -154,11 +165,14 @@ async function fetchWalmartOrdersPage(
   if (cursor) {
     url.searchParams.set('nextCursor', cursor);
   } else {
+    // Walmart API expects YYYY-MM-DD format, not full ISO string
     if (createdStartDate) {
-      url.searchParams.set('createdStartDate', createdStartDate.toISOString());
+      const startDateStr = createdStartDate.toISOString().split('T')[0]; // YYYY-MM-DD
+      url.searchParams.set('createdStartDate', startDateStr);
     }
     if (createdEndDate) {
-      url.searchParams.set('createdEndDate', createdEndDate.toISOString());
+      const endDateStr = createdEndDate.toISOString().split('T')[0]; // YYYY-MM-DD
+      url.searchParams.set('createdEndDate', endDateStr);
     }
     url.searchParams.set('limit', '200');
   }
@@ -334,7 +348,7 @@ export async function fetchOrders(
       customerId: null, // Will be set during sync
       externalOrderId: walmartOrder.purchaseOrderId,
       orderNumber: walmartOrder.customerOrderId || walmartOrder.purchaseOrderId,
-      status: 'processing', // Walmart doesn't provide status at order level, default to processing
+      status: 'paid', // Walmart orders are considered paid when received (they charge 15% fee)
       placedAt,
       updatedAt,
       currency: currency || 'USD',

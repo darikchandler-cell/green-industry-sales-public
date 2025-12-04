@@ -30,6 +30,12 @@ async function getMetrics(from: Date, to: Date) {
       COALESCE(SUM(oi.line_total) - SUM(
         get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
       ), 0) as gross_profit,
+      COALESCE(SUM(
+        CASE 
+          WHEN s.platform IN ('walmart', 'amazon') THEN oi.line_total * 0.15
+          ELSE 0
+        END
+      ), 0) as platform_fees,
       COALESCE((
         SELECT SUM(total_customer_paid)
         FROM custom_orders
@@ -37,21 +43,26 @@ async function getMetrics(from: Date, to: Date) {
       ), 0) as custom_revenue
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
+    JOIN stores s ON s.id = o.store_id
     WHERE o.placed_at >= $1 AND o.placed_at <= $2
-      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')`,
-    [from, to]
-  );
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
+      [from, to]
+    );
 
   const row = metrics[0] || {};
   const revenue = parseFloat(row.revenue || '0');
   const customRevenue = parseFloat(row.custom_revenue || '0');
   const totalRevenue = revenue + customRevenue;
+  const grossProfit = parseFloat(row.gross_profit || '0');
+  const platformFees = parseFloat(row.platform_fees || '0');
+  // Net profit after platform fees
+  const netProfit = grossProfit - platformFees + customRevenue;
 
   return {
     revenue: totalRevenue,
     orders: parseInt(row.orders || '0'),
     unitsSold: parseInt(row.units_sold || '0'),
-    grossProfit: parseFloat(row.gross_profit || '0') + customRevenue,
+    grossProfit: netProfit,
   };
 }
 

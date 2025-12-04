@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
-    "create-user": "tsx scripts/create-initial-user.ts"
+    "create-user": "tsx scripts/create-initial-user.ts",
+    "diagnose-openai": "tsx scripts/diagnose-openai-key.ts"
   },
   "dependencies": {
     "@huggingface/inference": "^4.13.4",

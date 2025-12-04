@@ -41,15 +41,18 @@ export async function GET(request: NextRequest) {
     }
 
     // Get revenue and costs
+    // Exclude refunded and cancelled orders from all calculations
     const metrics = await query<{
       revenue: string;
       custom_orders_revenue: string;
       cogs: string;
       shipping_cost: string;
+      return_cost: string;
       shipping_revenue: string;
       shipping_profit: string;
       tax: string;
       discount: string;
+      platform_fees: string;
       ad_spend: string;
       ad_spend_by_store: string;
     }>(
@@ -64,10 +67,18 @@ export async function GET(request: NextRequest) {
           get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
         ), 0) as cogs,
         COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,
+        COALESCE(SUM(COALESCE(o.return_cost, 0)), 0) as return_cost,
         COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,
         COALESCE(SUM(COALESCE(o.shipping_profit, 0)), 0) as shipping_profit,
         COALESCE(SUM(COALESCE(o.total_tax, 0)), 0) as tax,
         COALESCE(SUM(COALESCE(o.total_discount, 0)), 0) as discount,
+        -- Platform fees: 15% for Walmart and Amazon orders
+        COALESCE(SUM(
+          CASE 
+            WHEN s.platform IN ('walmart', 'amazon') THEN oi.line_total * 0.15
+            ELSE 0
+          END
+        ), 0) as platform_fees,
         COALESCE((
           SELECT SUM(gas.spend)
           FROM google_ads_spend gas
@@ -86,7 +97,7 @@ export async function GET(request: NextRequest) {
               JOIN order_items oi2 ON oi2.order_id = o2.id
               WHERE o2.store_id = gas.store_id
                 AND o2.placed_at >= $1 AND o2.placed_at <= $2
-                AND o2.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+                AND o2.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
             )
           ))
           FROM google_ads_spend gas
@@ -97,8 +108,9 @@ export async function GET(request: NextRequest) {
         ), '[]'::json)::text as ad_spend_by_store
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
+      JOIN stores s ON s.id = o.store_id
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
-        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
         ${storeFilter}`,
       queryParams
     );
@@ -109,26 +121,29 @@ export async function GET(request: NextRequest) {
     const totalRevenue = revenue + customOrdersRevenue;
     const cogs = parseFloat(row.cogs || '0');
     const shippingCost = parseFloat(row.shipping_cost || '0');
+    const returnCost = parseFloat(row.return_cost || '0');
     const shippingRevenue = parseFloat(row.shipping_revenue || '0');
     const shippingProfit = parseFloat(row.shipping_profit || '0');
     const tax = parseFloat(row.tax || '0');
     const discount = parseFloat(row.discount || '0');
+    const platformFees = parseFloat(row.platform_fees || '0');
     const adSpend = parseFloat(row.ad_spend || '0');
     
     // Calculate profits
     const grossProfit = totalRevenue - cogs;
     const grossProfitPercent = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
     
-    // Margin = Gross Profit + Shipping Profit (shipping profit is already net)
-    const marginDollars = grossProfit + shippingProfit;
+    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees
+    // Platform fees (15% for Walmart/Amazon) and return costs reduce margin
+    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees;
     const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
     
     // Net Profit = Margin - Ad Spend
     const netProfit = marginDollars - adSpend;
     const netProfitPercent = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
     
-    // Total Costs = COGS + Shipping Cost + Ad Spend
-    const totalCosts = cogs + shippingCost + adSpend;
+    // Total Costs = COGS + Shipping Cost + Return Cost + Platform Fees + Ad Spend
+    const totalCosts = cogs + shippingCost + returnCost + platformFees + adSpend;
     
     // ROI calculations
     const roi = adSpend > 0 ? ((totalRevenue - adSpend) / adSpend) * 100 : 0;
@@ -155,6 +170,9 @@ export async function GET(request: NextRequest) {
         costs: {
           cogs,
           shippingCost,
+          returnCost,
+          platformFees,
+          totalShippingCosts: shippingCost + returnCost,
           adSpend,
           totalCosts,
         },

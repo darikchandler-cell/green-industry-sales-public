@@ -57,6 +57,81 @@ const GROQ_API_KEY = process.env.GROQ_API_KEY;
 const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
 
+/**
+ * Validate and trim an OpenAI API key
+ * Returns the trimmed key and validation info
+ */
+function validateAndTrimOpenAIKey(key: string | undefined, source: string): {
+  key: string | null;
+  isValid: boolean;
+  error?: string;
+  preview: string;
+} {
+  if (!key) {
+    return {
+      key: null,
+      isValid: false,
+      error: 'Key is missing or empty',
+      preview: 'N/A',
+    };
+  }
+
+  // Trim whitespace and remove quotes (common issue in .env files)
+  let trimmed = key.trim();
+  
+  // Remove surrounding quotes if present (single or double)
+  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || 
+      (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+    trimmed = trimmed.slice(1, -1).trim();
+    console.warn(`OpenAI key from ${source} had quotes removed`);
+  }
+
+  if (!trimmed) {
+    return {
+      key: null,
+      isValid: false,
+      error: 'Key is empty after trimming whitespace and quotes',
+      preview: 'N/A',
+    };
+  }
+
+  // Show first few characters for debugging if format is wrong
+  const firstChars = trimmed.substring(0, Math.min(20, trimmed.length));
+  
+  // Validate format (OpenAI keys start with 'sk-' and are typically 50+ chars)
+  if (!trimmed.startsWith('sk-')) {
+    return {
+      key: trimmed,
+      isValid: false,
+      error: `Key does not start with "sk-" (invalid format). First characters: "${firstChars}"`,
+      preview: trimmed.length > 11 ? `${trimmed.substring(0, 7)}...${trimmed.substring(trimmed.length - 4)}` : firstChars,
+    };
+  }
+
+  if (trimmed.length < 20) {
+    return {
+      key: trimmed,
+      isValid: false,
+      error: `Key is too short (${trimmed.length} chars, expected 50+)`,
+      preview: trimmed.length > 11 ? `${trimmed.substring(0, 7)}...${trimmed.substring(trimmed.length - 4)}` : '***',
+    };
+  }
+
+  // Check if original had whitespace or quotes
+  const hadWhitespace = key !== key.trim();
+  const hadQuotes = (key.trim().startsWith('"') && key.trim().endsWith('"')) || 
+                    (key.trim().startsWith("'") && key.trim().endsWith("'"));
+
+  return {
+    key: trimmed,
+    isValid: true,
+    error: hadWhitespace || hadQuotes 
+      ? `Key had ${hadWhitespace ? 'whitespace' : ''}${hadWhitespace && hadQuotes ? ' and ' : ''}${hadQuotes ? 'quotes' : ''} (cleaned)`
+      : undefined,
+    preview: trimmed.length > 11 ? `${trimmed.substring(0, 7)}...${trimmed.substring(trimmed.length - 4)}` : '***',
+  };
+}
+
 // Model defaults per provider
 const DEFAULT_MODELS: Record<AIProvider, string> = {
   ollama: 'llama3',
@@ -86,7 +161,7 @@ ${DATABASE_SCHEMA}
 User Question: ${question}
 
 CRITICAL RULES:
-1. For simple queries (like "how many orders"), use: SELECT COUNT(*) FROM orders (NO aliases needed)
+1. For simple queries (like "how many orders"), use: SELECT COUNT(*) FROM orders (NO aliases needed - NEVER use "FROM orders o")
 2. For revenue queries, ALWAYS calculate from orders.total_gross, NEVER use customers.total_revenue (it may be stale)
 3. For customer revenue, JOIN customers c ON orders.customer_id = c.id, then SUM(orders.total_gross)
 4. ALWAYS filter orders by status: WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
@@ -97,12 +172,15 @@ CRITICAL RULES:
 MANDATORY SQL STRUCTURE:
 - EVERY query MUST start with SELECT
 - EVERY query MUST have a FROM clause that defines the primary table
-- For SIMPLE queries (single table, no joins), do NOT use table aliases. Example: "SELECT COUNT(*) FROM orders"
+- For SIMPLE queries (single table, no joins), NEVER use table aliases. Example: "SELECT COUNT(*) FROM orders" (NOT "SELECT COUNT(*) FROM orders o")
+- If you use an alias like "o" in SELECT (e.g., "o.total_gross"), you MUST define it in FROM: "FROM orders o"
 - For COMPLEX queries (with JOINs), if you use table aliases (like "c" for customers or "o" for orders), they MUST be defined in the FROM or JOIN clause
-- Example simple: "SELECT COUNT(*) FROM orders"
-- Example complex: "SELECT c.id, SUM(o.total_gross) FROM customers c JOIN orders o ON c.id = o.customer_id" - notice "c" and "o" are defined in FROM/JOIN
+- Example simple (CORRECT): "SELECT COUNT(*) FROM orders"
+- Example simple (WRONG): "SELECT COUNT(*) FROM orders o" - don't use alias if not needed
+- Example complex (CORRECT): "SELECT c.id, SUM(o.total_gross) FROM customers c JOIN orders o ON c.id = o.customer_id" - notice "c" and "o" are defined in FROM/JOIN
 - NEVER reference a table alias that hasn't been defined in FROM or JOIN
 - Always use proper JOIN syntax: FROM table1 alias1 JOIN table2 alias2 ON condition
+- If you write "FROM orders o", you MUST use "o" in SELECT/WHERE, OR remove the alias entirely
 
 Generate a valid PostgreSQL SELECT query that answers this question.
 - For simple questions, use direct table names without aliases
@@ -168,8 +246,8 @@ function extractAndValidateSQL(rawResult: string): string {
       
       // Check that FROM/JOIN clauses define all used aliases
       // Pattern matches: FROM table_name alias, FROM table_name AS alias, JOIN table_name alias, etc.
-      // More flexible pattern that handles various formats
-      const fromJoinPattern = /(?:FROM|(?:LEFT|RIGHT|INNER|FULL|CROSS)?\s+JOIN)\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s|$|ON)/gi;
+      // More flexible pattern that handles various formats - improved to catch all cases
+      const fromJoinPattern = /(?:FROM|(?:LEFT|RIGHT|INNER|FULL|CROSS)?\s+JOIN)\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s|$|ON|WHERE|GROUP|ORDER|LIMIT|HAVING)/gi;
       const definedAliases = new Set<string>();
       while ((aliasMatch = fromJoinPattern.exec(result)) !== null) {
         if (aliasMatch[1]) {
@@ -178,8 +256,16 @@ function extractAndValidateSQL(rawResult: string): string {
       }
       
       // Also check for table aliases in JOIN ON clauses: JOIN table alias ON alias.column
-      const joinOnPattern = /JOIN\s+[a-z_]+\s+(?:AS\s+)?([a-z])\s+ON/gi;
+      const joinOnPattern = /JOIN\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s+ON|\s+WHERE|\s+GROUP|\s+ORDER|\s+LIMIT|\s+HAVING|$)/gi;
       while ((aliasMatch = joinOnPattern.exec(result)) !== null) {
+        if (aliasMatch[1]) {
+          definedAliases.add(aliasMatch[1].toLowerCase());
+        }
+      }
+      
+      // Also check for FROM table alias pattern more explicitly
+      const fromAliasPattern = /FROM\s+[a-z_]+\s+([a-z])(?:\s|$|WHERE|GROUP|ORDER|LIMIT|HAVING|JOIN)/gi;
+      while ((aliasMatch = fromAliasPattern.exec(result)) !== null) {
         if (aliasMatch[1]) {
           definedAliases.add(aliasMatch[1].toLowerCase());
         }
@@ -393,6 +479,7 @@ async function generateWithGroq(question: string, model: string): Promise<string
 async function generateWithOpenAI(question: string, model: string): Promise<string> {
   // First check environment variable
   let apiKey = OPENAI_API_KEY;
+  let keySource = 'environment';
   
   // If not in env, check database credentials
   if (!apiKey) {
@@ -400,14 +487,33 @@ async function generateWithOpenAI(question: string, model: string): Promise<stri
       const { loadAICredentialsFromDB } = await import('./credentials-loader');
       const credentials = await loadAICredentialsFromDB();
       apiKey = credentials.openaiApiKey;
+      if (apiKey) {
+        keySource = 'database';
+      }
     } catch (error) {
       console.error('Error loading OpenAI credentials from database:', error);
     }
   }
   
-  if (!apiKey) {
-    throw new Error('OpenAI not configured. Set OPENAI_API_KEY in environment or configure credentials in Settings.');
+  // Validate and trim the key
+  const keyValidation = validateAndTrimOpenAIKey(apiKey, keySource);
+  
+  if (!keyValidation.key || !keyValidation.isValid) {
+    const errorMsg = keyValidation.error 
+      ? `OpenAI API key validation failed (${keySource}): ${keyValidation.error}`
+      : 'OpenAI not configured. Set OPENAI_API_KEY in environment or configure credentials in Settings.';
+    throw new Error(errorMsg);
   }
+
+  // Log if whitespace was trimmed
+  if (keyValidation.error) {
+    console.warn(`OpenAI key from ${keySource} had whitespace trimmed. Preview: ${keyValidation.preview}`);
+  } else {
+    console.log(`Using OpenAI key from ${keySource}. Preview: ${keyValidation.preview}`);
+  }
+
+  // Use the validated and trimmed key
+  apiKey = keyValidation.key;
 
   const prompt = buildPrompt(question);
   
@@ -442,7 +548,8 @@ async function generateWithOpenAI(question: string, model: string): Promise<stri
       const errorMessage = errorData.error?.message || errorData.message || response.statusText;
       
       if (response.status === 401) {
-        throw new Error('Invalid OpenAI API key. Please check your OPENAI_API_KEY environment variable.');
+        const errorDetails = `Key source: ${keySource}, Preview: ${keyValidation.preview}, Length: ${apiKey.length}`;
+        throw new Error(`Invalid OpenAI API key (401 Unauthorized). ${errorDetails}. Please verify the key is correct and has not expired.`);
       }
       if (response.status === 429) {
         throw new Error('OpenAI API rate limit exceeded. Please try again later or check your usage limits.');
@@ -546,10 +653,48 @@ export async function generateSQL(question: string, requestedProvider?: string):
   }
   
   // Similar validation for Ollama - if someone sets a Groq model name, use Ollama default
-  if (providerToUse === 'ollama' && (model.includes('llama-3.1') || model.includes('llama-3.2') || model.includes('llama-3.3'))) {
-    // Ollama uses 'llama3' not 'llama-3.1-8b-instant'
+  if (providerToUse === 'ollama' && (model.includes('llama-3.1') || model.includes('llama-3.2') || model.includes('llama-3.3') || model.startsWith('gpt-') || model.startsWith('gemini'))) {
+    // Ollama uses 'llama3' not 'llama-3.1-8b-instant' or OpenAI/Gemini models
     console.warn(`Invalid Ollama model "${model}", using default: ${DEFAULT_MODELS.ollama}`);
     model = DEFAULT_MODELS.ollama;
+  }
+  
+  // Validation for OpenAI - ensure it's a valid OpenAI model
+  if (providerToUse === 'openai') {
+    const validOpenAIModels = [
+      'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-4-0613',
+      'gpt-3.5-turbo', 'gpt-3.5-turbo-16k', 'gpt-3.5-turbo-0613',
+      'o1', 'o1-mini', 'o1-preview',
+    ];
+    
+    const isValidOpenAIModel = validOpenAIModels.some(valid => 
+      model === valid || model.startsWith('gpt-') || model.startsWith('o1')
+    );
+    
+    if (!isValidOpenAIModel) {
+      console.warn(`Invalid OpenAI model "${model}", using default: ${DEFAULT_MODELS.openai}`);
+      model = DEFAULT_MODELS.openai;
+    }
+  }
+  
+  // Validation for Gemini - ensure it's a valid Gemini model
+  if (providerToUse === 'gemini') {
+    const isValidGeminiModel = model.startsWith('gemini') || model.startsWith('models/gemini');
+    
+    if (!isValidGeminiModel) {
+      console.warn(`Invalid Gemini model "${model}", using default: ${DEFAULT_MODELS.gemini}`);
+      model = DEFAULT_MODELS.gemini;
+    }
+  }
+  
+  // Validation for HuggingFace - ensure it looks like a HF model path
+  if (providerToUse === 'huggingface') {
+    const isValidHFModel = model.includes('/') || model.startsWith('meta-llama') || model.startsWith('mistralai');
+    
+    if (!isValidHFModel) {
+      console.warn(`Invalid HuggingFace model "${model}", using default: ${DEFAULT_MODELS.huggingface}`);
+      model = DEFAULT_MODELS.huggingface;
+    }
   }
 
   // Check provider configuration
@@ -687,8 +832,8 @@ export async function generateSQL(question: string, requestedProvider?: string):
     if (usedAliases.size > 0) {
       // Extract defined aliases from FROM/JOIN clauses
       // Pattern matches: FROM table_name alias, FROM table_name AS alias, JOIN table_name alias, etc.
-      // More flexible pattern that handles various formats
-      const fromJoinPattern = /(?:FROM|(?:LEFT|RIGHT|INNER|FULL|CROSS)?\s+JOIN)\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s|$|ON)/gi;
+      // More flexible pattern that handles various formats - improved to catch all cases
+      const fromJoinPattern = /(?:FROM|(?:LEFT|RIGHT|INNER|FULL|CROSS)?\s+JOIN)\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s|$|ON|WHERE|GROUP|ORDER|LIMIT|HAVING)/gi;
       const definedAliases = new Set<string>();
       const fromJoinRegex = new RegExp(fromJoinPattern.source, fromJoinPattern.flags);
       while ((aliasMatch = fromJoinRegex.exec(sql)) !== null) {
@@ -698,9 +843,18 @@ export async function generateSQL(question: string, requestedProvider?: string):
       }
       
       // Also check for table aliases in JOIN ON clauses: JOIN table alias ON alias.column
-      const joinOnPattern = /JOIN\s+[a-z_]+\s+(?:AS\s+)?([a-z])\s+ON/gi;
+      const joinOnPattern = /JOIN\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s+ON|\s+WHERE|\s+GROUP|\s+ORDER|\s+LIMIT|\s+HAVING|$)/gi;
       const joinOnRegex = new RegExp(joinOnPattern.source, joinOnPattern.flags);
       while ((aliasMatch = joinOnRegex.exec(sql)) !== null) {
+        if (aliasMatch[1]) {
+          definedAliases.add(aliasMatch[1].toLowerCase());
+        }
+      }
+      
+      // Also check for FROM table alias pattern more explicitly
+      const fromAliasPattern = /FROM\s+[a-z_]+\s+([a-z])(?:\s|$|WHERE|GROUP|ORDER|LIMIT|HAVING|JOIN)/gi;
+      const fromAliasRegex = new RegExp(fromAliasPattern.source, fromAliasPattern.flags);
+      while ((aliasMatch = fromAliasRegex.exec(sql)) !== null) {
         if (aliasMatch[1]) {
           definedAliases.add(aliasMatch[1].toLowerCase());
         }

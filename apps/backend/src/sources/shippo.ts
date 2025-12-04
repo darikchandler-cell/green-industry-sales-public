@@ -25,6 +25,8 @@ export interface ShippoTransaction {
     order_id?: string;
     order_number?: string;
   };
+  shipment?: string; // Shipment ID to fetch label_type
+  label_type?: string; // 'outbound' or 'return' - fetched from shipment object
 }
 
 export interface ShippoOrder {
@@ -376,21 +378,79 @@ export async function findShippoTransactionsByOrderId(
 }
 
 /**
+ * Fetch label_type from shipment object
+ * Shippo stores label_type on the shipment, not the transaction
+ */
+async function fetchLabelTypeFromShipment(
+  config: ShippoConfig,
+  shipmentId: string,
+  rateLimiter: RateLimiter
+): Promise<'outbound' | 'return'> {
+  try {
+    await rateLimiter.wait();
+    const shipmentUrl = `https://api.goshippo.com/shipments/${shipmentId}/`;
+    const response = await withRetry(
+      async () => {
+        const res = await fetch(shipmentUrl, {
+          headers: {
+            'Authorization': `ShippoToken ${config.apiKey}`,
+            'Content-Type': 'application/json',
+          },
+        });
+        
+        if (!res.ok) {
+          return null;
+        }
+        
+        return res;
+      },
+      2,
+      1000,
+      { platform: 'shippo' }
+    );
+    
+    if (response) {
+      const shipment = await response.json() as { label_type?: string };
+      const labelType = shipment.label_type?.toLowerCase() || 'outbound';
+      
+      // Check if it's a return label
+      if (labelType === 'return' || labelType.includes('return')) {
+        return 'return';
+      }
+    }
+  } catch (error) {
+    // If we can't fetch, default to outbound
+  }
+  
+  // Default to outbound if not found or error
+  return 'outbound';
+}
+
+/**
  * Get actual shipping cost for an order
- * Returns the sum of all successful transaction rates and tracking numbers
+ * Returns separate costs and tracking numbers for outbound and return labels
  */
 export async function getShippingCostForOrder(
   config: ShippoConfig,
   orderId: string,
   orderNumber?: string
 ): Promise<{ 
-  cost: number; 
+  outboundCost: number;
+  returnCost: number;
   transactions: ShippoTransaction[]; 
-  trackingNumbers: Array<{
+  outboundTrackingNumbers: Array<{
     trackingNumber: string;
     carrier?: string;
     status?: string;
     shippoTransactionId?: string;
+    labelType: 'outbound' | 'return';
+  }>;
+  returnTrackingNumbers: Array<{
+    trackingNumber: string;
+    carrier?: string;
+    status?: string;
+    shippoTransactionId?: string;
+    labelType: 'outbound' | 'return';
   }>;
 } | null> {
   const log = logger.child({ platform: 'shippo', orderId });
@@ -472,17 +532,28 @@ export async function getShippingCostForOrder(
       return null;
     }
     
-    // Sum all shipping costs from all matching labels
-    // Rate can be an ID string or an object - fetch if needed
-    const totalCost = await Promise.all(
+    // Fetch label_type for each transaction from its shipment
+    // Also fetch rate amounts and determine if it's return or outbound
+    const transactionsWithLabelType = await Promise.all(
       successfulTransactions.map(async (t) => {
-        // If rate is already an object with amount, use it
-        if (t.rate && typeof t.rate === 'object' && 'amount' in t.rate) {
-          return parseFloat(t.rate.amount || '0');
+        let labelType: 'outbound' | 'return' = 'outbound';
+        let cost = 0;
+        
+        // Fetch label_type from shipment if available
+        if (t.shipment) {
+          labelType = await fetchLabelTypeFromShipment(config, t.shipment, rateLimiter);
+        } else {
+          // Fallback: check metadata for "return" keyword
+          const metadata = t.metadata;
+          if (typeof metadata === 'string' && metadata.toLowerCase().includes('return')) {
+            labelType = 'return';
+          }
         }
         
-        // If rate is an ID string, fetch the rate object
-        if (t.rate && typeof t.rate === 'string') {
+        // Fetch rate amount
+        if (t.rate && typeof t.rate === 'object' && 'amount' in t.rate) {
+          cost = parseFloat(t.rate.amount || '0');
+        } else if (t.rate && typeof t.rate === 'string') {
           try {
             await rateLimiter.wait();
             const rateUrl = `https://api.goshippo.com/rates/${t.rate}/`;
@@ -508,7 +579,7 @@ export async function getShippingCostForOrder(
             
             if (rateResponse) {
               const rateData = await rateResponse.json() as { amount: string };
-              return parseFloat(rateData.amount || '0');
+              cost = parseFloat(rateData.amount || '0');
             }
           } catch (error) {
             log.debug('Failed to fetch rate', { 
@@ -518,41 +589,69 @@ export async function getShippingCostForOrder(
           }
         }
         
-        return 0;
+        return {
+          ...t,
+          label_type: labelType,
+          cost,
+        };
       })
-    ).then(amounts => amounts.reduce((sum, amount) => sum + amount, 0));
+    );
     
-    // Extract all tracking numbers from all successful transactions
-    // Each transaction can have its own tracking number (for multiple packages)
-    // Copy labels (e.g., "22343" and "22343 copy") are intentionally included
-    // Only refunded/cancelled labels are excluded (filtered above)
-    const trackingNumbers = successfulTransactions
+    // Separate outbound and return transactions
+    const outboundTransactions = transactionsWithLabelType.filter(t => t.label_type === 'outbound');
+    const returnTransactions = transactionsWithLabelType.filter(t => t.label_type === 'return');
+    
+    // Calculate separate costs
+    const outboundCost = outboundTransactions.reduce((sum, t) => sum + t.cost, 0);
+    const returnCost = returnTransactions.reduce((sum, t) => sum + t.cost, 0);
+    
+    // Extract tracking numbers separately
+    const outboundTrackingNumbers = outboundTransactions
       .filter(t => t.tracking_number)
       .map(t => ({
         trackingNumber: t.tracking_number!,
-        carrier: undefined, // Will be populated if available from transaction
+        carrier: undefined,
         status: t.status || undefined,
         shippoTransactionId: t.object_id,
+        labelType: 'outbound' as const,
+      }));
+    
+    const returnTrackingNumbers = returnTransactions
+      .filter(t => t.tracking_number)
+      .map(t => ({
+        trackingNumber: t.tracking_number!,
+        carrier: undefined,
+        status: t.status || undefined,
+        shippoTransactionId: t.object_id,
+        labelType: 'return' as const,
       }));
     
     // Remove duplicates by tracking number
-    const uniqueTrackingNumbers = Array.from(
-      new Map(trackingNumbers.map(tn => [tn.trackingNumber, tn])).values()
+    const uniqueOutboundTracking = Array.from(
+      new Map(outboundTrackingNumbers.map(tn => [tn.trackingNumber, tn])).values()
+    );
+    const uniqueReturnTracking = Array.from(
+      new Map(returnTrackingNumbers.map(tn => [tn.trackingNumber, tn])).values()
     );
     
-    log.info('Calculated shipping cost', { 
+    log.info('Calculated shipping costs', { 
       orderId, 
       orderNumber,
-      cost: totalCost,
-      transactionCount: successfulTransactions.length,
+      outboundCost,
+      returnCost,
+      outboundTransactionCount: outboundTransactions.length,
+      returnTransactionCount: returnTransactions.length,
       totalMatches: matchingTransactions.length,
-      trackingNumberCount: uniqueTrackingNumbers.length,
+      outboundTrackingCount: uniqueOutboundTracking.length,
+      returnTrackingCount: uniqueReturnTracking.length,
     });
     
     return {
-      cost: totalCost,
+      outboundCost,
+      returnCost,
       transactions: successfulTransactions,
-      trackingNumbers: uniqueTrackingNumbers,
+      outboundTrackingNumbers: uniqueOutboundTracking,
+      returnTrackingNumbers: uniqueReturnTracking,
     };
   } catch (error) {
     log.error('Failed to get shipping cost from Shippo', error as Error, { orderId });

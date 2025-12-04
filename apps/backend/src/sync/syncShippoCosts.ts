@@ -198,15 +198,21 @@ export async function syncShippoCostsForOrders(
       );
       
       if (shippingData) {
-        // Calculate shipping profit
+        // Calculate shipping profit (only for outbound shipping)
         // If customer paid more than actual cost, that's profit
         // If free shipping (total_shipping = 0), no profit
         const customerPaid = order.total_shipping || 0;
-        const shippingProfit = customerPaid > shippingData.cost 
-          ? customerPaid - shippingData.cost 
+        const shippingProfit = customerPaid > shippingData.outboundCost 
+          ? customerPaid - shippingData.outboundCost 
           : 0;
         
-        // Update order with shipping cost, credential ID, and tracking numbers
+        // Combine all tracking numbers (outbound and return) for storage
+        const allTrackingNumbers = [
+          ...(shippingData.outboundTrackingNumbers || []),
+          ...(shippingData.returnTrackingNumbers || [])
+        ];
+        
+        // Update order with shipping cost, return cost, credential ID, and tracking numbers
         // Use null for credentialId if it's 0 (global config)
         const credentialIdToStore = storeShippoConfig?.credentialId && storeShippoConfig.credentialId > 0
           ? storeShippoConfig.credentialId
@@ -214,22 +220,25 @@ export async function syncShippoCostsForOrders(
         
         await updateOrderShippingCost(
           order.id,
-          shippingData.cost,
+          shippingData.outboundCost,
           shippingProfit,
           credentialIdToStore,
-          shippingData.trackingNumbers || null
+          allTrackingNumbers.length > 0 ? allTrackingNumbers : null,
+          shippingData.returnCost || null
         );
         
         updated++;
         
-        log.info('Updated shipping cost', {
+        log.info('Updated shipping costs', {
           orderId: order.id,
           storeId: order.store_id,
           customerPaid,
-          actualCost: shippingData.cost,
+          outboundCost: shippingData.outboundCost,
+          returnCost: shippingData.returnCost,
           shippingProfit,
           credentialId: credentialIdToStore,
-          trackingNumberCount: shippingData.trackingNumbers?.length || 0,
+          outboundTrackingCount: shippingData.outboundTrackingNumbers?.length || 0,
+          returnTrackingCount: shippingData.returnTrackingNumbers?.length || 0,
           usingGlobalConfig: storeShippoConfig?.credentialId === 0,
         });
       } else {
