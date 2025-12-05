@@ -53,6 +53,8 @@ export async function GET(request: NextRequest) {
       tax: string;
       discount: string;
       platform_fees: string;
+      payment_processing_fees: string;
+      monthly_operational_costs: string;
       ad_spend: string;
       ad_spend_by_store: string;
     }>(

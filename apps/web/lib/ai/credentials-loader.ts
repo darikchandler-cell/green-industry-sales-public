@@ -76,7 +76,7 @@ export async function loadAICredentialsFromDB(): Promise<{
           if (trimmedKey.length < 20) {
             console.warn(`OpenAI key from database is too short (${trimmedKey.length} chars). Preview: ${trimmedKey.length > 11 ? `${trimmedKey.substring(0, 7)}...${trimmedKey.substring(trimmedKey.length - 4)}` : '***'}`);
           }
-          if (apiKey !== trimmedKey) {
+          if (apiKey && apiKey !== trimmedKey) {
             console.warn(`OpenAI key from database had whitespace/quotes removed. Original length: ${apiKey.length}, Cleaned length: ${trimmedKey.length}`);
           }
         }

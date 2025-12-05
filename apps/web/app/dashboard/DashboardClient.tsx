@@ -495,6 +495,7 @@ export function DashboardClient() {
       <StatsCards
         revenue={profitability?.totalRevenue || summary?.revenue}
         profit={profitability?.grossProfit || summary?.grossProfit}
+        netProfit={profitability?.netProfit}
         unitsSold={summary?.unitsSold}
         orders={summary?.orders}
         avgOrderValue={revenuePerOrder}

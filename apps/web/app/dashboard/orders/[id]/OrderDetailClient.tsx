@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Calendar, Package, DollarSign, User, MapPin, Truck, ExternalLink } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
-import type { APIResponse } from '@/lib/types';
+import type { APIResponse, TrackingNumber } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
 
 interface OrderLifecycleEvent {
@@ -40,6 +40,9 @@ interface OrderWithItems {
   shippingCostActual?: number | null;
   shippingProfit?: number | null;
   trackingNumber?: string | null;
+  trackingNumbers?: TrackingNumber[];
+  returnCost?: number | null;
+  returnLabels?: TrackingNumber[];
   customerName: string | null;
   customerEmail: string | null;
   shippingCountry: string | null;
@@ -301,7 +304,7 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
           )}
 
           {/* Return Labels */}
-          {(order.returnCost !== null || (order.returnLabels && order.returnLabels.length > 0)) && (
+          {((order.returnCost !== null && order.returnCost !== undefined) || (order.returnLabels && order.returnLabels.length > 0)) && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -311,7 +314,7 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {order.returnCost !== null && order.returnCost > 0 && (
+                  {order.returnCost !== null && order.returnCost !== undefined && order.returnCost > 0 && (
                     <div>
                       <div className="text-xs text-muted-foreground mb-1">Return Cost</div>
                       <div className="text-lg font-semibold text-red-600">
@@ -320,7 +323,7 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
                     </div>
                   )}
                   {order.returnLabels && order.returnLabels.length > 0 && (
-                    <div className={order.returnCost !== null && order.returnCost > 0 ? "pt-3 border-t" : ""}>
+                    <div className={order.returnCost !== null && order.returnCost !== undefined && order.returnCost > 0 ? "pt-3 border-t" : ""}>
                       <div className="text-xs text-muted-foreground mb-2">Return Tracking Numbers</div>
                       <div className="space-y-2">
                         {order.returnLabels.map((tn) => (

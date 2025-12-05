@@ -2,11 +2,12 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DollarSign, TrendingUp, Package, ShoppingCart, Users, Percent, ArrowUpDown, Receipt } from 'lucide-react';
+import { DollarSign, TrendingUp, Package, ShoppingCart, Users, Percent, ArrowUpDown, Receipt, TrendingDown } from 'lucide-react';
 
 interface StatsCardsProps {
   revenue?: number;
   profit?: number;
+  netProfit?: number;
   unitsSold?: number;
   orders?: number;
   avgOrderValue?: number;
@@ -19,6 +20,7 @@ interface StatsCardsProps {
 export function StatsCards({ 
   revenue, 
   profit, 
+  netProfit,
   unitsSold, 
   orders, 
   avgOrderValue,
@@ -45,7 +47,7 @@ export function StatsCards({
   };
 
   // Check if we have ANY data - if so, show it even while loading
-  const hasData = revenue !== undefined || profit !== undefined || 
+  const hasData = revenue !== undefined || profit !== undefined || netProfit !== undefined ||
                   unitsSold !== undefined || orders !== undefined ||
                   avgOrderValue !== undefined || marginPercent !== undefined ||
                   customerCount !== undefined || returnRate !== undefined;
@@ -68,6 +70,15 @@ export function StatsCards({
       gradient: 'from-green-500 to-emerald-600',
       bgGradient: 'from-green-500/10 to-emerald-600/10',
       iconColor: 'text-green-600 dark:text-green-400',
+    },
+    {
+      title: 'Net Profit',
+      value: netProfit !== undefined ? formatCurrency(netProfit) : '—',
+      hasValue: netProfit !== undefined,
+      icon: TrendingDown,
+      gradient: 'from-blue-500 to-cyan-600',
+      bgGradient: 'from-blue-500/10 to-cyan-600/10',
+      iconColor: 'text-blue-600 dark:text-blue-400',
     },
     {
       title: 'Units Sold',
