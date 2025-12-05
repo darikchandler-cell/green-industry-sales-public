@@ -6,7 +6,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
-import { protectAPI } from '../../middleware';
+import { protectAPI } from '../middleware';
 import { z } from 'zod';
 
 const querySchema = z.object({
