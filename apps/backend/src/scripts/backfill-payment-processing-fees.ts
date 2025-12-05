@@ -8,7 +8,7 @@
 
 import 'dotenv/config';
 import { initDatabase, query } from '../db.js';
-import { loadConfig } from '../config.js';
+import { loadDbOnlyConfig } from '../utils/dbOnlyConfig.js';
 import { logger } from '../utils/logger.js';
 
 const log = logger.child({ operation: 'backfill_payment_processing_fees' });
@@ -21,7 +21,7 @@ async function backfillPaymentProcessingFees(): Promise<{
   ordersUpdated: number;
   errors: string[];
 }> {
-  const config = loadConfig();
+  const config = loadDbOnlyConfig();
   initDatabase(config.databaseUrl);
 
   const errors: string[] = [];

@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
       LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
       WHERE o.placed_at >= $1
         AND o.placed_at <= $2
-        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
       GROUP BY get_normalized_category(sc.category)
       ORDER BY revenue DESC
     `;

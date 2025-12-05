@@ -66,7 +66,9 @@ IMPORTANT NOTES:
 - Always filter orders by status: WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
 
 COMMON QUERIES:
-- Customer revenue: JOIN customers c ON orders.customer_id = c.id, then SUM(orders.total_gross) WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
+- Best/top performing store by revenue: SELECT s.name, s.platform, SUM(o.total_gross) AS total_revenue, COUNT(o.id) AS order_count FROM stores s JOIN orders o ON s.id = o.store_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY s.id, s.name, s.platform ORDER BY total_revenue DESC LIMIT 1
+- All stores performance: SELECT s.name, s.platform, SUM(o.total_gross) AS total_revenue, COUNT(o.id) AS order_count FROM stores s JOIN orders o ON s.id = o.store_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY s.id, s.name, s.platform ORDER BY total_revenue DESC
+- Customer revenue: SELECT c.id, c.email, SUM(o.total_gross) AS total_revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY c.id, c.email
 - Best customer by revenue: SELECT c.id, c.email, c.first_name, c.last_name, SUM(o.total_gross) AS total_revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY c.id, c.email, c.first_name, c.last_name ORDER BY total_revenue DESC LIMIT 1
 - Top 10 customers by revenue: SELECT c.id, c.email, c.first_name, c.last_name, SUM(o.total_gross) AS total_revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY c.id, c.email, c.first_name, c.last_name ORDER BY total_revenue DESC LIMIT 10
 - Top SKU by quantity: SELECT oi.normalized_sku, sc.title, SUM(oi.quantity) AS total_quantity FROM order_items oi JOIN orders o ON oi.order_id = o.id LEFT JOIN sku_catalog sc ON oi.normalized_sku = sc.normalized_sku WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY oi.normalized_sku, sc.title ORDER BY total_quantity DESC LIMIT 1
@@ -75,6 +77,13 @@ COMMON QUERIES:
 - Orders: COUNT(DISTINCT orders.id) WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
 - Units: SUM(order_items.quantity) JOIN orders WHERE orders.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered')
 - Date filtering: orders.placed_at >= date AND orders.placed_at <= date
+
+JOIN SYNTAX RULES (CRITICAL):
+- ALWAYS use explicit JOIN syntax: FROM table1 alias1 JOIN table2 alias2 ON condition
+- NEVER use comma-separated tables: FROM table1, table2 WHERE table1.id = table2.id (WRONG!)
+- When joining stores to orders: FROM stores s JOIN orders o ON s.id = o.store_id
+- When joining customers to orders: FROM customers c JOIN orders o ON c.id = o.customer_id
+- When joining order_items to orders: FROM order_items oi JOIN orders o ON oi.order_id = o.id
 `;
 
 export const ALLOWED_TABLES = [
@@ -120,6 +129,39 @@ export function validateSQLQuery(sql: string): { valid: boolean; error?: string 
   // Check for semicolons (potential SQL injection)
   if (sql.includes(';')) {
     return { valid: false, error: 'Semicolons are not allowed' };
+  }
+
+  // Check for comma-separated tables in FROM clause (old-style joins cause errors)
+  // Pattern: FROM table1, table2 or FROM table1 alias1, table2 alias2
+  const fromClauseMatch = upperSQL.match(/FROM\s+([^W]+?)(?:WHERE|GROUP|ORDER|LIMIT|HAVING|$)/i);
+  if (fromClauseMatch) {
+    const fromClause = fromClauseMatch[1];
+    // Check if there are commas in the FROM clause (excluding subqueries)
+    // Count parentheses to avoid false positives with subqueries
+    let parenDepth = 0;
+    let hasCommaOutsideSubquery = false;
+    for (let i = 0; i < fromClause.length; i++) {
+      const char = fromClause[i];
+      if (char === '(') parenDepth++;
+      else if (char === ')') parenDepth--;
+      else if (char === ',' && parenDepth === 0) {
+        // Check if this comma separates tables (not in a function like COALESCE)
+        // Look for patterns like "table1, table2" or "table1 t1, table2 t2"
+        const beforeComma = fromClause.substring(0, i).trim();
+        const afterComma = fromClause.substring(i + 1).trim();
+        // If both sides look like table references, it's an old-style join
+        if (beforeComma.match(/[a-z_]+\s*[a-z]?\s*$/i) && afterComma.match(/^[a-z_]+/i)) {
+          hasCommaOutsideSubquery = true;
+          break;
+        }
+      }
+    }
+    if (hasCommaOutsideSubquery) {
+      return { 
+        valid: false, 
+        error: 'Use explicit JOIN syntax instead of comma-separated tables. Example: FROM stores s JOIN orders o ON s.id = o.store_id' 
+      };
+    }
   }
 
   return { valid: true };

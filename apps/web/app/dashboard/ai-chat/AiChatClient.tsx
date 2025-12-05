@@ -25,6 +25,7 @@ interface Message {
     executionTime: number;
   };
   error?: string;
+  errorType?: 'syntax_error' | 'execution_error';
   timestamp: Date;
 }
 
@@ -263,9 +264,13 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
       // Check if response is OK before parsing JSON
       if (!response.ok) {
         let errorMessage = `Server error: ${response.status} ${response.statusText}`;
+        let errorSql: string | undefined;
+        let errorType: 'syntax_error' | 'execution_error' | undefined;
         try {
           const errorData = await response.json();
           errorMessage = errorData.error || errorData.message || errorMessage;
+          errorSql = errorData.sql; // Include SQL from error response
+          errorType = errorData.errorType; // Include error type
         } catch {
           // If JSON parsing fails, use the status text
         }
@@ -275,6 +280,8 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
           role: 'assistant',
           response: 'Sorry, I encountered an error processing your request.',
           error: errorMessage,
+          sql: errorSql,
+          errorType: errorType,
           timestamp: new Date(),
         };
         setMessages((prev) => [...prev, assistantMessage]);
@@ -304,9 +311,10 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
         id: (Date.now() + 1).toString(),
         role: 'assistant',
         response: data.success ? data.data.response : data.error,
-        sql: data.success ? data.data.sql : undefined,
+        sql: data.data.sql || data.sql, // Include SQL even when query fails
         result: data.success ? data.data.result : undefined,
         error: data.success ? undefined : data.error,
+        errorType: data.errorType, // Include error type for better handling
         timestamp: new Date(),
       };
 
@@ -494,7 +502,55 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
                   ) : (
                     <div className="space-y-3">
                       {message.error ? (
-                        <div className="text-red-500 text-sm">{message.error}</div>
+                        <div className="space-y-3">
+                          <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-3">
+                            <div className="text-red-700 dark:text-red-400 text-sm font-medium mb-1">
+                              Error
+                            </div>
+                            <div className="text-red-600 dark:text-red-300 text-sm">{message.error}</div>
+                            {message.errorType === 'syntax_error' && (
+                              <div className="mt-2 text-xs text-red-600 dark:text-red-400">
+                                <p className="font-medium mb-1">Suggestions:</p>
+                                <ul className="list-disc list-inside space-y-0.5">
+                                  <li>Try rephrasing your question</li>
+                                  <li>Switch to a different AI provider (use the dropdown below)</li>
+                                  <li>Break down complex questions into simpler ones</li>
+                                </ul>
+                              </div>
+                            )}
+                            {message.errorType === 'execution_error' && (
+                              <div className="mt-2 text-xs text-red-600 dark:text-red-400">
+                                <p className="font-medium mb-1">Suggestions:</p>
+                                <ul className="list-disc list-inside space-y-0.5">
+                                  <li>Try simplifying your question</li>
+                                  <li>Add date filters to narrow the query scope</li>
+                                  <li>Check if the database is experiencing issues</li>
+                                </ul>
+                              </div>
+                            )}
+                          </div>
+                          {message.sql && (
+                            <div className="mt-2">
+                              <div className="flex items-center gap-2 mb-2">
+                                <Code className="h-4 w-4 text-muted-foreground" />
+                                <span className="text-xs font-medium text-muted-foreground">
+                                  Generated SQL (for debugging)
+                                </span>
+                              </div>
+                              <SyntaxHighlighter
+                                language="sql"
+                                style={vscDarkPlus}
+                                customStyle={{
+                                  borderRadius: '0.5rem',
+                                  fontSize: '0.75rem',
+                                  padding: '1rem',
+                                }}
+                              >
+                                {message.sql}
+                              </SyntaxHighlighter>
+                            </div>
+                          )}
+                        </div>
                       ) : (
                         <>
                           {message.response && (

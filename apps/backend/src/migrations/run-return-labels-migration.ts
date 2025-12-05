@@ -83,14 +83,27 @@ async function runMigration() {
     console.log('  ✅ Migration 2 completed\n');
 
     // Backfill: Set existing tracking numbers to 'outbound'
+    // This needs to run after the column is created, so we do it separately
     console.log('🔄 Backfilling existing tracking numbers with label_type="outbound"...');
     try {
-      const backfillResult = await sql`
-        UPDATE order_tracking_numbers
-        SET label_type = 'outbound'
-        WHERE label_type IS NULL OR label_type = ''
+      // Check if column exists first
+      const checkColumn = await sql`
+        SELECT column_name 
+        FROM information_schema.columns 
+        WHERE table_name = 'order_tracking_numbers' 
+          AND column_name = 'label_type'
       `;
-      console.log(`  ✅ Backfilled ${backfillResult.rowCount || 0} tracking numbers\n`);
+      
+      if (checkColumn.length > 0) {
+        const backfillResult = await sql`
+          UPDATE order_tracking_numbers
+          SET label_type = 'outbound'
+          WHERE label_type IS NULL OR label_type = ''
+        `;
+        console.log(`  ✅ Backfilled ${backfillResult.rowCount || 0} tracking numbers\n`);
+      } else {
+        console.log(`  ⚠️  Column not found, skipping backfill\n`);
+      }
     } catch (error: any) {
       console.log(`  ⚠️  Backfill skipped: ${error.message}\n`);
     }

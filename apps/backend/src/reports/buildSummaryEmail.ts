@@ -278,7 +278,12 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                       <tr>
                         <td style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 28px; vertical-align: top; height: 100%;">
                           <div class="metric-label" style="font-size: 13px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;">Total Shipping Costs</div>
-                          <div class="metric-value" style="font-size: 36px; font-weight: 700; color: #fbbf24; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.shippingCost)}</div>
+                          <div class="metric-value" style="font-size: 36px; font-weight: 700; color: #fbbf24; margin-bottom: 8px; line-height: 1.1; word-break: break-word;">${formatCurrency(metrics.totalShippingCosts || metrics.shippingCost)}</div>
+                          ${metrics.returnCost > 0 ? `
+                          <div style="font-size: 12px; color: #64748b; margin-top: 12px; padding-top: 12px; border-top: 1px solid #334155; line-height: 1.5;">
+                            <div style="margin-bottom: 4px;"><span style="color: #94a3b8;">Outbound:</span> <span style="color: #cbd5e1;">${formatCurrency(metrics.shippingCost)}</span></div>
+                            <div><span style="color: #94a3b8;">Returns:</span> <span style="color: #ef4444;">${formatCurrency(metrics.returnCost)}</span></div>
+                          </div>` : ''}
                         </td>
                       </tr>
                     </table>
@@ -608,7 +613,7 @@ Key Metrics:
 - Revenue: ${formatCurrency(metrics.revenue)}
 - Margin (with Shipping): ${formatCurrency(metrics.marginDollars)} (${metrics.marginPercent.toFixed(1)}%)
 - Gross Profit: ${formatCurrency(metrics.grossProfit)} (${metrics.grossProfitPercent.toFixed(1)}%)
-- Shipping Profit: ${formatCurrency(metrics.shippingProfit)} (Cost: ${formatCurrency(metrics.shippingCost)})
+- Shipping Profit: ${formatCurrency(metrics.shippingProfit)} (Outbound Cost: ${formatCurrency(metrics.shippingCost)}${metrics.returnCost > 0 ? `, Return Cost: ${formatCurrency(metrics.returnCost)}` : ''})
 - Units Sold: ${formatNumber(metrics.unitsSold)}
 - Total Orders: ${formatNumber(metrics.orderCount + metrics.customOrderCount)}
 - Successful Orders: ${formatNumber(metrics.successfulOrders)} (${formatCurrency(metrics.successfulRevenue)})

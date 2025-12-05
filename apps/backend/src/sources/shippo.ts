@@ -53,19 +53,36 @@ function normalizeOrderIdForMatching(orderId: string): string {
 
 /**
  * Extract order number from Shippo metadata string
- * Handles formats like "Order 49016", "Order 22343 copy", etc.
+ * Handles formats like:
+ * - "Order 49016" (WooCommerce)
+ * - "Order 22343 copy" (WooCommerce with copy)
+ * - "Order #LD1429" (Shopify with prefix)
+ * - "Order 114-8383047-6661813" (Amazon)
  */
 function extractOrderNumberFromMetadata(metadata: string | object | undefined): string | null {
   if (!metadata) return null;
   
-  // If metadata is a string (e.g., "Order 49016" or "Order 22343 copy")
+  // If metadata is a string
   if (typeof metadata === 'string') {
-    // Extract number from patterns like "Order 49016", "Order 22343 copy", etc.
-    const match = metadata.match(/order\s+(\d+)(?:\s+copy)?/i);
-    if (match && match[1]) {
-      return match[1];
+    // Pattern 1: "Order #LD1429" or "Order #ABC123" (Shopify with # prefix)
+    const shopifyMatch = metadata.match(/order\s+(#[A-Za-z]+\d+)/i);
+    if (shopifyMatch && shopifyMatch[1]) {
+      return shopifyMatch[1]; // Returns "#LD1429"
     }
-    // If no pattern match, try to extract any number
+    
+    // Pattern 2: "Order 49016" or "Order 22343 copy" (WooCommerce/numeric)
+    const numericMatch = metadata.match(/order\s+(\d+)(?:\s+copy)?/i);
+    if (numericMatch && numericMatch[1]) {
+      return numericMatch[1];
+    }
+    
+    // Pattern 3: "Order 114-8383047-6661813" (Amazon format)
+    const amazonMatch = metadata.match(/order\s+(\d+-\d+-\d+)/i);
+    if (amazonMatch && amazonMatch[1]) {
+      return amazonMatch[1];
+    }
+    
+    // Fallback: extract any number
     const numberMatch = metadata.match(/\d+/);
     if (numberMatch) {
       return numberMatch[0];

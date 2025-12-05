@@ -208,6 +208,9 @@ export interface TimeSeriesDataPoint {
   date: string;
   revenue: number;
   profit?: number;
+  grossProfit?: number;
+  netProfit?: number;
+  marginPercent?: number;
   orders?: number;
   regularRevenue?: number;
   customRevenue?: number;

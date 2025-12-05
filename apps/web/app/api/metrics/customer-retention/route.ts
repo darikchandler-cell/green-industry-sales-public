@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Customer retention metrics
+    // Count customers who have orders in the date range
     const retention = await query<{
       total_customers: string;
       repeat_customers: string;
@@ -47,12 +48,11 @@ export async function GET(request: NextRequest) {
         COALESCE(
           AVG(
             EXTRACT(EPOCH FROM (c.last_order_date - c.first_order_date)) / 
-            NULLIF(c.total_orders - 1, 0) / 86400
-          ),
+            NULLIF(c.total_orders - 1, 0)) / 86400,
           0
         ) as avg_days_between_orders
       FROM customers c
-      ${dateFilter ? `JOIN orders o ON o.customer_id = c.id ${dateFilter}` : ''}
+      ${dateFilter ? `INNER JOIN orders o ON o.customer_id = c.id AND o.placed_at >= $1 AND o.placed_at <= $2 AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')` : ''}
       WHERE c.total_orders > 0`,
       queryParams
     );

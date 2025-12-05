@@ -16,10 +16,11 @@ import type { TimeSeriesDataPoint } from '@/lib/types';
 
 interface RevenueChartProps {
   data: TimeSeriesDataPoint[];
+  comparisonData?: TimeSeriesDataPoint[];
   loading?: boolean;
 }
 
-export function RevenueChart({ data, loading }: RevenueChartProps) {
+export function RevenueChart({ data, comparisonData, loading }: RevenueChartProps) {
   if (loading || !data || data.length === 0) {
     return (
       <Card>
@@ -35,12 +36,26 @@ export function RevenueChart({ data, loading }: RevenueChartProps) {
     );
   }
 
-  const chartData = data.map((point) => ({
-    date: format(parseISO(point.date), 'MMM dd'),
-    Revenue: point.revenue,
-    'Regular Orders': point.regularRevenue || 0,
-    'Custom Orders': point.customRevenue || 0,
-  }));
+  const chartData = data
+    .filter(point => point.date) // Filter out invalid dates
+    .map((point, index) => {
+      try {
+        const date = point.date.includes('T') ? parseISO(point.date) : new Date(point.date);
+        const comparisonPoint = comparisonData?.[index];
+        return {
+          date: format(date, 'MMM dd'),
+          Revenue: point.revenue || 0,
+          'Regular Orders': point.regularRevenue || 0,
+          'Custom Orders': point.customRevenue || 0,
+          Profit: point.grossProfit || 0,
+          'Previous Period': comparisonPoint?.revenue || null,
+        };
+      } catch (error) {
+        console.warn('Invalid date in revenue chart:', point.date, error);
+        return null;
+      }
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 
   return (
     <Card className="border-0 shadow-lg">
@@ -75,7 +90,12 @@ export function RevenueChart({ data, loading }: RevenueChartProps) {
               tick={{ fill: 'hsl(var(--muted-foreground))' }}
             />
             <Tooltip 
-              formatter={(value: number) => `$${value.toLocaleString()}`}
+              formatter={(value: number, name: string) => {
+                if (name === 'Previous Period' || name === 'Profit') {
+                  return value !== null ? `$${value.toLocaleString()}` : 'N/A';
+                }
+                return `$${value.toLocaleString()}`;
+              }}
               contentStyle={{
                 backgroundColor: 'hsl(var(--card))',
                 border: '1px solid hsl(var(--border))',
@@ -93,23 +113,45 @@ export function RevenueChart({ data, loading }: RevenueChartProps) {
               dot={{ fill: '#8b5cf6', r: 4 }}
               activeDot={{ r: 6 }}
             />
+            {chartData.some((d) => d.Profit > 0) && (
+              <Line
+                type="monotone"
+                dataKey="Profit"
+                stroke="#10b981"
+                strokeWidth={2}
+                strokeDasharray="5 5"
+                dot={{ fill: '#10b981', r: 3 }}
+                activeDot={{ r: 5 }}
+              />
+            )}
+            {comparisonData && chartData.some((d) => d['Previous Period'] !== null) && (
+              <Line
+                type="monotone"
+                dataKey="Previous Period"
+                stroke="#94a3b8"
+                strokeWidth={2}
+                strokeDasharray="3 3"
+                dot={{ fill: '#94a3b8', r: 3 }}
+                activeDot={{ r: 5 }}
+              />
+            )}
             {chartData.some((d) => d['Regular Orders'] > 0 || d['Custom Orders'] > 0) && (
               <>
                 <Line
                   type="monotone"
                   dataKey="Regular Orders"
                   stroke="#3b82f6"
-                  strokeWidth={3}
-                  dot={{ fill: '#3b82f6', r: 4 }}
-                  activeDot={{ r: 6 }}
+                  strokeWidth={2}
+                  dot={{ fill: '#3b82f6', r: 3 }}
+                  activeDot={{ r: 5 }}
                 />
                 <Line
                   type="monotone"
                   dataKey="Custom Orders"
                   stroke="#ec4899"
-                  strokeWidth={3}
-                  dot={{ fill: '#ec4899', r: 4 }}
-                  activeDot={{ r: 6 }}
+                  strokeWidth={2}
+                  dot={{ fill: '#ec4899', r: 3 }}
+                  activeDot={{ r: 5 }}
                 />
               </>
             )}

@@ -49,9 +49,9 @@ export async function GET(request: NextRequest) {
           get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
         ), 0) as gross_profit
       FROM orders o
-      JOIN order_items oi ON oi.order_id = o.id
+      INNER JOIN order_items oi ON oi.order_id = o.id
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
-        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
       GROUP BY period
       ORDER BY period ASC`,
       [fromDate, toDate, dateTrunc]

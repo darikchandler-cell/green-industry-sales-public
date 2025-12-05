@@ -6,6 +6,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
+import { z } from 'zod';
+
+const querySchema = z.object({
+  from: z.string().optional(),
+  to: z.string().optional(),
+});
 
 // Ensure this route uses Node.js runtime (not Edge) for Neon compatibility
 export const runtime = 'nodejs';
@@ -30,6 +36,22 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    const searchParams = request.nextUrl.searchParams;
+    const params = querySchema.parse(Object.fromEntries(searchParams));
+    
+    let dateFilter = '';
+    const queryParams: unknown[] = [];
+    let paramIndex = 1;
+    
+    if (params.from && params.to) {
+      const fromDate = new Date(params.from);
+      const toDate = new Date(params.to);
+      toDate.setHours(23, 59, 59, 999);
+      dateFilter = ` AND o.placed_at >= $${paramIndex} AND o.placed_at <= $${paramIndex + 1}`;
+      queryParams.push(fromDate, toDate);
+      paramIndex += 2;
+    }
+    
     // Get count and sum of negative margin orders
     const statsResult = await query<{
       count: string;
@@ -38,9 +60,11 @@ export async function GET(request: NextRequest) {
       `SELECT 
         COUNT(*) as count,
         COALESCE(SUM(net_margin), 0) as total_negative_margin
-      FROM orders
-      WHERE net_margin < 0
-        AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`
+      FROM orders o
+      WHERE o.net_margin < 0
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        ${dateFilter}`,
+      queryParams
     );
 
     const count = parseInt(statsResult[0]?.count || '0', 10);
@@ -66,8 +90,10 @@ export async function GET(request: NextRequest) {
       JOIN stores s ON s.id = o.store_id
       WHERE o.net_margin < 0
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        ${dateFilter}
       ORDER BY o.net_margin ASC
-      LIMIT 10`
+      LIMIT 10`,
+      queryParams
     );
 
     const orders = ordersResult.map(row => ({

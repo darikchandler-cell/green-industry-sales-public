@@ -168,6 +168,14 @@ CRITICAL RULES:
 5. For SKU queries, use order_items table with normalized_sku, JOIN to orders for status filtering
 6. For "best customer" or "top customer", calculate revenue from orders, not customers.total_revenue
 7. For "most sold SKU", use order_items.quantity JOIN orders with status filter
+8. For "best store" or "top performing store", JOIN stores to orders: FROM stores s JOIN orders o ON s.id = o.store_id
+
+MANDATORY JOIN SYNTAX (CRITICAL - PostgreSQL requires explicit JOINs):
+- ALWAYS use explicit JOIN syntax: FROM table1 alias1 JOIN table2 alias2 ON alias1.column = alias2.column
+- NEVER use old-style comma joins: FROM table1, table2 WHERE ... (THIS WILL CAUSE ERRORS!)
+- Store to orders: FROM stores s JOIN orders o ON s.id = o.store_id
+- Customer to orders: FROM customers c JOIN orders o ON c.id = o.customer_id
+- Order items to orders: FROM order_items oi JOIN orders o ON oi.order_id = o.id
 
 MANDATORY SQL STRUCTURE:
 - EVERY query MUST start with SELECT
@@ -179,28 +187,29 @@ MANDATORY SQL STRUCTURE:
 - Example simple (WRONG): "SELECT COUNT(*) FROM orders o" - don't use alias if not needed
 - Example complex (CORRECT): "SELECT c.id, SUM(o.total_gross) FROM customers c JOIN orders o ON c.id = o.customer_id" - notice "c" and "o" are defined in FROM/JOIN
 - NEVER reference a table alias that hasn't been defined in FROM or JOIN
-- Always use proper JOIN syntax: FROM table1 alias1 JOIN table2 alias2 ON condition
 - If you write "FROM orders o", you MUST use "o" in SELECT/WHERE, OR remove the alias entirely
+
+EXAMPLE QUERIES:
+- Best store: SELECT s.name, s.platform, SUM(o.total_gross) AS total_revenue FROM stores s JOIN orders o ON s.id = o.store_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY s.id, s.name, s.platform ORDER BY total_revenue DESC LIMIT 1
+- Best customer: SELECT c.email, c.first_name, c.last_name, SUM(o.total_gross) AS total_revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed', 'paid', 'success', 'successful', 'processing', 'shipped', 'delivered') GROUP BY c.id, c.email, c.first_name, c.last_name ORDER BY total_revenue DESC LIMIT 1
 
 Generate a valid PostgreSQL SELECT query that answers this question.
 - For simple questions, use direct table names without aliases
-- Use proper JOINs when needed (customers JOIN orders, order_items JOIN orders)
+- Use proper explicit JOINs when needed (NEVER comma-separated tables)
 - Always filter orders by status when using orders table
 - Calculate revenue from orders.total_gross, not customers.total_revenue
-- Use parameterized queries with $1, $2, etc. for dates (e.g., WHERE placed_at >= $1 AND placed_at <= $2)
-- Format dates as TIMESTAMPTZ
 - Return only the SQL query, no explanations, no markdown code blocks
 - Make sure the query is safe and read-only (SELECT only)
 - Always include necessary GROUP BY clauses for aggregate functions
-- If the question asks for "top N" or "bottom N", use LIMIT
-- If the question implies a date range (e.g., "last month", "this year"), use appropriate date functions and parameterized dates
+- If the question asks for "top N" or "bottom N" or "best", use LIMIT
 
 SQL Query:`;
 }
 
 /**
- * Extract and validate SQL from AI response
- * Handles markdown code blocks, explanations, and validates query structure
+ * Extract SQL from AI response
+ * Handles markdown code blocks and explanations
+ * Note: Alias validation is done separately in generateSQL()
  */
 function extractAndValidateSQL(rawResult: string): string {
   let result = rawResult.trim();
@@ -213,83 +222,78 @@ function extractAndValidateSQL(rawResult: string): string {
     const selectStart = result.toUpperCase().indexOf('SELECT');
     result = result.substring(selectStart);
     
-      // Enhanced pattern to capture complete SQL query including FROM, JOIN, WHERE, GROUP BY, ORDER BY, LIMIT
-      // Use a comprehensive regex that captures all SQL clauses
-      const sqlPattern = /SELECT[\s\S]*?FROM\s+[a-z_]+(?:\s+[a-z])?(?:\s+JOIN[\s\S]*?)?(?:\s+WHERE[\s\S]*?)?(?:\s+GROUP\s+BY[\s\S]*?)?(?:\s+ORDER\s+BY[\s\S]*?)?(?:\s+LIMIT\s+\d+)?/i;
-      const match = result.match(sqlPattern);
-      
-      if (match) {
-        result = match[0].trim();
-        
-        // Clean up: remove trailing semicolons and extra whitespace
-        result = result.replace(/;+$/, '').trim();
-        
-        // Validate that FROM clause exists and has a table name
-        const upperResult = result.toUpperCase();
-        if (!upperResult.includes('FROM')) {
-          throw new Error('Generated SQL is missing FROM clause');
-        }
-        
-        // Check if FROM clause has a table name (not just "FROM" with nothing after)
-        const fromMatch = result.match(/FROM\s+([a-z_]+)/i);
-        if (!fromMatch || !fromMatch[1]) {
-          throw new Error('Generated SQL FROM clause is incomplete - missing table name');
-        }
-      
-      // Extract table aliases used in the query (pattern: alias.column)
-      const aliasPattern = /\b([a-z])\.[a-z_]+/gi;
-      const usedAliases = new Set<string>();
-      let aliasMatch;
-      while ((aliasMatch = aliasPattern.exec(result)) !== null) {
-        usedAliases.add(aliasMatch[1].toLowerCase());
+    // Find the end of the SQL query more reliably
+    // Look for common SQL terminators or end of string
+    let sqlEnd = result.length;
+    
+    // Try to find where SQL ends (semicolon, double newline, or start of explanation)
+    const semicolonIndex = result.indexOf(';');
+    const doubleNewlineIndex = result.indexOf('\n\n');
+    const explanationPattern = /\n[A-Z][A-Z\s]{3,}/; // Pattern for explanation text starting
+    const explanationMatch = result.match(explanationPattern);
+    const explanationIndex = explanationMatch ? explanationMatch.index! : -1;
+    
+    // Find the earliest valid end point
+    const endPoints = [semicolonIndex, doubleNewlineIndex, explanationIndex].filter(idx => idx > 0);
+    if (endPoints.length > 0) {
+      sqlEnd = Math.min(...endPoints);
+    }
+    
+    result = result.substring(0, sqlEnd).trim();
+    
+    // Clean up: remove trailing semicolons and extra whitespace
+    result = result.replace(/;+$/, '').trim();
+    
+    // Validate that FROM clause exists and has a table name
+    // Use normalized version for pattern matching (handles multi-line SQL)
+    const normalizedForParsing = result.replace(/\s+/g, ' ');
+    const upperResult = normalizedForParsing.toUpperCase();
+    if (!upperResult.includes('FROM')) {
+      throw new Error('Generated SQL is missing FROM clause');
+    }
+    
+    // Check if FROM clause has a table name (not just "FROM" with nothing after)
+    // Use more flexible pattern that handles whitespace
+    const fromMatch = normalizedForParsing.match(/FROM\s+([a-z_][a-z0-9_]*)/i);
+    if (!fromMatch || !fromMatch[1]) {
+      throw new Error('Generated SQL FROM clause is incomplete - missing table name');
+    }
+    
+    // Validate that the query appears complete
+    // Check for balanced parentheses in WHERE clauses
+    const openParens = (result.match(/\(/g) || []).length;
+    const closeParens = (result.match(/\)/g) || []).length;
+    if (openParens !== closeParens) {
+      // Try to fix incomplete WHERE clauses by finding the last complete statement
+      // Look for patterns like "WHERE ... IN ('value1', 'value2')" and ensure it's closed
+      const whereMatch = normalizedForParsing.match(/WHERE\s+[^)]*IN\s*\([^)]*$/i);
+      if (whereMatch) {
+        // Query appears to be truncated in a WHERE clause
+        // Try to find a complete query by looking backwards from potential end points
+        throw new Error(`Generated SQL has unbalanced parentheses (${openParens} open, ${closeParens} close) - query may be truncated`);
       }
-      
-      // Check that FROM/JOIN clauses define all used aliases
-      // Pattern matches: FROM table_name alias, FROM table_name AS alias, JOIN table_name alias, etc.
-      // More flexible pattern that handles various formats - improved to catch all cases
-      const fromJoinPattern = /(?:FROM|(?:LEFT|RIGHT|INNER|FULL|CROSS)?\s+JOIN)\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s|$|ON|WHERE|GROUP|ORDER|LIMIT|HAVING)/gi;
-      const definedAliases = new Set<string>();
-      while ((aliasMatch = fromJoinPattern.exec(result)) !== null) {
-        if (aliasMatch[1]) {
-          definedAliases.add(aliasMatch[1].toLowerCase());
+      throw new Error(`Generated SQL has unbalanced parentheses (${openParens} open, ${closeParens} close)`);
+    }
+    
+    // Ensure query ends with a valid SQL keyword or is complete
+    // Check if query ends properly - should end with LIMIT, or after a complete clause
+    const endsWithLimit = /\bLIMIT\s+\d+\s*$/i.test(result);
+    const endsWithOrderBy = /\bORDER\s+BY\s+[^\s]+\s*(?:DESC|ASC)?\s*$/i.test(result);
+    const endsWithGroupBy = /\bGROUP\s+BY\s+[^\s]+\s*$/i.test(result);
+    
+    // If query doesn't end with a valid clause, try to find the last complete clause
+    if (!endsWithLimit && !endsWithOrderBy && !endsWithGroupBy) {
+      // Try to match a complete SQL statement with all clauses
+      // Use greedy matching to get the longest complete query
+      const completeQueryPattern = /(SELECT\s+[^F]+FROM\s+[^W]+(?:WHERE\s+[^G]+)?(?:GROUP\s+BY\s+[^O]+)?(?:ORDER\s+BY\s+[^L]+)?(?:LIMIT\s+\d+)?)/i;
+      const completeMatch = result.match(completeQueryPattern);
+      if (completeMatch && completeMatch[1]) {
+        // Use the matched portion if it's different (more complete)
+        const matched = completeMatch[1].trim();
+        // Only use it if it's longer or ends with LIMIT
+        if (matched.length > result.length * 0.9 || /\bLIMIT\s+\d+\s*$/i.test(matched)) {
+          result = matched;
         }
-      }
-      
-      // Also check for table aliases in JOIN ON clauses: JOIN table alias ON alias.column
-      const joinOnPattern = /JOIN\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s+ON|\s+WHERE|\s+GROUP|\s+ORDER|\s+LIMIT|\s+HAVING|$)/gi;
-      while ((aliasMatch = joinOnPattern.exec(result)) !== null) {
-        if (aliasMatch[1]) {
-          definedAliases.add(aliasMatch[1].toLowerCase());
-        }
-      }
-      
-      // Also check for FROM table alias pattern more explicitly
-      const fromAliasPattern = /FROM\s+[a-z_]+\s+([a-z])(?:\s|$|WHERE|GROUP|ORDER|LIMIT|HAVING|JOIN)/gi;
-      while ((aliasMatch = fromAliasPattern.exec(result)) !== null) {
-        if (aliasMatch[1]) {
-          definedAliases.add(aliasMatch[1].toLowerCase());
-        }
-      }
-      
-      // Validate all used aliases are defined
-      // Skip validation if no aliases are used (simple queries without aliases)
-      if (usedAliases.size > 0) {
-        for (const alias of usedAliases) {
-          if (!definedAliases.has(alias)) {
-            throw new Error(`Table alias "${alias}" is used but not defined in FROM/JOIN clause. For simple queries, don't use aliases. Example: SELECT COUNT(*) FROM orders (not SELECT COUNT(*) FROM orders o)`);
-          }
-        }
-      }
-    } else {
-      // Fallback: try simpler pattern that at least captures FROM
-      const simpleMatch = result.match(/(SELECT[\s\S]*?FROM[\s\S]*?)(?:;|\n\n|\n[A-Z]{2,}|$)/i);
-      if (simpleMatch) {
-        result = simpleMatch[1].trim();
-      }
-      
-      // Final validation: ensure FROM clause exists
-      if (result && !result.toUpperCase().includes('FROM')) {
-        throw new Error('Generated SQL is missing FROM clause');
       }
     }
   } else {
@@ -406,6 +410,21 @@ async function generateWithGroq(question: string, model: string): Promise<string
     throw new Error('Groq not configured. Set GROQ_API_KEY.');
   }
 
+  // Safety check: ensure the model is a valid Groq model
+  const validGroqModels = [
+    'llama-3.1-8b-instant', 'llama-3.1-70b-versatile',
+    'llama-3.2-3b-instruct', 'llama-3.2-11b-instruct', 'llama-3.2-90b-vision-beta',
+    'llama-3.3-70b-versatile', 'llama-3.3-8b-instant',
+    'mixtral-8x7b-32768', 'gemma-7b-it',
+  ];
+  const isValidModel = validGroqModels.some(valid => 
+    model === valid || model.startsWith('llama-3.') || model.startsWith('mixtral') || model.startsWith('gemma')
+  );
+  if (!isValidModel) {
+    console.warn(`Invalid Groq model "${model}" passed to generateWithGroq, using default: llama-3.1-8b-instant`);
+    model = 'llama-3.1-8b-instant';
+  }
+
   const prompt = buildPrompt(question);
   
   try {
@@ -420,12 +439,26 @@ async function generateWithGroq(question: string, model: string): Promise<string
         messages: [
           { 
             role: 'system', 
-            content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. CRITICAL RULES: 1) For revenue, use SUM(orders.total_gross) with status filter, NEVER customers.total_revenue. 2) For customer revenue, JOIN customers to orders. 3) Always filter orders by status. 4) EVERY query MUST have a FROM clause that defines all table aliases used. 5) If you use table alias "o" for orders, it MUST be defined in FROM/JOIN (e.g., "FROM customers c JOIN orders o ON c.id = o.customer_id"). 6) All table aliases referenced in SELECT, WHERE, GROUP BY, ORDER BY must be defined in FROM/JOIN clauses. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments. The query must be complete and executable.' 
+            content: `You are a PostgreSQL expert. Generate ONLY valid SELECT queries.
+
+CRITICAL JOIN SYNTAX - USE EXACTLY THIS FORMAT:
+- Best store: SELECT s.name, SUM(o.total_gross) AS revenue FROM stores s JOIN orders o ON s.id = o.store_id WHERE o.status IN ('completed','paid','success','processing','shipped','delivered') GROUP BY s.id, s.name ORDER BY revenue DESC LIMIT 1
+- Best customer: SELECT c.email, SUM(o.total_gross) AS revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed','paid','success','processing','shipped','delivered') GROUP BY c.id, c.email ORDER BY revenue DESC LIMIT 1
+- Total orders: SELECT COUNT(*) FROM orders WHERE status IN ('completed','paid','success','processing','shipped','delivered')
+
+RULES:
+1. ALWAYS use explicit JOIN: FROM table1 alias1 JOIN table2 alias2 ON condition
+2. NEVER use comma joins: FROM table1, table2 WHERE... (WRONG!)
+3. Every alias used (like o.column) MUST be defined in FROM or JOIN
+4. For simple single-table queries, don't use aliases at all
+5. Always filter orders by status
+
+Return ONLY the SQL query - no explanations, no markdown, no comments.` 
           },
           { role: 'user', content: prompt },
         ],
         temperature: 0.1,
-        max_tokens: 500, // Increased for more complete queries
+        max_tokens: 500,
       }),
       signal: (() => {
         const controller = new AbortController();
@@ -477,6 +510,21 @@ async function generateWithGroq(question: string, model: string): Promise<string
 }
 
 async function generateWithOpenAI(question: string, model: string): Promise<string> {
+  // Safety check: ensure the model is a valid OpenAI model
+  // This catches any edge cases where an invalid model (like 'llama3') gets passed
+  const validOpenAIModels = [
+    'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-4', 'gpt-4-0613',
+    'gpt-3.5-turbo', 'gpt-3.5-turbo-16k', 'gpt-3.5-turbo-0613',
+    'o1', 'o1-mini', 'o1-preview',
+  ];
+  const isValidModel = validOpenAIModels.some(valid => 
+    model === valid || model.startsWith('gpt-') || model.startsWith('o1')
+  );
+  if (!isValidModel) {
+    console.warn(`Invalid OpenAI model "${model}" passed to generateWithOpenAI, using default: gpt-4o-mini`);
+    model = 'gpt-4o-mini';
+  }
+
   // First check environment variable
   let apiKey = OPENAI_API_KEY;
   let keySource = 'environment';
@@ -529,12 +577,26 @@ async function generateWithOpenAI(question: string, model: string): Promise<stri
         messages: [
           { 
             role: 'system', 
-            content: 'You are a SQL expert. Generate ONLY a complete, valid PostgreSQL SELECT query. CRITICAL RULES: 1) For revenue, use SUM(orders.total_gross) with status filter, NEVER customers.total_revenue. 2) For customer revenue, JOIN customers to orders. 3) Always filter orders by status. 4) EVERY query MUST have a FROM clause that defines all table aliases used. 5) For simple queries, do NOT use table aliases. Return ONLY the SQL query with no explanations, no markdown code blocks, no comments.' 
+            content: `You are a PostgreSQL expert. Generate ONLY valid SELECT queries.
+
+CRITICAL JOIN SYNTAX - USE EXACTLY THIS FORMAT:
+- Best store: SELECT s.name, SUM(o.total_gross) AS revenue FROM stores s JOIN orders o ON s.id = o.store_id WHERE o.status IN ('completed','paid','success','processing','shipped','delivered') GROUP BY s.id, s.name ORDER BY revenue DESC LIMIT 1
+- Best customer: SELECT c.email, SUM(o.total_gross) AS revenue FROM customers c JOIN orders o ON c.id = o.customer_id WHERE o.status IN ('completed','paid','success','processing','shipped','delivered') GROUP BY c.id, c.email ORDER BY revenue DESC LIMIT 1
+- Total orders: SELECT COUNT(*) FROM orders WHERE status IN ('completed','paid','success','processing','shipped','delivered')
+
+RULES:
+1. ALWAYS use explicit JOIN: FROM table1 alias1 JOIN table2 alias2 ON condition
+2. NEVER use comma joins: FROM table1, table2 WHERE... (WRONG!)
+3. Every alias used (like o.column) MUST be defined in FROM or JOIN
+4. For simple single-table queries, don't use aliases at all
+5. Always filter orders by status
+
+Return ONLY the SQL query - no explanations, no markdown, no comments.` 
           },
           { role: 'user', content: prompt },
         ],
         temperature: 0.1,
-        max_tokens: 500, // Increased for more complete queries
+        max_tokens: 500,
       }),
       signal: (() => {
         const controller = new AbortController();
@@ -616,9 +678,29 @@ export async function generateSQL(question: string, requestedProvider?: string):
     ? (requestedProvider as AIProvider)
     : AI_PROVIDER;
   
-  // Use provider-specific model default, but allow override via environment variable
-  // However, validate that the model name makes sense for the provider
-  let model = process.env.AI_CHAT_MODEL || DEFAULT_MODELS[providerToUse];
+  // Use provider-specific model default
+  // IMPORTANT: Only use AI_CHAT_MODEL env var if it's appropriate for the selected provider
+  // This prevents issues like using 'llama3' (Ollama model) with OpenAI
+  let model = DEFAULT_MODELS[providerToUse];
+  
+  // Only override with AI_CHAT_MODEL if it makes sense for this provider
+  const envModel = process.env.AI_CHAT_MODEL;
+  if (envModel) {
+    // Check if the env model is compatible with the selected provider
+    const isOllamaModel = envModel === 'llama3' || envModel.startsWith('llama3:') || envModel === 'mistral' || envModel === 'codellama' || envModel === 'phi';
+    const isGroqModel = envModel.startsWith('llama-3.') || envModel.startsWith('mixtral') || envModel.startsWith('gemma');
+    const isOpenAIModel = envModel.startsWith('gpt-') || envModel.startsWith('o1') || envModel === 'gpt-4o' || envModel === 'gpt-4o-mini';
+    const isGeminiModel = envModel.startsWith('gemini');
+    const isHFModel = envModel.includes('/');
+    
+    // Only use env model if it matches the provider
+    if (providerToUse === 'ollama' && isOllamaModel) model = envModel;
+    else if (providerToUse === 'groq' && isGroqModel) model = envModel;
+    else if (providerToUse === 'openai' && isOpenAIModel) model = envModel;
+    else if (providerToUse === 'gemini' && isGeminiModel) model = envModel;
+    else if (providerToUse === 'huggingface' && isHFModel) model = envModel;
+    // If model doesn't match provider, we keep the default (already set above)
+  }
   
   // Validate model name for Groq - ensure it's a valid Groq model
   if (providerToUse === 'groq') {
@@ -820,54 +902,49 @@ export async function generateSQL(question: string, requestedProvider?: string):
     }
 
     // Validate that all table aliases used are defined in FROM/JOIN clauses
-    // Pattern: matches alias.column (e.g., "o.total_gross", "c.id")
-    const aliasPattern = /\b([a-z])\.[a-z_]+/gi;
+    // Use simpler, more robust patterns that handle various SQL formats
+    
+    // Pattern: matches alias.column (e.g., "o.total_gross", "c.id", "ord.status")
+    // Supports both single-letter and multi-character aliases
+    const usedAliasPattern = /\b([a-z][a-z0-9_]*)\.[a-z_]+/gi;
     const usedAliases = new Set<string>();
     let aliasMatch;
-    const aliasRegex = new RegExp(aliasPattern.source, aliasPattern.flags);
-    while ((aliasMatch = aliasRegex.exec(sql)) !== null) {
-      usedAliases.add(aliasMatch[1].toLowerCase());
+    while ((aliasMatch = usedAliasPattern.exec(sql)) !== null) {
+      const alias = aliasMatch[1].toLowerCase();
+      // Exclude common SQL functions/keywords that look like aliases
+      if (!['count', 'sum', 'avg', 'min', 'max', 'coalesce', 'nullif', 'cast', 'extract', 'date', 'time'].includes(alias)) {
+        usedAliases.add(alias);
+      }
     }
     
     if (usedAliases.size > 0) {
       // Extract defined aliases from FROM/JOIN clauses
-      // Pattern matches: FROM table_name alias, FROM table_name AS alias, JOIN table_name alias, etc.
-      // More flexible pattern that handles various formats - improved to catch all cases
-      const fromJoinPattern = /(?:FROM|(?:LEFT|RIGHT|INNER|FULL|CROSS)?\s+JOIN)\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s|$|ON|WHERE|GROUP|ORDER|LIMIT|HAVING)/gi;
+      // Simpler pattern: FROM/JOIN table_name alias (with optional AS)
+      // Matches: FROM stores s, JOIN orders o, LEFT JOIN customers c, FROM orders AS ord
       const definedAliases = new Set<string>();
-      const fromJoinRegex = new RegExp(fromJoinPattern.source, fromJoinPattern.flags);
-      while ((aliasMatch = fromJoinRegex.exec(sql)) !== null) {
-        if (aliasMatch[1]) {
-          definedAliases.add(aliasMatch[1].toLowerCase());
+      
+      // Pattern 1: FROM table alias or FROM table AS alias
+      const fromPattern = /FROM\s+([a-z_]+)\s+(?:AS\s+)?([a-z][a-z0-9_]*)(?=\s|$)/gi;
+      while ((aliasMatch = fromPattern.exec(sql)) !== null) {
+        if (aliasMatch[2]) {
+          definedAliases.add(aliasMatch[2].toLowerCase());
         }
       }
       
-      // Also check for table aliases in JOIN ON clauses: JOIN table alias ON alias.column
-      const joinOnPattern = /JOIN\s+[a-z_]+\s+(?:AS\s+)?([a-z])(?:\s+ON|\s+WHERE|\s+GROUP|\s+ORDER|\s+LIMIT|\s+HAVING|$)/gi;
-      const joinOnRegex = new RegExp(joinOnPattern.source, joinOnPattern.flags);
-      while ((aliasMatch = joinOnRegex.exec(sql)) !== null) {
-        if (aliasMatch[1]) {
-          definedAliases.add(aliasMatch[1].toLowerCase());
+      // Pattern 2: JOIN table alias or JOIN table AS alias (handles LEFT/RIGHT/INNER/etc)
+      const joinPattern = /JOIN\s+([a-z_]+)\s+(?:AS\s+)?([a-z][a-z0-9_]*)(?=\s|$|ON)/gi;
+      while ((aliasMatch = joinPattern.exec(sql)) !== null) {
+        if (aliasMatch[2]) {
+          definedAliases.add(aliasMatch[2].toLowerCase());
         }
       }
       
-      // Also check for FROM table alias pattern more explicitly
-      const fromAliasPattern = /FROM\s+[a-z_]+\s+([a-z])(?:\s|$|WHERE|GROUP|ORDER|LIMIT|HAVING|JOIN)/gi;
-      const fromAliasRegex = new RegExp(fromAliasPattern.source, fromAliasPattern.flags);
-      while ((aliasMatch = fromAliasRegex.exec(sql)) !== null) {
-        if (aliasMatch[1]) {
-          definedAliases.add(aliasMatch[1].toLowerCase());
-        }
-      }
-      
-      // Check for undefined aliases
+      // Check for undefined aliases - but only warn, don't reject
+      // Let PostgreSQL do the final validation for edge cases
       const undefinedAliases = Array.from(usedAliases).filter(alias => !definedAliases.has(alias));
       if (undefinedAliases.length > 0) {
-        return {
-          sql: '',
-          explanation: `Generated SQL uses table aliases that are not defined in FROM/JOIN clauses: ${undefinedAliases.join(', ')}. Make sure all table aliases are defined in FROM or JOIN clauses. Raw response: ${rawSQL.substring(0, 200)}...`,
-          error: `Missing FROM-clause entry for table${undefinedAliases.length > 1 ? 's' : ''}: ${undefinedAliases.join(', ')}`,
-        };
+        // Log warning but don't reject - PostgreSQL will give better error messages
+        console.warn(`Potential undefined aliases detected: ${undefinedAliases.join(', ')}. Defined: ${Array.from(definedAliases).join(', ')}. SQL: ${sql.substring(0, 100)}...`);
       }
     }
 

@@ -44,7 +44,7 @@ export async function GET(request: NextRequest) {
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
-        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')`,
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
       [fromDate, toDate]
     );
 
@@ -68,7 +68,7 @@ export async function GET(request: NextRequest) {
       JOIN order_items oi ON oi.order_id = o.id
       LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
-        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
       GROUP BY oi.normalized_sku
       HAVING SUM(oi.quantity) > 0
       ORDER BY units_sold DESC

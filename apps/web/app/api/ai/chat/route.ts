@@ -101,13 +101,33 @@ export async function POST(request: NextRequest) {
       });
       
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-      let userMessage = 'Query execution failed. ';
       
-      // Provide helpful error messages for database issues
-      if (errorMessage.includes('NEON_DATABASE_URL') || errorMessage.includes('connection')) {
-        userMessage += 'Database connection error. Please check your database configuration.';
+      // Extract clean error message by removing redundant prefixes
+      let cleanErrorMessage = errorMessage;
+      if (cleanErrorMessage.startsWith('Database query failed: ')) {
+        cleanErrorMessage = cleanErrorMessage.replace('Database query failed: ', '');
+      }
+      if (cleanErrorMessage.startsWith('Query failed: ')) {
+        cleanErrorMessage = cleanErrorMessage.replace('Query failed: ', '');
+      }
+      
+      // Build user-friendly error message
+      let userMessage: string;
+      let isSyntaxError = false;
+      
+      // Provide helpful error messages for specific database issues
+      if (cleanErrorMessage.includes('NEON_DATABASE_URL') || cleanErrorMessage.includes('connection')) {
+        userMessage = 'Database connection error. Please check your database configuration.';
+      } else if (cleanErrorMessage.includes('syntax error') || cleanErrorMessage.includes('syntax error at')) {
+        isSyntaxError = true;
+        userMessage = 'The generated SQL query has a syntax error. This usually means the AI model generated incomplete or malformed SQL. Try rephrasing your question or switching to a different AI provider.';
+      } else if (cleanErrorMessage.includes('timeout')) {
+        userMessage = 'Query execution timed out. The query may be too complex or the database is under heavy load. Try simplifying your question or adding date filters.';
+      } else if (cleanErrorMessage.includes('does not exist') || cleanErrorMessage.includes('relation') || cleanErrorMessage.includes('table')) {
+        userMessage = 'Database schema error. A table or column referenced in the query does not exist. This may indicate the database schema has changed.';
       } else {
-        userMessage += errorMessage;
+        // For other errors, use the clean error message without redundant prefixes
+        userMessage = cleanErrorMessage;
       }
       
       return NextResponse.json({
@@ -115,6 +135,7 @@ export async function POST(request: NextRequest) {
         error: userMessage,
         sql: sqlResult.sql,
         explanation: sqlResult.explanation,
+        errorType: isSyntaxError ? 'syntax_error' : 'execution_error',
       }, { status: 500 });
     }
 
