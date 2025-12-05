@@ -22,22 +22,30 @@ import {
   ChevronRight,
   Info,
   UserCircle,
+  DollarSign,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSidebar } from './SidebarContext';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Orders', href: '/dashboard/orders', icon: ShoppingCart },
   { name: 'Custom Orders', href: '/dashboard/custom-orders', icon: CreditCard },
   { name: 'Customers', href: '/dashboard/customers', icon: Users },
+  { name: 'COGS', href: '/dashboard/cogs', icon: DollarSign },
   { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
   { name: 'Reports', href: '/dashboard/reports', icon: FileText },
   { name: 'Custom Reports', href: '/dashboard/reports/builder', icon: BarChart3 },
   { name: 'Logs', href: '/dashboard/logs', icon: Activity },
   { name: 'AI Chat', href: '/dashboard/ai-chat', icon: MessageSquare },
-  { name: 'SKU Aliases', href: '/dashboard/sku-aliases', icon: FileText },
   { name: 'Account', href: '/dashboard/settings', icon: UserCircle },
   { name: 'Settings', href: '/dashboard/credentials', icon: Settings },
 ];
@@ -45,7 +53,45 @@ const navigation = [
 export function Sidebar() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [techStackOpen, setTechStackOpen] = useState(false);
   const { isCollapsed, toggleCollapse } = useSidebar();
+
+  const techStack = {
+    frontend: [
+      { name: 'Next.js', version: '14.1.0+' },
+      { name: 'React', version: '18.2.0' },
+      { name: 'TypeScript', version: '5.3.3' },
+      { name: 'Tailwind CSS', version: '3.4.0' },
+    ],
+    backend: [
+      { name: 'Node.js', version: '18.0.0+' },
+      { name: 'Express', version: '4.18.2' },
+      { name: 'TypeScript', version: '5.3.3' },
+    ],
+    database: [
+      { name: 'Neon', version: 'Postgres (Serverless)' },
+      { name: '@neondatabase/serverless', version: '0.9.0' },
+    ],
+    deployment: [
+      { name: 'AWS Lambda', version: 'Serverless Functions' },
+      { name: 'API Gateway', version: 'REST API' },
+      { name: 'Vercel', version: 'Frontend Hosting' },
+    ],
+    auth: [
+      { name: 'NextAuth', version: '5.0.0-beta.25' },
+    ],
+    ui: [
+      { name: 'Lucide React', version: '0.344.0' },
+      { name: 'Recharts', version: '2.10.0' },
+      { name: 'Sonner', version: '2.0.7' },
+    ],
+    integrations: [
+      { name: 'AWS SDK', version: '3.x' },
+      { name: 'Shopify API', version: 'REST' },
+      { name: 'Amazon SP-API', version: 'REST' },
+      { name: 'Walmart Marketplace', version: 'REST' },
+    ],
+  };
 
   return (
     <>
@@ -88,9 +134,13 @@ export function Sidebar() {
             </nav>
             {/* Footer with version */}
             <div className="px-4 py-4 border-t border-border">
-              <p className="text-xs text-muted-foreground text-center">
+              <button
+                onClick={() => setTechStackOpen(true)}
+                className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors text-center cursor-pointer"
+                type="button"
+              >
                 v{process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}
-              </p>
+              </button>
             </div>
           </div>
         </div>
@@ -198,25 +248,116 @@ export function Sidebar() {
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                const version = process.env.NEXT_PUBLIC_GIT_VERSION || 'dev';
-                console.log('Version button clicked:', version);
-                toast.success(`Version: ${version}`, {
-                  duration: 3000,
-                });
+                setTechStackOpen(true);
               }}
               className="w-full flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer py-1"
-              aria-label="Show version"
+              aria-label="Show tech stack"
               type="button"
             >
               <Info className="h-5 w-5" />
             </button>
           ) : (
-            <p className="text-xs text-muted-foreground text-center">
+            <button
+              onClick={() => setTechStackOpen(true)}
+              className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors text-center cursor-pointer"
+              type="button"
+            >
               v{process.env.NEXT_PUBLIC_GIT_VERSION || 'dev'}
-            </p>
+            </button>
           )}
         </div>
       </aside>
+
+      {/* Tech Stack Dialog */}
+      <Dialog open={techStackOpen} onOpenChange={setTechStackOpen}>
+        <DialogContent onClose={() => setTechStackOpen(false)} className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Tech Stack</DialogTitle>
+            <DialogDescription>
+              Technologies and frameworks powering this application
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
+            <div>
+              <h3 className="font-semibold text-sm mb-2 text-primary">Frontend</h3>
+              <ul className="space-y-1 text-sm">
+                {techStack.frontend.map((tech) => (
+                  <li key={tech.name} className="flex justify-between">
+                    <span className="text-muted-foreground">{tech.name}</span>
+                    <span className="text-xs text-muted-foreground">{tech.version}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-semibold text-sm mb-2 text-primary">Backend</h3>
+              <ul className="space-y-1 text-sm">
+                {techStack.backend.map((tech) => (
+                  <li key={tech.name} className="flex justify-between">
+                    <span className="text-muted-foreground">{tech.name}</span>
+                    <span className="text-xs text-muted-foreground">{tech.version}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-semibold text-sm mb-2 text-primary">Database</h3>
+              <ul className="space-y-1 text-sm">
+                {techStack.database.map((tech) => (
+                  <li key={tech.name} className="flex justify-between">
+                    <span className="text-muted-foreground">{tech.name}</span>
+                    <span className="text-xs text-muted-foreground">{tech.version}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-semibold text-sm mb-2 text-primary">Deployment</h3>
+              <ul className="space-y-1 text-sm">
+                {techStack.deployment.map((tech) => (
+                  <li key={tech.name} className="flex justify-between">
+                    <span className="text-muted-foreground">{tech.name}</span>
+                    <span className="text-xs text-muted-foreground">{tech.version}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-semibold text-sm mb-2 text-primary">Authentication</h3>
+              <ul className="space-y-1 text-sm">
+                {techStack.auth.map((tech) => (
+                  <li key={tech.name} className="flex justify-between">
+                    <span className="text-muted-foreground">{tech.name}</span>
+                    <span className="text-xs text-muted-foreground">{tech.version}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-semibold text-sm mb-2 text-primary">UI Libraries</h3>
+              <ul className="space-y-1 text-sm">
+                {techStack.ui.map((tech) => (
+                  <li key={tech.name} className="flex justify-between">
+                    <span className="text-muted-foreground">{tech.name}</span>
+                    <span className="text-xs text-muted-foreground">{tech.version}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="md:col-span-2">
+              <h3 className="font-semibold text-sm mb-2 text-primary">Integrations</h3>
+              <ul className="space-y-1 text-sm">
+                {techStack.integrations.map((tech) => (
+                  <li key={tech.name} className="flex justify-between">
+                    <span className="text-muted-foreground">{tech.name}</span>
+                    <span className="text-xs text-muted-foreground">{tech.version}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

@@ -7,6 +7,10 @@ import { PollingToggle } from '@/components/dashboard/PollingToggle';
 import { StatsCards } from '@/components/dashboard/StatsCards';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { RevenueChart } from '@/components/dashboard/RevenueChart';
+import { ProfitabilityChart } from '@/components/dashboard/ProfitabilityChart';
+import { PlatformComparisonChart } from '@/components/dashboard/PlatformComparisonChart';
+import { ExpenseBreakdownChart } from '@/components/dashboard/ExpenseBreakdownChart';
+import { ExecutiveInsights } from '@/components/dashboard/ExecutiveInsights';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -47,6 +51,8 @@ interface ProfitabilityData {
   netRevenue: number;
   // Additional metrics
   platformFees: number;
+  paymentProcessingFees?: number;
+  monthlyOperationalCosts?: number;
   adSpend: number;
   netProfit: number;
   netProfitPercent: number;
@@ -97,35 +103,62 @@ interface NegativeMarginData {
 }
 
 async function fetchSummary(from: string, to: string): Promise<SummaryData> {
-  const response = await fetch(`/api/metrics/summary?from=${from}&to=${to}`);
-  const result: APIResponse<SummaryData> = await response.json();
-  if (!result.success || !result.data) {
-    throw new Error(result.error || 'Failed to fetch summary');
+  try {
+    const response = await fetch(`/api/metrics/summary?from=${from}&to=${to}`);
+    if (!response.ok) {
+      throw new Error(`Summary API error: ${response.status} ${response.statusText}`);
+    }
+    const result: APIResponse<SummaryData> = await response.json();
+    if (!result.success || !result.data) {
+      throw new Error(result.error || 'Failed to fetch summary');
+    }
+    return result.data;
+  } catch (error) {
+    console.error('Error fetching summary:', error);
+    throw error;
   }
-  return result.data;
 }
 
 async function fetchProfitability(from: string, to: string): Promise<ProfitabilityData> {
-  const response = await fetch(`/api/metrics/profitability?from=${from}&to=${to}`);
-  const result: APIResponse<ProfitabilityData> = await response.json();
-  if (!result.success || !result.data) {
-    throw new Error(result.error || 'Failed to fetch profitability');
+  try {
+    const response = await fetch(`/api/metrics/profitability?from=${from}&to=${to}`);
+    if (!response.ok) {
+      throw new Error(`Profitability API error: ${response.status} ${response.statusText}`);
+    }
+    const result: APIResponse<ProfitabilityData> = await response.json();
+    if (!result.success || !result.data) {
+      throw new Error(result.error || 'Failed to fetch profitability');
+    }
+    return result.data;
+  } catch (error) {
+    console.error('Error fetching profitability:', error);
+    throw error;
   }
-  return result.data;
 }
 
 async function fetchTrends(from: string, to: string) {
-  const response = await fetch(`/api/metrics/trends?from=${from}&to=${to}&granularity=day`);
-  const result: APIResponse<TrendData[]> = await response.json();
-  if (!result.success || !result.data) {
+  try {
+    const response = await fetch(`/api/metrics/trends?from=${from}&to=${to}&granularity=day`);
+    if (!response.ok) {
+      console.error('Trends API error:', response.status, response.statusText);
+      return [];
+    }
+    const result: APIResponse<TrendData[]> = await response.json();
+    if (!result.success || !result.data) {
+      console.warn('Trends API returned no data:', result.error);
+      return [];
+    }
+    return result.data.map(t => ({
+      date: t.period,
+      revenue: t.revenue,
+      regularRevenue: t.revenue - (t.grossProfit || 0),
+      customRevenue: 0, // Will be added if available
+      grossProfit: t.grossProfit,
+    }));
+  } catch (error) {
+    console.error('Error fetching trends:', error);
     return [];
   }
-  return result.data.map(t => ({
-    date: t.period,
-    revenue: t.revenue,
-    regularRevenue: t.revenue - (t.grossProfit || 0),
-    customRevenue: 0, // Will be added if available
-  }));
 }
 
 async function fetchComparison(
@@ -148,10 +181,55 @@ async function fetchComparison(
   }
 }
 
-async function fetchNegativeMargins(): Promise<NegativeMarginData | null> {
+async function fetchNegativeMargins(from: string, to: string): Promise<NegativeMarginData | null> {
   try {
-    const response = await fetch('/api/metrics/negative-margins');
+    const response = await fetch(`/api/metrics/negative-margins?from=${from}&to=${to}`);
     const result: APIResponse<NegativeMarginData> = await response.json();
+    if (!result.success || !result.data) {
+      return null;
+    }
+    return result.data;
+  } catch {
+    return null;
+  }
+}
+
+interface PlatformComparisonData {
+  byPlatform: Array<{
+    platform: string;
+    revenue: number;
+    orders: number;
+    grossProfit?: number;
+    marginPercent?: number;
+  }>;
+}
+
+async function fetchPlatformComparison(from: string, to: string): Promise<PlatformComparisonData | null> {
+  try {
+    const response = await fetch(`/api/metrics/platform-comparison?from=${from}&to=${to}`);
+    const result: APIResponse<PlatformComparisonData> = await response.json();
+    if (!result.success || !result.data) {
+      return null;
+    }
+    return result.data;
+  } catch {
+    return null;
+  }
+}
+
+interface CustomerRetentionData {
+  metrics: {
+    totalCustomers: number;
+    repeatCustomers: number;
+    newCustomers: number;
+    retentionRate: number;
+  };
+}
+
+async function fetchCustomerRetention(from: string, to: string): Promise<CustomerRetentionData | null> {
+  try {
+    const response = await fetch(`/api/metrics/customer-retention?from=${from}&to=${to}`);
+    const result: APIResponse<CustomerRetentionData> = await response.json();
     if (!result.success || !result.data) {
       return null;
     }
@@ -186,53 +264,184 @@ export function DashboardClient() {
   // Calculate comparison period (previous period)
   const fromDate = new Date(dateFrom);
   const toDate = new Date(dateTo);
-  const daysDiff = Math.ceil((toDate.getTime() - fromDate.getTime()) / (1000 * 60 * 60 * 24));
-  const compareToDate = subDays(fromDate, 1);
-  const compareFromDate = subDays(compareToDate, daysDiff);
+  
+  // Validate dates
+  const isValidDateRange = !isNaN(fromDate.getTime()) && !isNaN(toDate.getTime()) && toDate >= fromDate;
+  const daysDiff = isValidDateRange 
+    ? Math.max(1, Math.ceil((toDate.getTime() - fromDate.getTime()) / (1000 * 60 * 60 * 24)))
+    : 1;
+  
+  const compareToDate = isValidDateRange ? subDays(fromDate, 1) : subDays(today, 1);
+  const compareFromDate = isValidDateRange ? subDays(compareToDate, daysDiff - 1) : subDays(compareToDate, daysDiff);
   const compareFrom = format(compareFromDate, 'yyyy-MM-dd');
   const compareTo = format(compareToDate, 'yyyy-MM-dd');
 
-  const { data: summary, isLoading: summaryLoading } = useQuery({
+  // Optimized: Cache data for 30 seconds to reduce API calls
+  // API routes also cache for 30s, so this prevents unnecessary refetches
+  const { data: summary, isLoading: summaryLoading, error: summaryError } = useQuery({
     queryKey: ['summary', dateFrom, dateTo],
     queryFn: () => fetchSummary(dateFrom, dateTo),
+    enabled: isValidDateRange && !!dateFrom && !!dateTo,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    retry: 2,
+    retryDelay: 1000,
   });
 
-  const { data: profitability, isLoading: profitabilityLoading } = useQuery({
+  const { data: profitability, isLoading: profitabilityLoading, error: profitabilityError } = useQuery({
     queryKey: ['profitability', dateFrom, dateTo],
     queryFn: () => fetchProfitability(dateFrom, dateTo),
+    enabled: isValidDateRange && !!dateFrom && !!dateTo,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    retry: 2,
+    retryDelay: 1000,
   });
 
-  const { data: trends, isLoading: trendsLoading } = useQuery({
+  const { data: trends, isLoading: trendsLoading, error: trendsError } = useQuery({
     queryKey: ['trends', dateFrom, dateTo],
     queryFn: () => fetchTrends(dateFrom, dateTo),
+    enabled: isValidDateRange && !!dateFrom && !!dateTo,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    retry: 2,
+    retryDelay: 1000,
   });
 
-  const { data: comparison } = useQuery({
+  const { data: comparison, error: comparisonError } = useQuery({
     queryKey: ['comparison', dateFrom, dateTo, compareFrom, compareTo],
     queryFn: () => fetchComparison(dateFrom, dateTo, compareFrom, compareTo),
-    enabled: !!dateFrom && !!dateTo,
+    enabled: isValidDateRange && !!dateFrom && !!dateTo && !!compareFrom && !!compareTo && daysDiff > 0,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    retry: 1,
+    retryDelay: 1000,
   });
 
-  const { data: negativeMargins } = useQuery({
-    queryKey: ['negative-margins'],
-    queryFn: fetchNegativeMargins,
+  const { data: negativeMargins, error: negativeMarginsError } = useQuery({
+    queryKey: ['negative-margins', dateFrom, dateTo],
+    queryFn: () => fetchNegativeMargins(dateFrom, dateTo),
+    enabled: isValidDateRange && !!dateFrom && !!dateTo,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    retry: 1,
+    retryDelay: 1000,
   });
 
-  // Enable polling for real-time updates
+  const { data: platformComparison, isLoading: platformComparisonLoading, error: platformComparisonError } = useQuery({
+    queryKey: ['platform-comparison', dateFrom, dateTo],
+    queryFn: () => fetchPlatformComparison(dateFrom, dateTo),
+    enabled: isValidDateRange && !!dateFrom && !!dateTo,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    retry: 1,
+    retryDelay: 1000,
+  });
+
+  const { data: customerRetention, isLoading: customerRetentionLoading, error: customerRetentionError } = useQuery({
+    queryKey: ['customer-retention', dateFrom, dateTo],
+    queryFn: () => fetchCustomerRetention(dateFrom, dateTo),
+    enabled: isValidDateRange && !!dateFrom && !!dateTo,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    retry: 1,
+    retryDelay: 1000,
+  });
+
+  const { data: comparisonTrends, isLoading: comparisonTrendsLoading, error: comparisonTrendsError } = useQuery({
+    queryKey: ['trends', compareFrom, compareTo],
+    queryFn: () => fetchTrends(compareFrom, compareTo),
+    enabled: isValidDateRange && !!compareFrom && !!compareTo && daysDiff > 0,
+    staleTime: 30000, // Consider data fresh for 30 seconds
+    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    retry: 1,
+    retryDelay: 1000,
+  });
+
+  // Optimized polling: Only poll if data is stale (60 seconds)
+  // This reduces unnecessary API calls while still keeping data fresh
   usePolling({
     enabled: pollingEnabled,
-    interval: 30000, // 30 seconds
+    interval: 60000, // 60 seconds (reduced from 30s to match staleTime)
     queryKeys: [
       ['summary', dateFrom, dateTo],
       ['profitability', dateFrom, dateTo],
       ['trends', dateFrom, dateTo],
       ['comparison', dateFrom, dateTo, compareFrom, compareTo],
-      ['negative-margins'],
+      ['negative-margins', dateFrom, dateTo],
+      ['platform-comparison', dateFrom, dateTo],
+      ['customer-retention', dateFrom, dateTo],
+      ['trends', compareFrom, compareTo],
     ],
   });
 
+  // Calculate executive insights
+  const revenueGrowth = comparison?.changes?.revenue?.percent;
+  const profitGrowth = comparison?.changes?.grossProfit?.percent;
+  const orderGrowth = comparison?.changes?.orders?.percent;
+  const businessHealthScore = profitability && summary ? 
+    Math.min(100, Math.max(0, 
+      (profitability.netProfitPercent > 0 ? 30 : 0) +
+      (revenueGrowth && revenueGrowth > 0 ? 30 : revenueGrowth && revenueGrowth > -10 ? 15 : 0) +
+      (orderGrowth && orderGrowth > 0 ? 20 : orderGrowth && orderGrowth > -5 ? 10 : 0) +
+      (profitability.marginPercent > 20 ? 20 : profitability.marginPercent > 10 ? 10 : 0)
+    )) : undefined;
+  // Calculate revenue per order using same API for both numerator and denominator
+  // Use profitability API for both to ensure consistency
+  const revenuePerOrder = profitability && summary && summary.orders > 0 ? 
+    profitability.totalRevenue / summary.orders : undefined;
+  
+  const totalExpenses = profitability ? 
+    profitability.cogs + profitability.shippingCost + profitability.platformFees + 
+    (profitability.paymentProcessingFees ?? 0) + (profitability.monthlyOperationalCosts ?? 0) + profitability.adSpend : undefined;
+  const expenseRatio = profitability && profitability.totalRevenue > 0 && totalExpenses ?
+    (totalExpenses / profitability.totalRevenue) * 100 : undefined;
+  
+  const daysInPeriod = daysDiff || 1;
+  const ordersPerDay = summary && summary.orders ? summary.orders / daysInPeriod : undefined;
+  
+  // Return rate = (Return Cost / Total Revenue) * 100
+  // If returnCost is 0 or undefined, return rate is 0, not undefined
+  const returnRate = profitability && summary && summary.orders > 0 && profitability.totalRevenue > 0 ?
+    ((profitability.returnCost ?? 0) / profitability.totalRevenue) * 100 : 0;
+  
+  const customerAcquisitionCost = profitability && customerRetention && customerRetention.metrics.newCustomers > 0 ?
+    profitability.adSpend / customerRetention.metrics.newCustomers : undefined;
+
+  // Collect all errors
+  const allErrors = [
+    summaryError,
+    profitabilityError,
+    trendsError,
+    comparisonError,
+    negativeMarginsError,
+    platformComparisonError,
+    customerRetentionError,
+    comparisonTrendsError,
+  ].filter(Boolean) as Error[];
+
   return (
     <div className="space-y-6">
+      {allErrors.length > 0 && (
+        <Card className="border-red-200 bg-red-50 dark:bg-red-950/20">
+          <CardHeader>
+            <CardTitle className="text-red-800 dark:text-red-200 flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" />
+              Dashboard Data Loading Issues
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="list-disc list-inside space-y-1 text-sm text-red-700 dark:text-red-300">
+              {allErrors.map((error, idx) => (
+                <li key={idx}>{error.message || 'An unknown error occurred'}</li>
+              ))}
+            </ul>
+            <p className="text-xs text-red-600 dark:text-red-400 mt-2">
+              Some data may not be available. Please check your database connection and ensure all required tables and columns exist.
+            </p>
+          </CardContent>
+        </Card>
+      )}
       <div className="flex justify-between items-start">
         <div>
           <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
@@ -245,7 +454,7 @@ export function DashboardClient() {
         <PollingToggle
           enabled={pollingEnabled}
           onToggle={setPollingEnabled}
-          interval={30}
+          interval={60}
         />
       </div>
 
@@ -258,12 +467,40 @@ export function DashboardClient() {
         }}
       />
 
+      {/* Error Messages */}
+      {(summaryError || profitabilityError || trendsError) && (
+        <Card className="border-0 shadow-lg bg-gradient-to-br from-red-50 to-orange-50 dark:from-red-950/20 dark:to-orange-950/20 border-l-4 border-l-red-500">
+          <CardContent className="py-4">
+            <div className="flex items-center gap-4">
+              <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
+              <div>
+                <h3 className="text-lg font-semibold text-red-800 dark:text-red-200">
+                  Error Loading Data
+                </h3>
+                <p className="text-sm text-red-600 dark:text-red-400">
+                  {summaryError && `Summary: ${(summaryError as Error).message} `}
+                  {profitabilityError && `Profitability: ${(profitabilityError as Error).message} `}
+                  {trendsError && `Trends: ${(trendsError as Error).message}`}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Please check your connection and try refreshing the page.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Key Metrics */}
       <StatsCards
         revenue={profitability?.totalRevenue || summary?.revenue}
-        profit={profitability?.marginDollars || summary?.grossProfit}
+        profit={profitability?.grossProfit || summary?.grossProfit}
         unitsSold={summary?.unitsSold}
         orders={summary?.orders}
+        avgOrderValue={revenuePerOrder}
+        marginPercent={profitability?.marginPercent}
+        customerCount={customerRetention?.metrics.totalCustomers}
+        returnRate={returnRate}
         loading={summaryLoading || profitabilityLoading}
       />
 
@@ -302,13 +539,13 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-500 bg-opacity-10">
-                <Percent className="h-5 w-5 text-emerald-500" />
+              <div className="p-2 rounded-lg bg-gradient-to-br from-emerald-500/30 to-teal-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-emerald-500/20">
+                <Percent className="h-5 w-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
-                {profitability.grossProfitPercent.toFixed(1)}%
+                {(profitability.grossProfitPercent ?? 0).toFixed(1)}%
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {formatCurrency(profitability.grossProfit)} profit
@@ -319,13 +556,13 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Net Margin</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 bg-opacity-10">
-                <TrendingUp className="h-5 w-5 text-green-500" />
+              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500/30 to-emerald-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-green-500/20">
+                <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
-                {profitability.marginPercent.toFixed(1)}%
+                {(profitability.marginPercent ?? 0).toFixed(1)}%
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {formatCurrency(profitability.marginDollars)} after shipping
@@ -336,8 +573,8 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">COGS</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500 to-red-500 bg-opacity-10">
-                <Receipt className="h-5 w-5 text-orange-500" />
+              <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500/30 to-red-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-orange-500/20">
+                <Receipt className="h-5 w-5 text-orange-600 dark:text-orange-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent>
@@ -353,8 +590,8 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Shipping Profit</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-teal-500 to-cyan-500 bg-opacity-10">
-                <Truck className="h-5 w-5 text-teal-500" />
+              <div className="p-2 rounded-lg bg-gradient-to-br from-teal-500/30 to-cyan-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-teal-500/20">
+                <Truck className="h-5 w-5 text-teal-600 dark:text-teal-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent>
@@ -362,7 +599,7 @@ export function DashboardClient() {
                 {formatCurrency(profitability.shippingProfit)}
               </div>
               <div className="text-xs text-muted-foreground mt-1">
-                {profitability.shippingProfitPercent.toFixed(1)}% margin
+                {(profitability.shippingProfitPercent ?? 0).toFixed(1)}% margin
               </div>
             </CardContent>
           </Card>
@@ -375,8 +612,8 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Net Profit</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500">
-                <DollarSign className="h-5 w-5 text-white" />
+              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-green-500/30">
+                <DollarSign className="h-5 w-5 text-white flex-shrink-0" strokeWidth={2.5} fill="white" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent>
@@ -384,7 +621,7 @@ export function DashboardClient() {
                 {formatCurrency(profitability.netProfit)}
               </div>
               <div className="text-xs text-muted-foreground mt-1">
-                {profitability.netProfitPercent.toFixed(1)}% of revenue (after all expenses)
+                {(profitability.netProfitPercent ?? 0).toFixed(1)}% of revenue (after all expenses)
               </div>
             </CardContent>
           </Card>
@@ -392,8 +629,8 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Ad Spend</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-500 bg-opacity-10">
-                <Megaphone className="h-5 w-5 text-blue-500" />
+              <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500/30 to-indigo-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-blue-500/20">
+                <Megaphone className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent>
@@ -409,8 +646,8 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Platform Fees</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500 to-pink-500 bg-opacity-10">
-                <Building className="h-5 w-5 text-purple-500" />
+              <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-purple-500/20">
+                <Building className="h-5 w-5 text-purple-600 dark:text-purple-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent>
@@ -426,18 +663,18 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">ROI / ROAS</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 bg-opacity-10">
-                <BarChart3 className="h-5 w-5 text-amber-500" />
+              <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500/30 to-orange-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-amber-500/20">
+                <BarChart3 className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent>
               {profitability.adSpend > 0 ? (
                 <>
                   <div className="text-2xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">
-                    {profitability.roas.toFixed(2)}x ROAS
+                    {(profitability.roas ?? 0).toFixed(2)}x ROAS
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
-                    {profitability.roi.toFixed(1)}% ROI
+                    {(profitability.roi ?? 0).toFixed(1)}% ROI
                   </div>
                 </>
               ) : (
@@ -457,7 +694,11 @@ export function DashboardClient() {
 
       {/* Revenue Trends */}
       <div className="grid gap-4 md:grid-cols-2">
-        <RevenueChart data={trends || []} loading={trendsLoading} />
+        <RevenueChart 
+          data={trends || []} 
+          comparisonData={comparisonTrends || []}
+          loading={trendsLoading} 
+        />
         
         {/* Period Comparison */}
         <Card className="border-0 shadow-lg">
@@ -465,7 +706,7 @@ export function DashboardClient() {
             <CardTitle className="text-lg font-semibold">Period Comparison</CardTitle>
           </CardHeader>
           <CardContent>
-            {comparison ? (
+            {comparison?.changes ? (
               <div className="space-y-4">
                 {Object.entries(comparison.changes).map(([key, change]) => {
                   const isPositive = change.percent >= 0;
@@ -501,6 +742,80 @@ export function DashboardClient() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Profitability & Platform Charts */}
+      <div className="grid gap-4 md:grid-cols-2">
+        <ProfitabilityChart 
+          data={trends && trends.length > 0 ? trends.map(t => {
+            // Calculate net profit per period (approximate)
+            const periodGrossProfit = t.grossProfit ?? 0;
+            const periodNetProfit = profitability && profitability.totalRevenue > 0 && trends.length > 0
+              ? (periodGrossProfit * ((profitability.netProfit ?? 0) / profitability.totalRevenue))
+              : periodGrossProfit;
+            const periodMarginPercent = t.revenue > 0 
+              ? ((periodGrossProfit / t.revenue) * 100)
+              : 0;
+            
+            return {
+              date: t.date,
+              revenue: t.revenue ?? 0,
+              grossProfit: periodGrossProfit,
+              netProfit: periodNetProfit,
+              marginPercent: periodMarginPercent,
+            };
+          }) : []} 
+          loading={trendsLoading || profitabilityLoading} 
+        />
+        {platformComparison && platformComparison.byPlatform && platformComparison.byPlatform.length > 0 && (
+          <PlatformComparisonChart 
+            data={platformComparison.byPlatform.map(p => ({
+              platform: p.platform || 'unknown',
+              revenue: p.revenue ?? 0,
+              profit: p.grossProfit ?? 0,
+              orders: p.orders ?? 0,
+              marginPercent: p.marginPercent ?? 0,
+            }))}
+            loading={false}
+          />
+        )}
+      </div>
+
+      {/* Expense Breakdown */}
+      {profitability && (
+        <ExpenseBreakdownChart
+          cogs={profitability.cogs}
+          shippingCost={profitability.shippingCost}
+          platformFees={profitability.platformFees}
+          paymentProcessingFees={profitability.paymentProcessingFees ?? 0}
+          adSpend={profitability.adSpend}
+          operationalCosts={profitability.monthlyOperationalCosts ?? 0}
+          loading={profitabilityLoading}
+        />
+      )}
+
+      {/* Executive Insights */}
+      <ExecutiveInsights
+        revenueGrowth={revenueGrowth}
+        profitGrowth={profitGrowth}
+        orderGrowth={orderGrowth}
+        businessHealthScore={businessHealthScore}
+        revenuePerOrder={revenuePerOrder}
+        netProfit={profitability?.netProfit}
+        netProfitPercent={profitability?.netProfitPercent}
+        totalExpenses={totalExpenses}
+        expenseRatio={expenseRatio}
+        cashFlow={profitability?.netProfit}
+        avgOrderValue={revenuePerOrder}
+        ordersPerDay={ordersPerDay}
+        shippingEfficiency={profitability?.shippingProfitPercent}
+        returnRate={returnRate}
+        roas={profitability?.roas}
+        roi={profitability?.roi}
+        customerAcquisitionCost={customerAcquisitionCost}
+        newCustomers={customerRetention?.metrics.newCustomers}
+        returningCustomers={customerRetention?.metrics.repeatCustomers}
+        loading={summaryLoading || profitabilityLoading}
+      />
 
       {/* Financial Breakdown */}
       <div className="grid gap-4 md:grid-cols-3">
@@ -583,7 +898,7 @@ export function DashboardClient() {
                     <span className="text-emerald-600">{formatCurrency(profitability.shippingProfit)}</span>
                   </div>
                   <div className="text-sm text-muted-foreground mt-1">
-                    {profitability.shippingProfitPercent.toFixed(1)}% margin
+                    {(profitability.shippingProfitPercent ?? 0).toFixed(1)}% margin
                   </div>
                 </div>
               </div>

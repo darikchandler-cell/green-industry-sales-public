@@ -2,17 +2,31 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DollarSign, TrendingUp, Package, ShoppingCart } from 'lucide-react';
+import { DollarSign, TrendingUp, Package, ShoppingCart, Users, Percent, ArrowUpDown, Receipt } from 'lucide-react';
 
 interface StatsCardsProps {
   revenue?: number;
   profit?: number;
   unitsSold?: number;
   orders?: number;
+  avgOrderValue?: number;
+  marginPercent?: number;
+  customerCount?: number;
+  returnRate?: number;
   loading?: boolean;
 }
 
-export function StatsCards({ revenue, profit, unitsSold, orders, loading }: StatsCardsProps) {
+export function StatsCards({ 
+  revenue, 
+  profit, 
+  unitsSold, 
+  orders, 
+  avgOrderValue,
+  marginPercent,
+  customerCount,
+  returnRate,
+  loading 
+}: StatsCardsProps) {
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -26,9 +40,15 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
     return new Intl.NumberFormat('en-US').format(value);
   };
 
+  const formatPercent = (value: number) => {
+    return `${value.toFixed(1)}%`;
+  };
+
   // Check if we have ANY data - if so, show it even while loading
   const hasData = revenue !== undefined || profit !== undefined || 
-                  unitsSold !== undefined || orders !== undefined;
+                  unitsSold !== undefined || orders !== undefined ||
+                  avgOrderValue !== undefined || marginPercent !== undefined ||
+                  customerCount !== undefined || returnRate !== undefined;
 
   const stats = [
     {
@@ -38,7 +58,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       icon: DollarSign,
       gradient: 'from-emerald-500 to-teal-600',
       bgGradient: 'from-emerald-500/10 to-teal-600/10',
-      iconColor: 'text-emerald-300',
+      iconColor: 'text-emerald-600 dark:text-emerald-400',
     },
     {
       title: 'Gross Profit',
@@ -47,7 +67,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       icon: TrendingUp,
       gradient: 'from-green-500 to-emerald-600',
       bgGradient: 'from-green-500/10 to-emerald-600/10',
-      iconColor: 'text-green-300',
+      iconColor: 'text-green-600 dark:text-green-400',
     },
     {
       title: 'Units Sold',
@@ -56,7 +76,7 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       icon: Package,
       gradient: 'from-teal-500 to-cyan-600',
       bgGradient: 'from-teal-500/10 to-cyan-600/10',
-      iconColor: 'text-teal-300',
+      iconColor: 'text-teal-600 dark:text-teal-400',
     },
     {
       title: 'Total Orders',
@@ -65,14 +85,50 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
       icon: ShoppingCart,
       gradient: 'from-lime-500 to-green-600',
       bgGradient: 'from-lime-500/10 to-green-600/10',
-      iconColor: 'text-lime-300',
+      iconColor: 'text-lime-600 dark:text-lime-400',
+    },
+    {
+      title: 'Avg Order Value',
+      value: avgOrderValue !== undefined ? formatCurrency(avgOrderValue) : '—',
+      hasValue: avgOrderValue !== undefined,
+      icon: Receipt,
+      gradient: 'from-blue-500 to-indigo-600',
+      bgGradient: 'from-blue-500/10 to-indigo-600/10',
+      iconColor: 'text-blue-600 dark:text-blue-400',
+    },
+    {
+      title: 'Margin %',
+      value: marginPercent !== undefined ? formatPercent(marginPercent) : '—',
+      hasValue: marginPercent !== undefined,
+      icon: Percent,
+      gradient: 'from-purple-500 to-pink-600',
+      bgGradient: 'from-purple-500/10 to-pink-600/10',
+      iconColor: 'text-purple-600 dark:text-purple-400',
+    },
+    {
+      title: 'Customers',
+      value: customerCount !== undefined ? formatNumber(customerCount) : '—',
+      hasValue: customerCount !== undefined,
+      icon: Users,
+      gradient: 'from-cyan-500 to-blue-600',
+      bgGradient: 'from-cyan-500/10 to-blue-600/10',
+      iconColor: 'text-cyan-600 dark:text-cyan-400',
+    },
+    {
+      title: 'Return Rate',
+      value: returnRate !== undefined ? formatPercent(returnRate) : '—',
+      hasValue: returnRate !== undefined,
+      icon: ArrowUpDown,
+      gradient: 'from-orange-500 to-red-600',
+      bgGradient: 'from-orange-500/10 to-red-600/10',
+      iconColor: 'text-orange-600 dark:text-orange-400',
     },
   ];
 
   // Only show full skeleton state if loading AND we have NO data at all
   if (loading && !hasData) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
         {stats.map((stat) => (
           <Card key={stat.title}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -89,9 +145,12 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
       {stats.map((stat) => {
         const Icon = stat.icon;
+        // Show skeleton for individual cards that don't have data yet while loading
+        const showSkeleton = loading && !stat.hasValue;
+        
         return (
           <Card 
             key={stat.title}
@@ -100,14 +159,18 @@ export function StatsCards({ revenue, profit, unitsSold, orders, loading }: Stat
             <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgGradient} opacity-50`} />
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">{stat.title}</CardTitle>
-              <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.gradient} bg-opacity-20 flex items-center justify-center relative z-20`} style={{ minWidth: '36px', minHeight: '36px' }}>
-                <Icon className={`h-5 w-5 ${stat.iconColor} flex-shrink-0`} strokeWidth={3} style={{ display: 'block', opacity: 1 }} />
+              <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.gradient}/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border ${stat.gradient.split(' ')[0]}/20`}>
+                <Icon className={`h-5 w-5 ${stat.iconColor} flex-shrink-0`} strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
             <CardContent className="relative z-10">
-              <div className={`text-3xl font-bold bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`}>
-                {stat.value}
-              </div>
+              {showSkeleton ? (
+                <Skeleton className="h-8 w-24" />
+              ) : (
+                <div className={`text-3xl font-bold bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`}>
+                  {stat.value}
+                </div>
+              )}
             </CardContent>
           </Card>
         );
