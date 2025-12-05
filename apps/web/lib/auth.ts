@@ -6,7 +6,8 @@
 
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
-import { getUserByEmail, getUserById, verifyPassword, updateLastLogin } from './users';
+import Google from 'next-auth/providers/google';
+import { getUserByEmail, getUserById, verifyPassword, updateLastLogin, getOrCreateGoogleUser } from './users';
 import { initDatabase } from './db';
 import { logger } from './logger';
 
@@ -40,6 +41,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   trustHost: true, // Required for Vercel deployments
   basePath: '/api/auth', // Explicit base path
   providers: [
+    // Google OAuth Provider
+    Google({
+      clientId: process.env.GOOGLE_CLIENT_ID || '',
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+      authorization: {
+        params: {
+          prompt: 'consent',
+          access_type: 'offline',
+          response_type: 'code',
+        },
+      },
+    }),
+    // Email/Password Provider
     Credentials({
       credentials: {
         email: { label: 'Email', type: 'email' },
@@ -106,7 +120,46 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     maxAge: 30 * 24 * 60 * 60, // 30 days
   },
   callbacks: {
-    async jwt({ token, user }) {
+    async signIn({ user, account, profile }) {
+      // Handle Google OAuth sign-in
+      if (account?.provider === 'google' && user.email) {
+        try {
+          if (!process.env.NEON_DATABASE_URL) {
+            logger.error('NEON_DATABASE_URL not set for Google sign-in', undefined, { context: 'auth' });
+            return false;
+          }
+          initDatabase(process.env.NEON_DATABASE_URL);
+          
+          // Get or create user from Google OAuth
+          const dbUser = await getOrCreateGoogleUser(
+            user.email,
+            user.name,
+            account.providerAccountId
+          );
+          
+          if (!dbUser) {
+            logger.error('Failed to get/create user for Google sign-in', undefined, { 
+              context: 'auth',
+              email: user.email,
+            });
+            return false;
+          }
+          
+          // Store the database user ID for use in jwt callback
+          user.id = dbUser.id.toString();
+          logger.info('Google sign-in successful', { userId: dbUser.id, email: user.email, context: 'auth' });
+          return true;
+        } catch (error) {
+          logger.error('Error during Google sign-in', error instanceof Error ? error : undefined, { 
+            context: 'auth',
+            email: user.email,
+          });
+          return false;
+        }
+      }
+      return true;
+    },
+    async jwt({ token, user, account }) {
       if (user) {
         token.id = user.id;
         token.email = user.email;
