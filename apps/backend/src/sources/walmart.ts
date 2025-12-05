@@ -358,6 +358,10 @@ export async function fetchOrders(
       totalDiscount: totalDiscount > 0 ? totalDiscount : null,
       shippingCostActual: null, // Will be set by Shippo sync
       shippingProfit: null, // Will be set by Shippo sync
+      platformFee: null, // Will be calculated during margin backfill (15% for Walmart)
+      paymentProcessingFee: null, // Not applicable for Walmart
+      totalCogs: null, // Will be calculated during margin backfill
+      netMargin: null, // Will be calculated during margin backfill
       customerEmail: walmartOrder.customerEmailId || null,
       customerName: shipping?.name || null,
       customerPhone: walmartOrder.shippingInfo?.phone || shipping?.phone || null,

@@ -165,6 +165,13 @@ async function processOrdersChunk(
       
       order.storeId = storeId;
       order.customerId = customerId;
+      // Calculate payment processing fee (2.9% + $0.30 for WooCommerce/Shopify)
+      if (platform === 'woocommerce' || platform === 'shopify') {
+        const revenue = order.totalGross || 0;
+        order.paymentProcessingFee = (revenue * 0.029) + 0.30;
+      } else {
+        order.paymentProcessingFee = null;
+      }
       // Normalize phone before storing
       order.customerPhone = normalizePhone(order.customerPhone) || order.customerPhone;
       

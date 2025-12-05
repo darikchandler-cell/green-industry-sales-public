@@ -75,6 +75,9 @@ async function fetchShopifyPage(
     url.searchParams.set('page_info', pageInfo);
   } else {
     url.searchParams.set('limit', '250');
+    // IMPORTANT: By default Shopify only returns open orders
+    // We need status=any to get ALL orders including fulfilled, cancelled, etc.
+    url.searchParams.set('status', 'any');
     if (since) {
       url.searchParams.set('created_at_min', since.toISOString());
     }
@@ -182,6 +185,10 @@ export async function fetchOrders(
       totalDiscount: parseFloat(shopifyOrder.total_discounts) || null,
       shippingCostActual: null, // Will be set by Shippo sync
       shippingProfit: null, // Will be set by Shippo sync
+      platformFee: null, // Not applicable for Shopify
+      paymentProcessingFee: null, // Will be calculated during sync (2.9% + $0.30)
+      totalCogs: null, // Will be calculated during margin backfill
+      netMargin: null, // Will be calculated during margin backfill
       customerEmail: shopifyOrder.customer?.email || shopifyOrder.email || null,
       customerName,
       customerPhone: shopifyOrder.customer?.phone || shopifyOrder.billing_address?.phone || shopifyOrder.shipping_address?.phone || null,

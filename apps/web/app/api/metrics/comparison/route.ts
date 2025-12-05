@@ -1,6 +1,8 @@
 /**
  * Comparison Metrics API Route
  * GET /api/metrics/comparison - Get period comparisons (WoW, MoM, YoY)
+ * 
+ * Performance: Cached for 30 seconds to reduce database load
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -15,54 +17,102 @@ const querySchema = z.object({
   compareTo: z.string(),
 });
 
+// Helper to safely query optional tables
+async function safeQuery<T>(sql: string, params: unknown[]): Promise<T[]> {
+  try {
+    return await query<T>(sql, params);
+  } catch (error) {
+    console.warn('Optional query failed (table may not exist):', error);
+    return [];
+  }
+}
+
 async function getMetrics(from: Date, to: Date) {
+  // Main metrics query using sku_price_history for COGS
   const metrics = await query<{
     revenue: string;
     orders: string;
     units_sold: string;
-    gross_profit: string;
-    custom_revenue: string;
+    cogs: string;
+    platform_fees: string;
+    payment_processing_fees: string;
+    monthly_operational_costs: string;
   }>(
-    `SELECT
-      COALESCE(SUM(oi.line_total), 0) as revenue,
-      COUNT(DISTINCT o.id) as orders,
-      COALESCE(SUM(oi.quantity), 0) as units_sold,
-      COALESCE(SUM(oi.line_total) - SUM(
-        get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
-      ), 0) as gross_profit,
-      COALESCE(SUM(
-        CASE 
-          WHEN s.platform IN ('walmart', 'amazon') THEN oi.line_total * 0.15
-          ELSE 0
-        END
+    `WITH item_cogs AS (
+      SELECT 
+        oi.id as item_id,
+        oi.order_id,
+        oi.line_total,
+        oi.quantity,
+        COALESCE(MIN(sph.cost_of_goods), 0) as unit_cogs
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id
+      LEFT JOIN sku_price_history sph ON sph.normalized_sku = oi.normalized_sku
+        AND sph.effective_from <= o.placed_at
+        AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
+        AND sph.cost_of_goods IS NOT NULL
+      WHERE o.placed_at >= $1 AND o.placed_at <= $2
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      GROUP BY oi.id, oi.order_id, oi.line_total, oi.quantity
+    )
+    SELECT
+      COALESCE(SUM(ic.line_total), 0) as revenue,
+      COUNT(DISTINCT ic.order_id) as orders,
+      COALESCE(SUM(ic.quantity), 0) as units_sold,
+      COALESCE(SUM(ic.unit_cogs * ic.quantity), 0) as cogs,
+      COALESCE((
+        SELECT SUM(
+          CASE 
+            WHEN s.platform IN ('walmart', 'amazon') THEN oi.line_total * 0.15
+            ELSE 0
+          END
+        )
+        FROM orders o
+        JOIN order_items oi ON oi.order_id = o.id
+        JOIN stores s ON s.id = o.store_id
+        WHERE o.placed_at >= $1 AND o.placed_at <= $2
+          AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
       ), 0) as platform_fees,
       COALESCE((
-        SELECT SUM(total_customer_paid)
-        FROM custom_orders
-        WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
-      ), 0) as custom_revenue
-    FROM orders o
-    JOIN order_items oi ON oi.order_id = o.id
-    JOIN stores s ON s.id = o.store_id
-    WHERE o.placed_at >= $1 AND o.placed_at <= $2
-      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-      [from, to]
-    );
+        SELECT SUM(COALESCE(o.payment_processing_fee, 0))
+        FROM orders o
+        WHERE o.placed_at >= $1 AND o.placed_at <= $2
+          AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      ), 0) as payment_processing_fees,
+      COALESCE((
+        SELECT SUM(amount)
+        FROM monthly_operational_costs
+        WHERE month >= DATE_TRUNC('month', $1::date) AND month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'
+      ), 0) as monthly_operational_costs
+    FROM item_cogs ic`,
+    [from, to]
+  );
+
+  // Try to get custom orders revenue (optional table)
+  const customResult = await safeQuery<{ total: string }>(
+    `SELECT COALESCE(SUM(total_customer_paid), 0) as total
+     FROM custom_orders
+     WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'`,
+    [from, to]
+  );
 
   const row = metrics[0] || {};
   const revenue = parseFloat(row.revenue || '0');
-  const customRevenue = parseFloat(row.custom_revenue || '0');
-  const totalRevenue = revenue + customRevenue;
-  const grossProfit = parseFloat(row.gross_profit || '0');
+  const cogs = parseFloat(row.cogs || '0');
+  const customRevenue = parseFloat(customResult[0]?.total || '0');
+  const totalRevenue = revenue + customRevenue; // Total revenue includes custom orders
+  const grossProfit = revenue - cogs; // Gross profit from regular orders only
   const platformFees = parseFloat(row.platform_fees || '0');
-  // Net profit after platform fees
-  const netProfit = grossProfit - platformFees + customRevenue;
+  const paymentProcessingFees = parseFloat(row.payment_processing_fees || '0');
+  const monthlyOperationalCosts = parseFloat(row.monthly_operational_costs || '0');
+  // Net profit after platform fees, payment processing fees, monthly costs + custom orders (no COGS)
+  const netProfit = grossProfit - platformFees - paymentProcessingFees - monthlyOperationalCosts + customRevenue;
 
   return {
     revenue: totalRevenue,
     orders: parseInt(row.orders || '0'),
     unitsSold: parseInt(row.units_sold || '0'),
-    grossProfit: netProfit,
+    grossProfit: grossProfit + customRevenue, // Gross profit includes custom orders (100% margin)
   };
 }
 
@@ -104,6 +154,10 @@ export async function GET(request: NextRequest) {
           unitsSold: calculateChange(current.unitsSold, prior.unitsSold),
           grossProfit: calculateChange(current.grossProfit, prior.grossProfit),
         },
+      },
+    }, {
+      headers: {
+        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
       },
     });
   } catch (error) {

@@ -79,6 +79,13 @@ export async function GET(request: NextRequest) {
             ELSE 0
           END
         ), 0) as platform_fees,
+        COALESCE(SUM(COALESCE(o.payment_processing_fee, 0)), 0) as payment_processing_fees,
+        COALESCE((
+          SELECT SUM(amount)
+          FROM monthly_operational_costs
+          WHERE month >= DATE_TRUNC('month', $1::date) AND month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'
+            ${storeFilter ? `AND store_id = $${paramIndex}` : ''}
+        ), 0) as monthly_operational_costs,
         COALESCE((
           SELECT SUM(gas.spend)
           FROM google_ads_spend gas
@@ -127,27 +134,32 @@ export async function GET(request: NextRequest) {
     const tax = parseFloat(row.tax || '0');
     const discount = parseFloat(row.discount || '0');
     const platformFees = parseFloat(row.platform_fees || '0');
+    const paymentProcessingFees = parseFloat(row.payment_processing_fees || '0');
+    const monthlyOperationalCosts = parseFloat(row.monthly_operational_costs || '0');
     const adSpend = parseFloat(row.ad_spend || '0');
     
     // Calculate profits
     const grossProfit = totalRevenue - cogs;
     const grossProfitPercent = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
     
-    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees
-    // Platform fees (15% for Walmart/Amazon) and return costs reduce margin
-    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees;
+    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs
+    // Platform fees (15% for Walmart/Amazon), payment processing fees (2.9% + $0.30 for WooCommerce/Shopify), monthly costs, and return costs reduce margin
+    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees - monthlyOperationalCosts;
     const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
     
     // Net Profit = Margin - Ad Spend
     const netProfit = marginDollars - adSpend;
     const netProfitPercent = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
     
-    // Total Costs = COGS + Shipping Cost + Return Cost + Platform Fees + Ad Spend
-    const totalCosts = cogs + shippingCost + returnCost + platformFees + adSpend;
+    // Total Costs = COGS + Shipping Cost + Return Cost + Platform Fees + Payment Processing Fees + Monthly Operational Costs + Ad Spend
+    const totalCosts = cogs + shippingCost + returnCost + platformFees + paymentProcessingFees + monthlyOperationalCosts + adSpend;
     
     // ROI calculations
-    const roi = adSpend > 0 ? ((totalRevenue - adSpend) / adSpend) * 100 : 0;
-    const roas = adSpend > 0 ? totalRevenue / adSpend : 0; // Return on Ad Spend
+    // ROI = (Net Profit / Ad Spend) * 100 - Standard ROI formula measuring return on advertising investment
+    const roi = adSpend > 0 ? (netProfit / adSpend) * 100 : 0;
+    // ROAS = Revenue / Ad Spend - Return on Ad Spend (how much revenue per dollar spent)
+    const roas = adSpend > 0 ? totalRevenue / adSpend : 0;
+    // Profit Margin After Ads = (Net Profit / Ad Spend) * 100 - Same as ROI, kept for backward compatibility
     const profitMarginAfterAds = adSpend > 0 ? ((netProfit / adSpend) * 100) : 0;
     
     // Break-even analysis
@@ -172,6 +184,8 @@ export async function GET(request: NextRequest) {
           shippingCost,
           returnCost,
           platformFees,
+          paymentProcessingFees,
+          monthlyOperationalCosts,
           totalShippingCosts: shippingCost + returnCost,
           adSpend,
           totalCosts,

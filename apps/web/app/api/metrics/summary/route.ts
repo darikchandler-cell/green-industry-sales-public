@@ -1,17 +1,36 @@
 /**
  * Metrics Summary API Route
  * GET /api/metrics/summary - Get combined sales summary (regular + custom orders)
+ * 
+ * Performance: Cached for 30 seconds to reduce database load
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
 import { z } from 'zod';
+import {
+  calculateRevenue,
+  calculateCOGSAndGrossProfit,
+  getOrderCount,
+  getUnitsSold,
+} from '@/lib/metrics-calculations';
 
 const querySchema = z.object({
   from: z.string(),
   to: z.string(),
 });
+
+// Helper to safely query optional tables
+async function safeQuery<T>(sql: string, params: unknown[]): Promise<T[]> {
+  try {
+    return await query<T>(sql, params);
+  } catch (error) {
+    console.warn('Optional query failed (table may not exist):', error);
+    return [];
+  }
+}
+
 
 export async function GET(request: NextRequest) {
   // Protect API route
@@ -23,7 +42,6 @@ export async function GET(request: NextRequest) {
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
     const fromDate = new Date(params.from);
-    // Set toDate to end of day (23:59:59.999) to include the full day
     const toDate = new Date(params.to);
     toDate.setHours(23, 59, 59, 999);
 
@@ -34,79 +52,54 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Get regular orders summary (exclude refunded/cancelled)
-    const regularSummary = await query<{
-      revenue: string;
+    // Use standardized calculation functions for consistency
+    const [revenueMetrics, cogsMetrics, orderCount, unitsSold] = await Promise.all([
+      calculateRevenue(fromDate, toDate),
+      calculateCOGSAndGrossProfit(fromDate, toDate),
+      getOrderCount(fromDate, toDate),
+      getUnitsSold(fromDate, toDate),
+    ]);
+
+    // Get additional order-level metrics (tax, shipping, discount)
+    const orderMetrics = await query<{
       tax: string;
       shipping: string;
       discount: string;
       shipping_profit: string;
-      orders: string;
     }>(
       `SELECT
-        COALESCE(SUM(total_gross), 0) as revenue,
-        COALESCE(SUM(total_tax), 0) as tax,
-        COALESCE(SUM(total_shipping), 0) as shipping,
-        COALESCE(SUM(total_discount), 0) as discount,
-        COALESCE(SUM(shipping_profit), 0) as shipping_profit,
-        COUNT(*) as orders
-      FROM orders
-      WHERE placed_at >= $1 AND placed_at <= $2
-        AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-      [fromDate, toDate]
-    );
-
-    // Get custom orders summary
-    const customSummary = await query<{
-      revenue: string;
-      orders: string;
-    }>(
-      `SELECT
-        COALESCE(SUM(total_customer_paid), 0) as revenue,
-        COUNT(*) as orders
-      FROM custom_orders
-      WHERE placed_at >= $1 AND placed_at <= $2`,
-      [fromDate, toDate]
-    );
-
-    // Get units sold from regular orders (exclude refunded/cancelled)
-    const unitsSummary = await query<{
-      units: string;
-    }>(
-      `SELECT
-        COALESCE(SUM(oi.quantity), 0) as units
+        COALESCE(SUM(o.total_tax), 0) as tax,
+        COALESCE(SUM(o.total_shipping), 0) as shipping,
+        COALESCE(SUM(o.total_discount), 0) as discount,
+        COALESCE(SUM(o.shipping_profit), 0) as shipping_profit
       FROM orders o
-      JOIN order_items oi ON oi.order_id = o.id
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
       [fromDate, toDate]
     );
 
-    const regular = regularSummary[0] || { revenue: '0', tax: '0', shipping: '0', discount: '0', shipping_profit: '0', orders: '0' };
-    const custom = customSummary[0] || { revenue: '0', orders: '0' };
-    const units = unitsSummary[0] || { units: '0' };
+    const orderMeta = orderMetrics[0] || { tax: '0', shipping: '0', discount: '0', shipping_profit: '0' };
 
-    const totalRevenue = parseFloat(regular.revenue) + parseFloat(custom.revenue);
-    const totalOrders = parseInt(regular.orders) + parseInt(custom.orders);
-    const totalUnits = parseInt(units.units);
-
-    // Calculate gross profit (revenue - COGS from regular orders)
-    // Note: This is simplified - actual COGS calculation would use sku_price_history
-    const grossProfit = parseFloat(regular.revenue) - parseFloat(regular.tax || '0') - parseFloat(regular.discount || '0');
+    // Calculate total gross profit: regular gross profit + custom revenue (custom orders have no COGS)
+    const grossProfit = cogsMetrics.grossProfit + revenueMetrics.customRevenue;
 
     return NextResponse.json({
       success: true,
       data: {
         from: params.from,
         to: params.to,
-        revenue: totalRevenue,
+        revenue: revenueMetrics.totalRevenue,
         grossProfit,
-        unitsSold: totalUnits,
-        orders: totalOrders,
-        regularOrders: parseInt(regular.orders),
-        customOrders: parseInt(custom.orders),
-        regularRevenue: parseFloat(regular.revenue),
-        customRevenue: parseFloat(custom.revenue),
+        unitsSold,
+        orders: orderCount.totalOrders,
+        regularOrders: orderCount.regularOrders,
+        customOrders: orderCount.customOrders,
+        regularRevenue: revenueMetrics.regularRevenue,
+        customRevenue: revenueMetrics.customRevenue,
+      },
+    }, {
+      headers: {
+        'Cache-Control': 'public, s-maxage=30, stale-while-revalidate=60',
       },
     });
   } catch (error) {

@@ -59,10 +59,11 @@ export async function GET(request: NextRequest) {
       [fromDate, toDate, params.limit]
     );
 
-    // Get platform fees for each SKU
-    const platformFeesBySku = await query<{
+    // Get platform fees and payment processing fees for each SKU
+    const feesBySku = await query<{
       normalized_sku: string;
       platform_fees: string;
+      payment_processing_fees: string;
     }>(
       `SELECT
         oi.normalized_sku,
@@ -71,7 +72,15 @@ export async function GET(request: NextRequest) {
             WHEN s.platform IN ('walmart', 'amazon') THEN oi.line_total * 0.15
             ELSE 0
           END
-        ), 0) as platform_fees
+        ), 0) as platform_fees,
+        COALESCE(SUM(
+          CASE 
+            WHEN s.platform IN ('woocommerce', 'shopify') THEN 
+              -- Allocate payment processing fee proportionally by line_total
+              (COALESCE(o.payment_processing_fee, 0) * oi.line_total / NULLIF(o.total_gross, 0))
+            ELSE 0
+          END
+        ), 0) as payment_processing_fees
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
       JOIN stores s ON s.id = o.store_id
@@ -81,17 +90,19 @@ export async function GET(request: NextRequest) {
       [fromDate, toDate]
     );
 
-    const feesMap = new Map(platformFeesBySku.map(f => [f.normalized_sku, parseFloat(f.platform_fees || '0')]));
+    const platformFeesMap = new Map(feesBySku.map(f => [f.normalized_sku, parseFloat(f.platform_fees || '0')]));
+    const paymentProcessingFeesMap = new Map(feesBySku.map(f => [f.normalized_sku, parseFloat(f.payment_processing_fees || '0')]));
 
     return NextResponse.json({
       success: true,
       data: skus.map(row => {
         const revenue = parseFloat(row.revenue || '0');
         const cogs = parseFloat(row.cogs || '0');
-        const platformFees = feesMap.get(row.normalized_sku) || 0;
+        const platformFees = platformFeesMap.get(row.normalized_sku) || 0;
+        const paymentProcessingFees = paymentProcessingFeesMap.get(row.normalized_sku) || 0;
         const grossProfit = parseFloat(row.gross_profit || '0');
-        // Net profit after platform fees
-        const netProfit = grossProfit - platformFees;
+        // Net profit after platform fees and payment processing fees
+        const netProfit = grossProfit - platformFees - paymentProcessingFees;
         const marginPercent = revenue > 0 ? (netProfit / revenue) * 100 : 0;
 
         return {
@@ -101,6 +112,7 @@ export async function GET(request: NextRequest) {
           unitsSold: parseInt(row.units_sold || '0'),
           cogs,
           platformFees,
+          paymentProcessingFees,
           grossProfit,
           netProfit,
           marginPercent,

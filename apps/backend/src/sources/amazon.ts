@@ -508,6 +508,10 @@ export async function fetchOrders(
       totalDiscount: null, // Amazon doesn't provide discount at order or item level
       shippingCostActual: null, // Will be set by Shippo sync
       shippingProfit: null, // Will be set by Shippo sync
+      platformFee: null, // Will be calculated during margin backfill
+      paymentProcessingFee: null, // Not applicable for Amazon
+      totalCogs: null, // Will be calculated during margin backfill
+      netMargin: null, // Will be calculated during margin backfill
       customerEmail: amazonOrder.BuyerInfo?.BuyerEmail || null,
       customerName: amazonOrder.BuyerInfo?.BuyerName || null,
       customerPhone: amazonOrder.BuyerInfo?.BuyerPhone || null,

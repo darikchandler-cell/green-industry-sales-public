@@ -132,6 +132,7 @@ export async function upsertOrder(order: {
   totalDiscount: number | null;
   shippingCostActual?: number | null;
   shippingProfit?: number | null;
+  paymentProcessingFee?: number | null;
   customerEmail: string | null;
   customerName: string | null;
   customerPhone?: string | null;
@@ -144,11 +145,11 @@ export async function upsertOrder(order: {
     `INSERT INTO orders (
       store_id, customer_id, external_order_id, order_number, status, placed_at, updated_at,
       currency, total_gross, total_tax, total_shipping, total_discount,
-      shipping_cost_actual, shipping_profit,
+      shipping_cost_actual, shipping_profit, payment_processing_fee,
       customer_email, customer_name, customer_phone,
       shipping_country, shipping_state, shipping_city, shipping_postcode
     )
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
     ON CONFLICT (store_id, external_order_id)
     DO UPDATE SET
       customer_id = COALESCE(EXCLUDED.customer_id, orders.customer_id),
@@ -163,6 +164,7 @@ export async function upsertOrder(order: {
       total_discount = EXCLUDED.total_discount,
       shipping_cost_actual = COALESCE(EXCLUDED.shipping_cost_actual, orders.shipping_cost_actual),
       shipping_profit = COALESCE(EXCLUDED.shipping_profit, orders.shipping_profit),
+      payment_processing_fee = COALESCE(EXCLUDED.payment_processing_fee, orders.payment_processing_fee),
       customer_email = EXCLUDED.customer_email,
       customer_name = EXCLUDED.customer_name,
       customer_phone = COALESCE(EXCLUDED.customer_phone, orders.customer_phone),
@@ -187,6 +189,7 @@ export async function upsertOrder(order: {
       order.totalDiscount,
       order.shippingCostActual ?? null,
       order.shippingProfit ?? null,
+      order.paymentProcessingFee ?? null,
       order.customerEmail,
       order.customerName,
       order.customerPhone ?? null,

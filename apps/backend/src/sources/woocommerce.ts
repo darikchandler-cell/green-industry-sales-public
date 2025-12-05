@@ -152,6 +152,10 @@ export async function fetchOrders(
       totalDiscount: parseFloat(wooOrder.discount_total) || null,
       shippingCostActual: null, // Will be set by Shippo sync
       shippingProfit: null, // Will be set by Shippo sync
+      platformFee: null, // Not applicable for WooCommerce
+      paymentProcessingFee: null, // Will be calculated during sync (2.9% + $0.30)
+      totalCogs: null, // Will be calculated during margin backfill
+      netMargin: null, // Will be calculated during margin backfill
       customerEmail: wooOrder.billing?.email || null,
       customerName: wooOrder.billing
         ? `${wooOrder.billing.first_name || ''} ${wooOrder.billing.last_name || ''}`.trim() || null
