@@ -428,8 +428,9 @@ export function CustomersClient() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto md:overflow-visible">
-                <table className="w-full block md:table">
+              {/* Mobile: stacked cards, Desktop: table */}
+              <div className="md:overflow-visible">
+                <table className="w-full block md:table border-separate border-spacing-0">
                   <thead className="hidden md:table-header-group">
                     <tr className="border-b">
                       <th 
@@ -506,7 +507,7 @@ export function CustomersClient() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="block md:table-row-group">
+                  <tbody className="block md:table-row-group space-y-3 md:space-y-0">
                     {data?.items.map((customer) => {
                       const name = customer.firstName || customer.lastName
                         ? toTitleCase(`${customer.firstName || ''} ${customer.lastName || ''}`.trim())
@@ -519,13 +520,13 @@ export function CustomersClient() {
                       const countryCode = country ? country.toUpperCase().slice(0, 2) : null;
                       const flag = countryCode ? getCountryFlag(countryCode) : '';
                       return (
-                        <tr key={customer.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:rounded-none md:border-b md:border-t-0 md:border-x-0 shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
+                        <tr key={customer.id} className="block md:table-row border rounded-lg md:rounded-none md:border-b md:border-t-0 md:border-x-0 shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors p-4 md:p-0">
                           {/* Name - Full width header on mobile */}
-                          <td className="md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-sm md:text-xs text-foreground font-normal border-b md:border-none block md:table-cell">
-                            <div className="flex flex-col md:flex-col md:py-1 md:min-h-[3rem] md:justify-center">
+                          <td className="block md:table-cell pb-3 md:pb-0 md:px-1.5 md:py-1.5 text-sm md:text-xs text-foreground font-normal border-b md:border-none">
+                            <div className="flex flex-col md:py-1 md:min-h-[3rem] md:justify-center">
                               <Link
                                 href={`/dashboard/customers/${customer.id}`}
-                                className="text-primary hover:underline font-medium md:font-normal"
+                                className="text-primary hover:underline font-semibold md:font-normal text-base md:text-xs"
                               >
                                 <CopyableText value={name !== '—' ? name : null}>
                                   {name}
@@ -539,7 +540,7 @@ export function CustomersClient() {
                             </div>
                           </td>
                           {/* Email */}
-                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
                             <span className="font-medium text-muted-foreground md:hidden">Email</span>
                             <div className="text-right md:text-left truncate max-w-[200px] md:max-w-none">
                               <CopyableText value={customer.email || null}>
@@ -548,7 +549,7 @@ export function CustomersClient() {
                             </div>
                           </td>
                           {/* Phone */}
-                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
                             <span className="font-medium text-muted-foreground md:hidden">Phone</span>
                             <div className="text-right md:text-left">
                               <CopyableText value={customer.phone || null}>
@@ -556,16 +557,18 @@ export function CustomersClient() {
                               </CopyableText>
                             </div>
                           </td>
-                          {/* Location Row - Combined on mobile */}
-                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          {/* City */}
+                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
                             <span className="font-medium text-muted-foreground md:hidden">City</span>
                             <div className="text-right md:text-left">{city}</div>
                           </td>
-                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          {/* State */}
+                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
                             <span className="font-medium text-muted-foreground md:hidden">State</span>
                             <div className="text-right md:text-left">{state}</div>
                           </td>
-                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          {/* Country */}
+                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
                             <span className="font-medium text-muted-foreground md:hidden">Country</span>
                             <div className="text-right md:text-left">
                               {countryCode ? (
@@ -581,14 +584,14 @@ export function CustomersClient() {
                             </div>
                           </td>
                           {/* Orders */}
-                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
                             <span className="font-medium text-muted-foreground md:hidden">Orders</span>
                             <div className="text-right md:text-left">{customer.totalOrders}</div>
                           </td>
                           {/* LTV */}
-                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal flex justify-between items-center">
+                          <td className="flex md:table-cell justify-between items-center pt-2 md:pt-0 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-t md:border-none mt-2 md:mt-0">
                             <span className="font-medium text-muted-foreground md:hidden">LTV</span>
-                            <div className="text-right md:text-left font-medium md:font-normal">
+                            <div className="text-right md:text-left font-semibold md:font-normal text-green-600 md:text-foreground">
                               <CopyableText value={customer.totalRevenue} copyRawValue>
                                 {formatCurrency(customer.totalRevenue)}
                               </CopyableText>

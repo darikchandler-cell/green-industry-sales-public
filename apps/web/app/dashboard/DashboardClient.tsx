@@ -58,6 +58,8 @@ interface ProfitabilityData {
   netProfitPercent: number;
   roi: number;
   roas: number;
+  // Warning flag
+  cogsDataMissing?: boolean;
 }
 
 interface TrendData {
@@ -487,6 +489,26 @@ export function DashboardClient() {
         </Card>
       )}
 
+      {/* COGS Data Missing Warning */}
+      {profitability?.cogsDataMissing && (
+        <Card className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/30">
+          <CardContent className="p-4">
+            <div className="flex items-center gap-3">
+              <AlertTriangle className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" />
+              <div>
+                <h3 className="font-semibold text-amber-800 dark:text-amber-200">
+                  COGS Data Missing
+                </h3>
+                <p className="text-sm text-amber-700 dark:text-amber-300">
+                  Margin calculations may be inaccurate because no Cost of Goods Sold (COGS) data was found.
+                  Upload COGS data to the SKU Catalog for accurate margin reporting.
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Key Metrics */}
       <StatsCards
         revenue={profitability?.totalRevenue || summary?.revenue}
@@ -722,16 +744,10 @@ export function DashboardClient() {
               ? (periodGrossProfit * ((profitability.netProfit ?? 0) / profitability.totalRevenue))
               : periodGrossProfit;
             
-            // Calculate period margin using ratio from profitability API for consistency
-            // This accounts for expenses (platform fees, payment processing, etc.) not in trends data
-            // margin ratio = marginDollars / grossProfit (how much of gross profit becomes actual margin)
-            const marginRatio = profitability && profitability.grossProfit > 0
-              ? profitability.marginDollars / profitability.grossProfit
-              : 1;
-            const periodMarginDollars = periodGrossProfit * marginRatio;
-            const periodMarginPercent = t.revenue > 0 
-              ? ((periodMarginDollars / t.revenue) * 100)
-              : 0;
+            // Use the aggregate margin % from profitability API directly
+            // This is the correct margin that accounts for all expenses
+            // (trends API doesn't have expense data, so we can't calculate per-period margin)
+            const periodMarginPercent = profitability?.marginPercent ?? 0;
             
             return {
               date: t.date,

@@ -118,6 +118,12 @@ export async function GET(request: NextRequest) {
       // Still return data, but log the errors for debugging
     }
 
+    // Check if COGS data might be missing (COGS = 0 when there's revenue = suspicious)
+    const cogsDataMissing = totalRevenue > 0 && cogs === 0;
+    if (cogsDataMissing) {
+      console.warn('COGS data appears to be missing: revenue exists but COGS is 0. Margin calculations may be inaccurate.');
+    }
+
     return NextResponse.json({
       success: true,
       data: {
@@ -146,6 +152,8 @@ export async function GET(request: NextRequest) {
         netProfitPercent,
         roi,
         roas,
+        // Flag to indicate COGS data is missing
+        cogsDataMissing,
         // Include validation warnings in development
         ...(process.env.NODE_ENV === 'development' && validationErrors.length > 0
           ? { _validationWarnings: validationErrors }
