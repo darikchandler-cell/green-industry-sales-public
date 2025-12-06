@@ -662,7 +662,7 @@ export function DashboardClient() {
       )}
 
       {/* Revenue Trends */}
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="space-y-4">
         <RevenueChart 
           data={trends || []} 
           comparisonData={comparisonTrends || []}
@@ -676,7 +676,7 @@ export function DashboardClient() {
           </CardHeader>
           <CardContent>
             {comparison?.changes ? (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {Object.entries(comparison.changes).map(([key, change]) => {
                   const isPositive = change.percent >= 0;
                   const Icon = isPositive ? TrendingUp : TrendingDown;

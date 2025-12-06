@@ -1,5 +1,6 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  // Force reload: 2025-12-06
   darkMode: ["class"],
   content: [
     './app/**/*.{js,ts,jsx,tsx,mdx}',

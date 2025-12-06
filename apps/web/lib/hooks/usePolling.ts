@@ -15,6 +15,12 @@ export interface PollingOptions {
 export function usePolling({ enabled = true, interval = 30000, queryKeys }: PollingOptions) {
   const queryClient = useQueryClient();
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const savedQueryKeys = useRef(queryKeys);
+
+  // Update saved keys on each render
+  useEffect(() => {
+    savedQueryKeys.current = queryKeys;
+  }, [queryKeys]);
 
   useEffect(() => {
     if (!enabled) {
@@ -25,14 +31,9 @@ export function usePolling({ enabled = true, interval = 30000, queryKeys }: Poll
       return;
     }
 
-    // Initial fetch
-    queryKeys.forEach((key) => {
-      queryClient.invalidateQueries({ queryKey: key });
-    });
-
     // Set up polling
     intervalRef.current = setInterval(() => {
-      queryKeys.forEach((key) => {
+      savedQueryKeys.current.forEach((key) => {
         queryClient.invalidateQueries({ queryKey: key });
       });
     }, interval);
@@ -43,6 +44,6 @@ export function usePolling({ enabled = true, interval = 30000, queryKeys }: Poll
         intervalRef.current = null;
       }
     };
-  }, [enabled, interval, queryKeys, queryClient]);
+  }, [enabled, interval, queryClient]);
 }
 
