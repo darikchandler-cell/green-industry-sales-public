@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
-import { X, Filter, ChevronDown } from 'lucide-react';
+import { X, Filter, ChevronDown, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 export interface FilterState {
@@ -12,6 +12,7 @@ export interface FilterState {
   platform?: string[];
   dateFrom?: string;
   dateTo?: string;
+  margin?: 'negative' | 'positive' | 'zero';
 }
 
 interface AdvancedFiltersProps {
@@ -55,7 +56,8 @@ export function AdvancedFilters({
     (filters.status?.length || 0) +
     (filters.platform?.length || 0) +
     (filters.dateFrom ? 1 : 0) +
-    (filters.dateTo ? 1 : 0);
+    (filters.dateTo ? 1 : 0) +
+    (filters.margin ? 1 : 0);
 
   return (
     <div className="space-y-2">
@@ -86,6 +88,22 @@ export function AdvancedFilters({
       {isOpen && (
         <Card>
           <CardContent className="pt-4 space-y-4">
+            {/* Margin Filters */}
+            <div>
+              <label className="text-sm font-medium mb-2 block">Margin</label>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant={filters.margin === 'negative' ? 'default' : 'outline'}
+                  size="sm"
+                  onClick={() => onFiltersChange({ ...filters, margin: filters.margin === 'negative' ? undefined : 'negative' })}
+                  className={filters.margin === 'negative' ? 'bg-red-600 hover:bg-red-700 text-white' : 'border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-950/30'}
+                >
+                  <AlertTriangle className="h-4 w-4 mr-2" />
+                  Negative Margin
+                </Button>
+              </div>
+            </div>
+
             {/* Status Filters */}
             {availableStatuses.length > 0 && (
               <div>
@@ -217,6 +235,17 @@ export function AdvancedFilters({
               To: {filters.dateTo}
               <button
                 onClick={() => onFiltersChange({ ...filters, dateTo: undefined })}
+                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {filters.margin && (
+            <Badge variant="secondary" className="gap-1">
+              Margin: {filters.margin.charAt(0).toUpperCase() + filters.margin.slice(1)}
+              <button
+                onClick={() => onFiltersChange({ ...filters, margin: undefined })}
                 className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
               >
                 <X className="h-3 w-3" />

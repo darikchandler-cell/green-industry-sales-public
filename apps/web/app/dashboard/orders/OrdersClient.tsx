@@ -105,8 +105,6 @@ export function OrdersClient() {
   const [dateTo, setDateTo] = useState<string | undefined>(undefined);
   // Default filter to "paid" status (normalized)
   const [filters, setFilters] = useState<FilterState>({ status: ['paid'] });
-  // Margin filter (negative, positive, zero)
-  const [marginFilter, setMarginFilter] = useState<'negative' | 'positive' | 'zero' | undefined>(undefined);
   // Multi-sort state: array of { column, direction }
   type SortColumn = 'orderNumber' | 'platform' | 'customerName' | 'placedAt' | 'status' | 'totalGross';
   type SortDirection = 'asc' | 'desc';
@@ -117,12 +115,11 @@ export function OrdersClient() {
   useEffect(() => {
     const urlMarginFilter = searchParams.get('marginFilter');
     if (urlMarginFilter === 'negative' || urlMarginFilter === 'positive' || urlMarginFilter === 'zero') {
-      setMarginFilter(urlMarginFilter);
       // Clear date filters when filtering by margin (show all-time negative margin orders)
       setDateFrom(undefined);
       setDateTo(undefined);
-      // Also clear status filter to show all statuses
-      setFilters({ status: [] });
+      // Also clear status filter to show all statuses and set margin filter
+      setFilters({ status: [], margin: urlMarginFilter });
     }
   }, [searchParams]);
 
@@ -200,13 +197,13 @@ export function OrdersClient() {
   const availablePlatforms = ['woocommerce', 'shopify', 'amazon', 'walmart', 'stripe'];
 
   const { data: rawData, isLoading, error, refetch } = useQuery({
-    queryKey: ['orders', page, dateFrom, dateTo, filters.status, filters.platform, marginFilter],
+    queryKey: ['orders', page, dateFrom, dateTo, filters.status, filters.platform, filters.margin],
     queryFn: () => fetchOrders({
       from: filters.dateFrom || dateFrom,
       to: filters.dateTo || dateTo,
       statuses: filters.status,
       platforms: filters.platform,
-      marginFilter,
+      marginFilter: filters.margin,
       limit,
       offset: page * limit,
     }),
@@ -444,45 +441,34 @@ export function OrdersClient() {
           <AdvancedFilters
             filters={filters}
             onFiltersChange={(newFilters) => {
-              setFilters(newFilters);
+              // Check if margin changed to negative
+              if (newFilters.margin === 'negative' && filters.margin !== 'negative') {
+                // Switching to negative margin: clear dates and status
+                const updatedFilters: FilterState = {
+                  ...newFilters,
+                  dateFrom: undefined,
+                  dateTo: undefined,
+                  status: [],
+                };
+                setFilters(updatedFilters);
+                setDateFrom(undefined);
+                setDateTo(undefined);
+                router.push('/dashboard/orders?marginFilter=negative');
+              } else if (filters.margin === 'negative' && newFilters.margin !== 'negative') {
+                // Clearing negative margin
+                setFilters(newFilters);
+                router.push('/dashboard/orders');
+              } else {
+                setFilters(newFilters);
+              }
               setPage(0);
             }}
             availableStatuses={displayStatuses}
             availablePlatforms={availablePlatforms}
             showDateRange={false} // DateRangePicker handles dates
           />
-          {/* Negative Margin Quick Filter */}
-          <Button
-            variant={marginFilter === 'negative' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => {
-              if (marginFilter === 'negative') {
-                // Clear the filter
-                setMarginFilter(undefined);
-                // Update URL
-                router.push('/dashboard/orders');
-              } else {
-                // Set the filter
-                setMarginFilter('negative');
-                // Clear date filters to show all-time
-                setDateFrom(undefined);
-                setDateTo(undefined);
-                setFilters({ ...filters, dateFrom: undefined, dateTo: undefined, status: [] });
-                // Update URL
-                router.push('/dashboard/orders?marginFilter=negative');
-              }
-              setPage(0);
-            }}
-            className={marginFilter === 'negative' ? 'bg-red-600 hover:bg-red-700 text-white' : 'border-red-300 text-red-700 hover:bg-red-50 dark:border-red-700 dark:text-red-400 dark:hover:bg-red-950/30'}
-          >
-            <AlertTriangle className="h-4 w-4 mr-2" />
-            Negative Margin
-            {marginFilter === 'negative' && (
-              <X className="h-4 w-4 ml-2" />
-            )}
-          </Button>
         </div>
-        {marginFilter === 'negative' && (
+        {filters.margin === 'negative' && (
           <div className="flex items-center gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800">
             <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
             <span className="text-sm text-red-700 dark:text-red-300">
@@ -526,9 +512,9 @@ export function OrdersClient() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
+              <div className="overflow-x-auto md:overflow-visible">
+                <table className="w-full block md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b">
                       <th 
                         className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
@@ -575,78 +561,98 @@ export function OrdersClient() {
                           {getSortIcon('status')}
                         </div>
                       </th>
-                      <th className="text-left px-1.5 py-1.5 text-xs font-normal">
-                        Total
-                      </th>
-                      <th className="text-left px-1.5 py-1.5 text-xs font-normal">
-                        Margin %
-                      </th>
                       <th 
-                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
                         onClick={() => handleSort('totalGross')}
                       >
-                        <div className="flex items-center">
+                        <div className="flex items-center justify-end">
                           Total
                           {getSortIcon('totalGross')}
                         </div>
                       </th>
+                      <th className="text-right px-1.5 py-1.5 text-xs font-normal">
+                        Margin %
+                      </th>
                       <th className="text-center px-1.5 py-1.5 w-12"></th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group">
                     {data.items.map((order) => {
                       const platformInfo = getPlatformInfo(order.platform);
                       const statusColor = getStatusColor(order.status || 'unknown');
                       const externalUrl = getExternalOrderUrl(order);
                       
                       return (
-                        <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
-                          <td className="px-1.5 py-1.5 text-xs font-mono text-foreground font-normal">
-                            <CopyableText value={order.orderNumber || order.externalOrderId || `#${order.id}`}>
-                              <Link
-                                href={`/dashboard/orders/${order.id}`}
-                                className="text-primary hover:underline"
+                        <tr key={order.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:border-b md:border-none shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
+                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-xs font-mono text-foreground font-normal border-b md:border-none flex justify-between items-center md:block">
+                            <span className="font-medium text-muted-foreground md:hidden">Order #</span>
+                            <div className="text-right md:text-left">
+                              <CopyableText value={order.orderNumber || order.externalOrderId || `#${order.id}`}>
+                                <Link
+                                  href={`/dashboard/orders/${order.id}`}
+                                  className="text-primary hover:underline"
+                                >
+                                  {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                                </Link>
+                              </CopyableText>
+                            </div>
+                          </td>
+                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center md:block">
+                            <span className="font-medium text-muted-foreground text-xs md:hidden">Source</span>
+                            <div className="text-right md:text-left">
+                              <Badge 
+                                className={`${platformInfo.color} border font-normal min-w-[48px] text-center text-xs`}
                               >
-                                {order.orderNumber || order.externalOrderId || `#${order.id}`}
-                              </Link>
-                            </CopyableText>
-                          </td>
-                          <td className="px-1.5 py-1.5">
-                            <Badge 
-                              className={`${platformInfo.color} border font-normal min-w-[48px] text-center text-xs`}
-                            >
-                              {platformInfo.label}
-                            </Badge>
-                          </td>
-                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">
-                            <CopyableText value={order.customerName || order.customerEmail || null}>
-                              {order.customerName || order.customerEmail || '—'}
-                            </CopyableText>
-                          </td>
-                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
-                          <td className="px-1.5 py-1.5">
-                            <Badge className={`${statusColor} border text-xs font-normal`}>
-                              {getStatusLabel(order.status || 'unknown')}
-                            </Badge>
-                          </td>
-                          <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal">
-                            <CopyableText value={order.totalGross} copyRawValue>
-                              {formatCurrency(order.totalGross)}
-                            </CopyableText>
-                          </td>
-                          <td className="px-1.5 py-1.5 text-left">
-                            {order.marginPercent !== undefined ? (
-                              <Badge
-                                variant={order.marginPercent >= 30 ? 'default' : order.marginPercent >= 0 ? 'outline' : 'destructive'}
-                                className={`text-xs font-normal ${order.marginPercent >= 30 ? 'bg-emerald-500' : ''}`}
-                              >
-                                {order.marginPercent.toFixed(1)}%
+                                {platformInfo.label}
                               </Badge>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">—</span>
-                            )}
+                            </div>
                           </td>
-                          <td className="px-1.5 py-1.5 text-center">
+                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center md:block">
+                            <span className="font-medium text-muted-foreground md:hidden">Customer</span>
+                            <div className="text-right md:text-left">
+                              <CopyableText value={order.customerName || order.customerEmail || null}>
+                                {order.customerName || order.customerEmail || '—'}
+                              </CopyableText>
+                            </div>
+                          </td>
+                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center md:block">
+                            <span className="font-medium text-muted-foreground md:hidden">Date</span>
+                            <div className="text-right md:text-left">
+                              {format(new Date(order.placedAt), 'MMM dd, yyyy')}
+                            </div>
+                          </td>
+                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center md:block">
+                            <span className="font-medium text-muted-foreground text-xs md:hidden">Status</span>
+                            <div className="text-right md:text-left">
+                              <Badge className={`${statusColor} border text-xs font-normal`}>
+                                {getStatusLabel(order.status || 'unknown')}
+                              </Badge>
+                            </div>
+                          </td>
+                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-left text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center md:block">
+                            <span className="font-medium text-muted-foreground md:hidden">Total</span>
+                            <div className="text-right">
+                              <CopyableText value={order.totalGross} copyRawValue>
+                                {formatCurrency(order.totalGross)}
+                              </CopyableText>
+                            </div>
+                          </td>
+                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-left border-b md:border-none flex justify-between items-center md:block">
+                            <span className="font-medium text-muted-foreground text-xs md:hidden">Margin %</span>
+                            <div className="text-right">
+                              {order.marginPercent !== undefined ? (
+                                <Badge
+                                  variant={order.marginPercent >= 30 ? 'default' : order.marginPercent >= 0 ? 'outline' : 'destructive'}
+                                  className={`text-xs font-normal ${order.marginPercent >= 30 ? 'bg-emerald-500' : ''}`}
+                                >
+                                  {order.marginPercent.toFixed(1)}%
+                                </Badge>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">—</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-center flex justify-end items-center md:block">
                             <DropdownMenu
                               trigger={
                                 <Button
