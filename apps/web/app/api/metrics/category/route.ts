@@ -35,9 +35,16 @@ export async function GET(request: NextRequest) {
           get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
         ) as gross_profit,
         SUM(COALESCE(o.shipping_profit, 0)) as shipping_profit,
+        -- Platform fees: 15% for Amazon/Walmart
+        SUM(CASE WHEN s.platform IN ('amazon', 'walmart') THEN oi.line_total * 0.15 ELSE 0 END) as platform_fees,
+        -- Payment processing fees
+        SUM(COALESCE(o.payment_processing_fee, 0)) as payment_processing_fees,
+        -- Return costs
+        SUM(COALESCE(o.return_cost, 0)) as return_cost,
         COUNT(DISTINCT o.id) as order_count
       FROM orders o
       JOIN order_items oi ON oi.order_id = o.id
+      JOIN stores s ON s.id = o.store_id
       LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
       WHERE o.placed_at >= $1
         AND o.placed_at <= $2
@@ -59,6 +66,9 @@ export async function GET(request: NextRequest) {
       units_sold: string;
       gross_profit: string;
       shipping_profit: string | null;
+      platform_fees: string;
+      payment_processing_fees: string;
+      return_cost: string;
       order_count: string;
     }>(sql, queryParams);
 
@@ -68,7 +78,12 @@ export async function GET(request: NextRequest) {
         const revenue = parseFloat(row.revenue || '0');
         const grossProfit = parseFloat(row.gross_profit || '0');
         const shippingProfit = parseFloat(row.shipping_profit || '0');
-        const marginDollars = grossProfit + shippingProfit;
+        const platformFees = parseFloat(row.platform_fees || '0');
+        const paymentProcessingFees = parseFloat(row.payment_processing_fees || '0');
+        const returnCost = parseFloat(row.return_cost || '0');
+        
+        // Margin = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees
+        const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees;
         const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
 
         return {

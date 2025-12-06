@@ -301,11 +301,11 @@ export function CustomersClient() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-[24px] font-bold tracking-tight">Customers</h2>
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-xl md:text-[24px] font-bold tracking-tight truncate">Customers</h2>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-shrink-0">
           <Button 
             onClick={() => refetch()} 
             variant="outline" 
@@ -321,9 +321,9 @@ export function CustomersClient() {
       </div>
 
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle>All Customers</CardTitle>
+            <CardTitle className="text-lg md:text-2xl">All Customers</CardTitle>
             {hasActiveFilters && (
               <Button
                 variant="ghost"
@@ -332,15 +332,15 @@ export function CustomersClient() {
                 className="h-8"
               >
                 <X className="h-4 w-4 mr-1" />
-                Clear Filters
+                <span className="hidden sm:inline">Clear Filters</span>
               </Button>
             )}
           </div>
         </CardHeader>
         <CardContent>
           {/* Filters */}
-          <div className="mb-6 p-4 border rounded-lg bg-muted/30">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+          <div className="mb-6 p-3 md:p-4 border rounded-lg bg-muted/30">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 md:gap-4">
               <div className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">City</div>
                 <Multiselect
@@ -349,7 +349,7 @@ export function CustomersClient() {
                   onChange={(value) => handleFilterChange('city', value)}
                   placeholder="Select cities"
                   searchPlaceholder="Search cities..."
-                  className="h-8"
+                  className="h-9 md:h-8"
                 />
               </div>
               <div className="space-y-1.5">
@@ -360,7 +360,7 @@ export function CustomersClient() {
                   onChange={(value) => handleFilterChange('state', value)}
                   placeholder="Select states"
                   searchPlaceholder="Search states..."
-                  className="h-8"
+                  className="h-9 md:h-8"
                 />
               </div>
               <div className="space-y-1.5">
@@ -371,31 +371,33 @@ export function CustomersClient() {
                   onChange={(value) => handleFilterChange('country', value)}
                   placeholder="Select countries"
                   searchPlaceholder="Search countries..."
-                  className="h-8"
+                  className="h-9 md:h-8"
                 />
               </div>
-              <div className="space-y-1.5">
-                <div className="text-xs font-medium text-muted-foreground">Min Orders</div>
-                <Input
-                  type="number"
-                  placeholder="Min"
-                  value={filters.minOrders}
-                  onChange={(e) => handleFilterChange('minOrders', e.target.value)}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <div className="text-xs font-medium text-muted-foreground">Max Orders</div>
-                <Input
-                  type="number"
-                  placeholder="Max"
-                  value={filters.maxOrders}
-                  onChange={(e) => handleFilterChange('maxOrders', e.target.value)}
-                  className="h-8 text-xs"
-                />
+              <div className="grid grid-cols-2 gap-2 sm:contents">
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-muted-foreground">Min Orders</div>
+                  <Input
+                    type="number"
+                    placeholder="Min"
+                    value={filters.minOrders}
+                    onChange={(e) => handleFilterChange('minOrders', e.target.value)}
+                    className="h-9 md:h-8 text-xs"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="text-xs font-medium text-muted-foreground">Max Orders</div>
+                  <Input
+                    type="number"
+                    placeholder="Max"
+                    value={filters.maxOrders}
+                    onChange={(e) => handleFilterChange('maxOrders', e.target.value)}
+                    className="h-9 md:h-8 text-xs"
+                  />
+                </div>
               </div>
             </div>
-            <div className="mt-3 grid grid-cols-2 gap-4">
+            <div className="mt-3 grid grid-cols-2 gap-3 md:gap-4">
               <div className="space-y-1.5">
                 <div className="text-xs font-medium text-muted-foreground">Min LTV</div>
                 <Input
@@ -403,7 +405,7 @@ export function CustomersClient() {
                   placeholder="Min $"
                   value={filters.minRevenue}
                   onChange={(e) => handleFilterChange('minRevenue', e.target.value)}
-                  className="h-8 text-xs"
+                  className="h-9 md:h-8 text-xs"
                 />
               </div>
               <div className="space-y-1.5">
@@ -413,7 +415,7 @@ export function CustomersClient() {
                   placeholder="Max $"
                   value={filters.maxRevenue}
                   onChange={(e) => handleFilterChange('maxRevenue', e.target.value)}
-                  className="h-8 text-xs"
+                  className="h-9 md:h-8 text-xs"
                 />
               </div>
             </div>
@@ -426,9 +428,9 @@ export function CustomersClient() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
+              <div className="overflow-x-auto md:overflow-visible">
+                <table className="w-full block md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b">
                       <th 
                         className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
@@ -504,7 +506,7 @@ export function CustomersClient() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group">
                     {data?.items.map((customer) => {
                       const name = customer.firstName || customer.lastName
                         ? toTitleCase(`${customer.firstName || ''} ${customer.lastName || ''}`.trim())
@@ -517,12 +519,13 @@ export function CustomersClient() {
                       const countryCode = country ? country.toUpperCase().slice(0, 2) : null;
                       const flag = countryCode ? getCountryFlag(countryCode) : '';
                       return (
-                        <tr key={customer.id} className="border-b hover:bg-muted/50 transition-colors">
-                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">
-                            <div className="flex flex-col py-1 min-h-[3rem] justify-center">
+                        <tr key={customer.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:rounded-none md:border-b md:border-t-0 md:border-x-0 shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
+                          {/* Name - Full width header on mobile */}
+                          <td className="md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-sm md:text-xs text-foreground font-normal border-b md:border-none block md:table-cell">
+                            <div className="flex flex-col md:flex-col md:py-1 md:min-h-[3rem] md:justify-center">
                               <Link
                                 href={`/dashboard/customers/${customer.id}`}
-                                className="text-primary hover:underline"
+                                className="text-primary hover:underline font-medium md:font-normal"
                               >
                                 <CopyableText value={name !== '—' ? name : null}>
                                   {name}
@@ -535,35 +538,61 @@ export function CustomersClient() {
                               )}
                             </div>
                           </td>
-                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">
-                            <CopyableText value={customer.email || null}>
-                              {customer.email || '—'}
-                            </CopyableText>
+                          {/* Email */}
+                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                            <span className="font-medium text-muted-foreground md:hidden">Email</span>
+                            <div className="text-right md:text-left truncate max-w-[200px] md:max-w-none">
+                              <CopyableText value={customer.email || null}>
+                                {customer.email || '—'}
+                              </CopyableText>
+                            </div>
                           </td>
-                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">
-                            <CopyableText value={customer.phone || null}>
-                              {customer.phone ? formatPhoneNumber(customer.phone) : '—'}
-                            </CopyableText>
+                          {/* Phone */}
+                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                            <span className="font-medium text-muted-foreground md:hidden">Phone</span>
+                            <div className="text-right md:text-left">
+                              <CopyableText value={customer.phone || null}>
+                                {customer.phone ? formatPhoneNumber(customer.phone) : '—'}
+                              </CopyableText>
+                            </div>
                           </td>
-                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">{city}</td>
-                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">{state}</td>
-                          <td className="px-1.5 py-1.5 text-xs text-foreground font-normal align-middle">
-                            {countryCode ? (
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-lg">{flag}</span>
-                                <CopyableText value={countryCode}>
-                                  <span className="text-xs font-mono">{countryCode}</span>
-                                </CopyableText>
-                              </div>
-                            ) : (
-                              '—'
-                            )}
+                          {/* Location Row - Combined on mobile */}
+                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                            <span className="font-medium text-muted-foreground md:hidden">City</span>
+                            <div className="text-right md:text-left">{city}</div>
                           </td>
-                          <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal align-middle">{customer.totalOrders}</td>
-                          <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal align-middle">
-                            <CopyableText value={customer.totalRevenue} copyRawValue>
-                              {formatCurrency(customer.totalRevenue)}
-                            </CopyableText>
+                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                            <span className="font-medium text-muted-foreground md:hidden">State</span>
+                            <div className="text-right md:text-left">{state}</div>
+                          </td>
+                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                            <span className="font-medium text-muted-foreground md:hidden">Country</span>
+                            <div className="text-right md:text-left">
+                              {countryCode ? (
+                                <div className="flex items-center gap-1.5 justify-end md:justify-start">
+                                  <span className="text-lg">{flag}</span>
+                                  <CopyableText value={countryCode}>
+                                    <span className="text-xs font-mono">{countryCode}</span>
+                                  </CopyableText>
+                                </div>
+                              ) : (
+                                '—'
+                              )}
+                            </div>
+                          </td>
+                          {/* Orders */}
+                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                            <span className="font-medium text-muted-foreground md:hidden">Orders</span>
+                            <div className="text-right md:text-left">{customer.totalOrders}</div>
+                          </td>
+                          {/* LTV */}
+                          <td className="md:table-cell px-4 py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal flex justify-between items-center">
+                            <span className="font-medium text-muted-foreground md:hidden">LTV</span>
+                            <div className="text-right md:text-left font-medium md:font-normal">
+                              <CopyableText value={customer.totalRevenue} copyRawValue>
+                                {formatCurrency(customer.totalRevenue)}
+                              </CopyableText>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -571,11 +600,11 @@ export function CustomersClient() {
                   </tbody>
                 </table>
               </div>
-              <div className="flex items-center justify-between mt-4">
-                <div className="text-sm text-muted-foreground">
+              <div className="flex flex-col sm:flex-row items-center justify-between mt-4 gap-3">
+                <div className="text-sm text-muted-foreground order-2 sm:order-1">
                   Showing {data?.items.length || 0} of {data?.total || 0} customers
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 order-1 sm:order-2">
                   <Button
                     variant="outline"
                     size="sm"

@@ -113,15 +113,16 @@ export function SkuAliasesClient() {
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-start">
-        <div>
-          <h2 className="text-[24px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            SKU Alias Management
+      <div className="flex justify-between items-center gap-4">
+        <div className="min-w-0">
+          <h2 className="text-xl md:text-[24px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent truncate">
+            <span className="md:hidden">SKU Aliases</span>
+            <span className="hidden md:inline">SKU Alias Management</span>
           </h2>
         </div>
-        <Button onClick={() => setShowAddForm(!showAddForm)}>
-          <Plus className="h-4 w-4 mr-2" />
-          Add Alias
+        <Button onClick={() => setShowAddForm(!showAddForm)} className="flex-shrink-0">
+          <Plus className="h-4 w-4 md:mr-2" />
+          <span className="hidden md:inline">Add Alias</span>
         </Button>
       </div>
 
@@ -175,11 +176,11 @@ export function SkuAliasesClient() {
       )}
 
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>SKU Aliases</CardTitle>
+        <CardHeader className="pb-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <CardTitle className="text-lg md:text-2xl">SKU Aliases</CardTitle>
             <div className="flex items-center gap-2">
-              <div className="relative">
+              <div className="relative flex-1 sm:flex-none">
                 <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   value={search}
@@ -188,7 +189,7 @@ export function SkuAliasesClient() {
                     setPage(0);
                   }}
                   placeholder="Search aliases..."
-                  className="pl-8 w-64"
+                  className="pl-8 w-full sm:w-64"
                 />
               </div>
             </div>
@@ -199,44 +200,56 @@ export function SkuAliasesClient() {
             <Skeleton className="h-32 w-full" />
           ) : data && data.items.length > 0 ? (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
+              <div className="overflow-x-auto md:overflow-visible">
+                <table className="w-full block md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b">
-                      <th className="text-left p-2">Raw SKU</th>
-                      <th className="text-left p-2">Normalized SKU</th>
-                      <th className="text-left p-2">Product Title</th>
-                      <th className="text-left p-2">Created</th>
-                      <th className="text-left p-2">Actions</th>
+                      <th className="text-left p-2 text-xs font-normal">Raw SKU</th>
+                      <th className="text-left p-2 text-xs font-normal">Normalized SKU</th>
+                      <th className="text-left p-2 text-xs font-normal">Product Title</th>
+                      <th className="text-left p-2 text-xs font-normal">Created</th>
+                      <th className="text-left p-2 text-xs font-normal">Actions</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group">
                     {data.items.map((alias) => (
-                      <tr key={alias.id} className="border-b hover:bg-muted/50 transition-colors">
-                        <td className="p-2 font-mono text-sm text-foreground">
-                          <CopyableText value={alias.rawSku}>
-                            {alias.rawSku}
-                          </CopyableText>
-                        </td>
-                        <td className="p-2">
-                          <Link
-                            href={`/dashboard/skus/${encodeURIComponent(alias.normalizedSku)}`}
-                            className="font-mono text-sm text-primary hover:underline"
-                          >
-                            <CopyableText value={alias.normalizedSku}>
-                              {alias.normalizedSku}
+                      <tr key={alias.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:rounded-none md:border-b md:border-t-0 md:border-x-0 shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
+                        <td className="md:table-cell px-4 py-2 md:p-2 font-mono text-sm text-foreground border-b md:border-none flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground text-xs md:hidden">Raw SKU</span>
+                          <div className="text-right md:text-left">
+                            <CopyableText value={alias.rawSku}>
+                              {alias.rawSku}
                             </CopyableText>
-                          </Link>
+                          </div>
                         </td>
-                        <td className="p-2 text-foreground">
-                          <CopyableText value={alias.title || null}>
-                            {alias.title || '—'}
-                          </CopyableText>
+                        <td className="md:table-cell px-4 py-2 md:p-2 border-b md:border-none flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground text-xs md:hidden">Normalized</span>
+                          <div className="text-right md:text-left">
+                            <Link
+                              href={`/dashboard/skus/${encodeURIComponent(alias.normalizedSku)}`}
+                              className="font-mono text-sm text-primary hover:underline"
+                            >
+                              <CopyableText value={alias.normalizedSku}>
+                                {alias.normalizedSku}
+                              </CopyableText>
+                            </Link>
+                          </div>
                         </td>
-                        <td className="p-2 text-sm text-muted-foreground">
-                          {new Date(alias.createdAt).toLocaleDateString()}
+                        <td className="md:table-cell px-4 py-2 md:p-2 text-foreground text-sm border-b md:border-none flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground text-xs md:hidden">Title</span>
+                          <div className="text-right md:text-left max-w-[200px] md:max-w-none truncate">
+                            <CopyableText value={alias.title || null}>
+                              {alias.title || '—'}
+                            </CopyableText>
+                          </div>
                         </td>
-                        <td className="p-2 text-left">
+                        <td className="md:table-cell px-4 py-2 md:p-2 text-sm text-muted-foreground border-b md:border-none flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground text-xs md:hidden">Created</span>
+                          <div className="text-right md:text-left">
+                            {new Date(alias.createdAt).toLocaleDateString()}
+                          </div>
+                        </td>
+                        <td className="md:table-cell px-4 py-2 md:p-2 flex justify-end md:justify-start items-center">
                           <Button
                             variant="ghost"
                             size="sm"
@@ -256,11 +269,11 @@ export function SkuAliasesClient() {
                   </tbody>
                 </table>
               </div>
-              <div className="flex items-center justify-between mt-4">
-                <div className="text-sm text-muted-foreground">
+              <div className="flex flex-col sm:flex-row items-center justify-between mt-4 gap-3">
+                <div className="text-sm text-muted-foreground order-2 sm:order-1">
                   Showing {data.items.length} of {data.total} aliases
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 order-1 sm:order-2">
                   <Button
                     variant="outline"
                     size="sm"

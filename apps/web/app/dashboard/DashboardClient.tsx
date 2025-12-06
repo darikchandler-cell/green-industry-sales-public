@@ -721,8 +721,16 @@ export function DashboardClient() {
             const periodNetProfit = profitability && profitability.totalRevenue > 0 && trends.length > 0
               ? (periodGrossProfit * ((profitability.netProfit ?? 0) / profitability.totalRevenue))
               : periodGrossProfit;
+            
+            // Calculate period margin using ratio from profitability API for consistency
+            // This accounts for expenses (platform fees, payment processing, etc.) not in trends data
+            // margin ratio = marginDollars / grossProfit (how much of gross profit becomes actual margin)
+            const marginRatio = profitability && profitability.grossProfit > 0
+              ? profitability.marginDollars / profitability.grossProfit
+              : 1;
+            const periodMarginDollars = periodGrossProfit * marginRatio;
             const periodMarginPercent = t.revenue > 0 
-              ? ((periodGrossProfit / t.revenue) * 100)
+              ? ((periodMarginDollars / t.revenue) * 100)
               : 0;
             
             return {
