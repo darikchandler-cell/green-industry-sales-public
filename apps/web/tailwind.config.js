@@ -9,6 +9,7 @@ module.exports = {
     extend: {
       fontFamily: {
         sans: ['var(--font-noto-sans)', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        logo: ['var(--font-outfit)', 'sans-serif'],
       },
       colors: {
         border: "hsl(var(--border))",

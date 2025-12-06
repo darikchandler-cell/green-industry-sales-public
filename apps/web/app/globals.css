@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Force rebuild: 2025-05-23 */
+
 @layer base {
   :root {
     --background: 0 0% 100%;
@@ -62,9 +64,9 @@
   }
   
   /* Force dark color scheme for all form elements to match theme */
-  input,
-  select,
-  textarea {
+  .dark input,
+  .dark select,
+  .dark textarea {
     color-scheme: dark;
   }
   
@@ -167,11 +169,10 @@
   
   /* Override native select dropdown styling - more aggressive */
   select {
-    color-scheme: dark;
     background-color: hsl(var(--background)) !important;
     color: hsl(var(--foreground)) !important;
   }
-  
+
   .dark select {
     color-scheme: dark;
     background-color: hsl(var(--background)) !important;
@@ -239,16 +240,6 @@
   }
   
   /* Force dark color scheme for calendar popups */
-  input[type="date"],
-  input[type="datetime-local"],
-  input[type="time"],
-  input[type="month"],
-  input[type="week"] {
-    color-scheme: dark;
-    background-color: hsl(var(--background)) !important;
-    color: hsl(var(--foreground)) !important;
-  }
-  
   .dark input[type="date"],
   .dark input[type="datetime-local"],
   .dark input[type="time"],
@@ -258,12 +249,17 @@
     background-color: hsl(var(--background)) !important;
     color: hsl(var(--foreground)) !important;
   }
-  
-  /* Try to style the calendar popup itself (limited browser support) */
-  ::-webkit-calendar-picker-indicator {
-    filter: invert(1) brightness(1.2);
+
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="time"],
+  input[type="month"],
+  input[type="week"] {
+    background-color: hsl(var(--background)) !important;
+    color: hsl(var(--foreground)) !important;
   }
   
+  /* Try to style the calendar popup itself (limited browser support) */
   .dark ::-webkit-calendar-picker-indicator {
     filter: invert(1) brightness(1.2);
   }
@@ -322,4 +318,3 @@
     background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3ccircle cx='8' cy='8' r='3'/%3e%3c/svg%3e");
   }
 }
-

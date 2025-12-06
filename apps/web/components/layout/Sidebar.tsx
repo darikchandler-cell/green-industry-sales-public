@@ -27,6 +27,7 @@ import {
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSidebar } from './SidebarContext';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 import {
   Dialog,
   DialogContent,
@@ -84,19 +85,30 @@ export function Sidebar() {
       { name: 'Lucide React', version: '0.344.0' },
       { name: 'Recharts', version: '2.10.0' },
       { name: 'Sonner', version: '2.0.7' },
+      { name: 'React Markdown', version: '10.1.0' },
     ],
     integrations: [
       { name: 'AWS SDK', version: '3.x' },
-      { name: 'Shopify API', version: 'REST' },
+      { name: 'Shopify API', version: 'REST/GraphQL' },
       { name: 'Amazon SP-API', version: 'REST' },
       { name: 'Walmart Marketplace', version: 'REST' },
+      { name: 'WooCommerce API', version: 'REST v3' },
+      { name: 'Shippo API', version: 'Shipping' },
+      { name: 'Stripe API', version: 'Payments' },
+      { name: 'Google Ads API', version: 'Marketing' },
+      { name: 'OpenAI API', version: 'GPT-4/3.5' },
+      { name: 'Ollama', version: 'Local AI' },
+      { name: 'Sentry', version: 'Monitoring' },
+      { name: 'HuggingFace', version: 'Inference' },
+      { name: 'MJML', version: 'Email Templates' },
+      { name: 'Zod', version: 'Validation' },
     ],
   };
 
   return (
     <>
       {/* Mobile menu button */}
-      <div className="lg:hidden fixed top-4 left-4 z-50 w-10 h-10">
+      <div className="lg:hidden fixed top-3 left-4 z-50 w-10 h-10">
         <button
           onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
           className="w-full h-full p-2 rounded-md bg-card border border-border shadow-md hover:bg-muted transition-colors z-50 flex items-center justify-center"
@@ -133,7 +145,7 @@ export function Sidebar() {
               })}
             </nav>
             {/* Footer with version */}
-            <div className="px-4 py-4 border-t border-border">
+            <div className="px-4 py-4 border-t border-border space-y-4">
               <button
                 onClick={() => setTechStackOpen(true)}
                 className="w-full text-xs text-muted-foreground hover:text-foreground transition-colors text-center cursor-pointer"
@@ -154,7 +166,7 @@ export function Sidebar() {
         )}
       >
         {/* Logo Section */}
-        <div className="flex items-center justify-start h-16 border-b border-border relative">
+        <div className="flex items-center justify-start h-16 border-b border-border relative shrink-0">
           <Link
             href="/dashboard"
             className={cn(
@@ -171,7 +183,7 @@ export function Sidebar() {
               priority
             />
             {!isCollapsed && (
-              <span className="text-lg font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent whitespace-nowrap">
+              <span className="text-lg font-logo font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent whitespace-nowrap">
                 Revnitic Light
               </span>
             )}

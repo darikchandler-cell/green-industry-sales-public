@@ -406,10 +406,7 @@ export function OrdersClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Orders</h2>
-          <p className="text-muted-foreground">
-            View and manage all orders
-          </p>
+          <h2 className="text-[27px] font-bold tracking-tight">Orders</h2>
         </div>
         <div className="flex items-center gap-2">
           <Button 
@@ -584,7 +581,7 @@ export function OrdersClient() {
                       
                       return (
                         <tr key={order.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:border-b md:border-none shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
-                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-xs font-mono text-foreground font-normal border-b md:border-none flex justify-between items-center md:block">
+                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs font-mono text-foreground font-normal border-b md:border-none flex justify-between items-center">
                             <span className="font-medium text-muted-foreground md:hidden">Order #</span>
                             <div className="text-right md:text-left">
                               <CopyableText value={order.orderNumber || order.externalOrderId || `#${order.id}`}>
@@ -597,7 +594,7 @@ export function OrdersClient() {
                               </CopyableText>
                             </div>
                           </td>
-                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center md:block">
+                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center">
                             <span className="font-medium text-muted-foreground text-xs md:hidden">Source</span>
                             <div className="text-right md:text-left">
                               <Badge 
@@ -607,7 +604,7 @@ export function OrdersClient() {
                               </Badge>
                             </div>
                           </td>
-                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center md:block">
+                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
                             <span className="font-medium text-muted-foreground md:hidden">Customer</span>
                             <div className="text-right md:text-left">
                               <CopyableText value={order.customerName || order.customerEmail || null}>
@@ -615,13 +612,13 @@ export function OrdersClient() {
                               </CopyableText>
                             </div>
                           </td>
-                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center md:block">
+                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
                             <span className="font-medium text-muted-foreground md:hidden">Date</span>
                             <div className="text-right md:text-left">
                               {format(new Date(order.placedAt), 'MMM dd, yyyy')}
                             </div>
                           </td>
-                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center md:block">
+                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center">
                             <span className="font-medium text-muted-foreground text-xs md:hidden">Status</span>
                             <div className="text-right md:text-left">
                               <Badge className={`${statusColor} border text-xs font-normal`}>
@@ -629,7 +626,7 @@ export function OrdersClient() {
                               </Badge>
                             </div>
                           </td>
-                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-left text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center md:block">
+                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-left text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
                             <span className="font-medium text-muted-foreground md:hidden">Total</span>
                             <div className="text-right">
                               <CopyableText value={order.totalGross} copyRawValue>
@@ -637,7 +634,7 @@ export function OrdersClient() {
                               </CopyableText>
                             </div>
                           </td>
-                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-left border-b md:border-none flex justify-between items-center md:block">
+                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-left border-b md:border-none flex justify-between items-center">
                             <span className="font-medium text-muted-foreground text-xs md:hidden">Margin %</span>
                             <div className="text-right">
                               {order.marginPercent !== undefined ? (
@@ -652,7 +649,7 @@ export function OrdersClient() {
                               )}
                             </div>
                           </td>
-                          <td className="block md:table-cell px-4 py-2 md:px-1.5 md:py-1.5 text-center flex justify-end items-center md:block">
+                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-center flex justify-end items-center">
                             <DropdownMenu
                               trigger={
                                 <Button

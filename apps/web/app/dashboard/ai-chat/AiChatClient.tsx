@@ -365,12 +365,9 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
     <div className={compact ? 'h-full flex flex-col' : 'space-y-6 h-[calc(100vh-8rem)] flex flex-col'}>
       {!compact && (
         <div>
-          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             AI Database Chat
           </h2>
-          <p className="text-muted-foreground mt-1">
-            Ask questions about your sales data in natural language
-          </p>
         </div>
       )}
 
@@ -697,13 +694,17 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
                         title="Select AI Provider"
                       >
                         {availableProviders.length > 0 ? (
-                          availableProviders.map((providerInfo) => (
-                            <option key={providerInfo.id} value={providerInfo.id}>
-                              {PROVIDER_INFO[providerInfo.id].name}
-                            </option>
-                          ))
+                          availableProviders
+                            .filter((p) => p.available)
+                            .map((providerInfo) => (
+                              <option key={providerInfo.id} value={providerInfo.id}>
+                                {PROVIDER_INFO[providerInfo.id].name}
+                              </option>
+                            ))
                         ) : (
-                          <option value="" disabled>No providers available</option>
+                          <option value="" disabled>
+                            No providers available
+                          </option>
                         )}
                       </Select>
                     </div>

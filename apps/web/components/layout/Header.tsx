@@ -9,6 +9,7 @@ import { useSession } from 'next-auth/react';
 import { useSidebar } from './SidebarContext';
 import { cn } from '@/lib/utils';
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { X, Loader2 } from 'lucide-react';
@@ -66,6 +67,11 @@ export function Header() {
   const [searchQuery, setSearchQuery] = useState('');
   const mobileSearchRef = useRef<HTMLDivElement>(null);
   const mobileInputRef = useRef<HTMLInputElement>(null);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const { data: searchResults, isLoading: isSearchLoading } = useQuery({
     queryKey: ['search', searchQuery],
@@ -99,15 +105,18 @@ export function Header() {
     <header className="sticky top-0 z-40 bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div
         className={cn(
-          'flex h-16 items-center pr-4 sm:pl-6 sm:pr-6 transition-all duration-300 border-b border-border',
-          isCollapsed ? 'lg:pl-20' : 'lg:pl-64',
-          'lg:pr-8'
+          'flex h-16 items-center pr-4 sm:pl-6 sm:pr-6 transition-all duration-300 border-b border-border lg:pr-8'
         )}
       >
         {/* Logo - Centered on mobile, left-aligned on desktop */}
-        <h1 className="text-xl font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent absolute left-1/2 transform -translate-x-1/2 lg:static lg:transform-none lg:ml-0 whitespace-nowrap lg:hidden">
-          Revnitic Light
-        </h1>
+        <div className={cn(
+          "absolute left-1/2 transform -translate-x-1/2 lg:static lg:transform-none lg:ml-0",
+          !isCollapsed && "lg:hidden"
+        )}>
+          <Link href="/dashboard" className="text-xl font-logo font-bold bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent whitespace-nowrap">
+            Revnitic Light
+          </Link>
+        </div>
         {/* Search - Desktop only, centered */}
         <div className="absolute left-1/2 transform -translate-x-1/2 hidden md:block">
           <GlobalSearch />
@@ -123,7 +132,9 @@ export function Header() {
           >
             <Search className="h-4 w-4" />
           </Button>
-          <ThemeToggle />
+          <div className="hidden lg:block">
+            <ThemeToggle />
+          </div>
           <Button
             type="button"
             variant="ghost"
@@ -135,9 +146,9 @@ export function Header() {
         </div>
       </div>
       {/* Mobile Search Modal */}
-      {isMobileSearchOpen && (
+      {isMobileSearchOpen && mounted && createPortal(
         <div className="md:hidden fixed inset-0 z-50 flex items-start justify-center pt-20 px-4">
-          <div className="absolute inset-0 bg-black/50" onClick={() => {
+          <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => {
             setIsMobileSearchOpen(false);
             setSearchQuery('');
           }} />
@@ -262,9 +273,9 @@ export function Header() {
               ) : null}
             </CardContent>
           </Card>
-        </div>
+        </div>,
+        document.body
       )}
     </header>
   );
 }
-

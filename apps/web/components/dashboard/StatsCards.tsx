@@ -139,7 +139,7 @@ export function StatsCards({
   // Only show full skeleton state if loading AND we have NO data at all
   if (loading && !hasData) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+      <div className="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
         {stats.map((stat) => (
           <Card key={stat.title}>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -156,7 +156,7 @@ export function StatsCards({
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+    <div className="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
       {stats.map((stat) => {
         const Icon = stat.icon;
         // Show skeleton for individual cards that don't have data yet while loading
@@ -178,7 +178,7 @@ export function StatsCards({
               {showSkeleton ? (
                 <Skeleton className="h-8 w-24" />
               ) : (
-                <div className={`text-3xl font-bold bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`}>
+                <div className={`text-[27px] font-bold bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`}>
                   {stat.value}
                 </div>
               )}

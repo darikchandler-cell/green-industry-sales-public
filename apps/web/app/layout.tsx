@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { Noto_Sans } from 'next/font/google'
+import { Noto_Sans, Outfit } from 'next/font/google'
 import './globals.css'
 import { Providers } from '@/components/providers'
 import { ThemeProvider } from '@/components/providers/ThemeProvider'
@@ -10,6 +10,13 @@ const notoSans = Noto_Sans({
   display: 'swap',
   variable: '--font-noto-sans',
   weight: ['400', '500', '600', '700'],
+})
+
+const outfit = Outfit({ 
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-outfit',
+  weight: ['700'], // We mostly need bold for the logo
 })
 
 export const metadata: Metadata = {
@@ -29,7 +36,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning className="dark">
-      <body className={`${notoSans.variable} font-sans bg-background text-foreground transition-colors`}>
+      <body className={`${notoSans.variable} ${outfit.variable} font-sans bg-background text-foreground transition-colors`}>
         <ThemeProvider>
           <Providers>{children}</Providers>
           <Toaster />

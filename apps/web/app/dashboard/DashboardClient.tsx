@@ -276,14 +276,13 @@ export function DashboardClient() {
   const compareFrom = format(compareFromDate, 'yyyy-MM-dd');
   const compareTo = format(compareToDate, 'yyyy-MM-dd');
 
-  // Optimized: Cache data for 30 seconds to reduce API calls
-  // API routes also cache for 30s, so this prevents unnecessary refetches
+  // Always fetch fresh data from database (no caching to ensure accuracy)
   const { data: summary, isLoading: summaryLoading, error: summaryError } = useQuery({
     queryKey: ['summary', dateFrom, dateTo],
     queryFn: () => fetchSummary(dateFrom, dateTo),
     enabled: isValidDateRange && !!dateFrom && !!dateTo,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    staleTime: 0, // Always consider data stale
+    gcTime: 0,    // Don't cache data
     retry: 2,
     retryDelay: 1000,
   });
@@ -292,8 +291,8 @@ export function DashboardClient() {
     queryKey: ['profitability', dateFrom, dateTo],
     queryFn: () => fetchProfitability(dateFrom, dateTo),
     enabled: isValidDateRange && !!dateFrom && !!dateTo,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    staleTime: 0, // Always consider data stale
+    gcTime: 0,    // Don't cache data
     retry: 2,
     retryDelay: 1000,
   });
@@ -302,8 +301,8 @@ export function DashboardClient() {
     queryKey: ['trends', dateFrom, dateTo],
     queryFn: () => fetchTrends(dateFrom, dateTo),
     enabled: isValidDateRange && !!dateFrom && !!dateTo,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    staleTime: 0, // Always consider data stale
+    gcTime: 0,    // Don't cache data
     retry: 2,
     retryDelay: 1000,
   });
@@ -312,8 +311,8 @@ export function DashboardClient() {
     queryKey: ['comparison', dateFrom, dateTo, compareFrom, compareTo],
     queryFn: () => fetchComparison(dateFrom, dateTo, compareFrom, compareTo),
     enabled: isValidDateRange && !!dateFrom && !!dateTo && !!compareFrom && !!compareTo && daysDiff > 0,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    staleTime: 0, // Always consider data stale
+    gcTime: 0,    // Don't cache data
     retry: 1,
     retryDelay: 1000,
   });
@@ -322,8 +321,8 @@ export function DashboardClient() {
     queryKey: ['negative-margins', dateFrom, dateTo],
     queryFn: () => fetchNegativeMargins(dateFrom, dateTo),
     enabled: isValidDateRange && !!dateFrom && !!dateTo,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    staleTime: 0, // Always consider data stale
+    gcTime: 0,    // Don't cache data
     retry: 1,
     retryDelay: 1000,
   });
@@ -332,8 +331,8 @@ export function DashboardClient() {
     queryKey: ['platform-comparison', dateFrom, dateTo],
     queryFn: () => fetchPlatformComparison(dateFrom, dateTo),
     enabled: isValidDateRange && !!dateFrom && !!dateTo,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    staleTime: 0, // Always consider data stale
+    gcTime: 0,    // Don't cache data
     retry: 1,
     retryDelay: 1000,
   });
@@ -342,8 +341,8 @@ export function DashboardClient() {
     queryKey: ['customer-retention', dateFrom, dateTo],
     queryFn: () => fetchCustomerRetention(dateFrom, dateTo),
     enabled: isValidDateRange && !!dateFrom && !!dateTo,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    staleTime: 0, // Always consider data stale
+    gcTime: 0,    // Don't cache data
     retry: 1,
     retryDelay: 1000,
   });
@@ -352,8 +351,8 @@ export function DashboardClient() {
     queryKey: ['trends', compareFrom, compareTo],
     queryFn: () => fetchTrends(compareFrom, compareTo),
     enabled: isValidDateRange && !!compareFrom && !!compareTo && daysDiff > 0,
-    staleTime: 30000, // Consider data fresh for 30 seconds
-    gcTime: 5 * 60 * 1000, // Keep in cache for 5 minutes
+    staleTime: 0, // Always consider data stale
+    gcTime: 0,    // Don't cache data
     retry: 1,
     retryDelay: 1000,
   });
@@ -444,12 +443,9 @@ export function DashboardClient() {
       )}
       <div className="flex justify-between items-start">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            Business Intelligence Dashboard
+          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            Business Intelligence<span className="hidden sm:inline"> Dashboard</span>
           </h2>
-          <p className="text-muted-foreground mt-1">
-            Comprehensive sales, profit, and operational metrics
-          </p>
         </div>
         <PollingToggle
           enabled={pollingEnabled}
@@ -536,7 +532,7 @@ export function DashboardClient() {
 
       {/* Profitability Deep Dive */}
       {profitability && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
@@ -609,7 +605,7 @@ export function DashboardClient() {
 
       {/* Net Profit & Performance Metrics */}
       {profitability && (
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-4">
           <Card className="border-0 shadow-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Net Profit</CardTitle>

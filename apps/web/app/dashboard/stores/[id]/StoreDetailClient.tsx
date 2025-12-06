@@ -186,12 +186,9 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
             </Button>
           </Link>
           <div>
-            <h2 className="text-3xl font-bold tracking-tight">
+            <h2 className="text-[27px] font-bold tracking-tight">
               {storeLoading ? <Skeleton className="h-8 w-48" /> : store?.name || 'Store Details'}
             </h2>
-            <p className="text-muted-foreground">
-              View store information and order history
-            </p>
           </div>
         </div>
         {store && (
@@ -210,7 +207,7 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
       {storeLoading ? (
         <Skeleton className="h-32 w-full" />
       ) : store ? (
-        <div className="grid gap-4 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-muted-foreground flex items-center gap-2">
@@ -280,9 +277,9 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
             </div>
           ) : ordersData && ordersData.items.length > 0 ? (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
+              <div className="overflow-x-auto md:overflow-visible">
+                <table className="w-full block md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b">
                       <th 
                         className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
@@ -321,35 +318,56 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
                         </div>
                       </th>
                       <th 
-                        className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
+                        className="text-right px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
                         onClick={() => handleSort('totalGross')}
                       >
-                        <div className="flex items-center">
+                        <div className="flex items-center justify-end">
                           Total
                           {getSortIcon('totalGross')}
                         </div>
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group">
                     {ordersData.items.map((order) => (
-                      <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
-                        <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">
-                          <CopyableText value={order.orderNumber || order.externalOrderId}>
-                            <Link
-                              href={`/dashboard/orders/${order.id}`}
-                              className="text-primary hover:underline"
-                            >
-                              {order.orderNumber || order.externalOrderId}
-                            </Link>
-                          </CopyableText>
+                      <tr key={order.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:border-b md:border-none shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground md:hidden">Order #</span>
+                          <div className="text-right md:text-left">
+                            <CopyableText value={order.orderNumber || order.externalOrderId}>
+                              <Link
+                                href={`/dashboard/orders/${order.id}`}
+                                className="text-primary hover:underline"
+                              >
+                                {order.orderNumber || order.externalOrderId}
+                              </Link>
+                            </CopyableText>
+                          </div>
                         </td>
-                        <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{order.customerName || order.customerEmail || '—'}</td>
-                        <td className="px-1.5 py-1.5 text-xs text-foreground font-normal">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
-                        <td className="px-1.5 py-1.5">
-                          <Badge variant="outline" className="text-xs font-normal">{order.status}</Badge>
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground md:hidden">Customer</span>
+                          <div className="text-right md:text-left">
+                            {order.customerName || order.customerEmail || '—'}
+                          </div>
                         </td>
-                        <td className="px-1.5 py-1.5 text-left text-xs text-foreground font-normal">{formatCurrency(order.totalGross)}</td>
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground md:hidden">Date</span>
+                          <div className="text-right md:text-left">
+                            {format(new Date(order.placedAt), 'MMM dd, yyyy')}
+                          </div>
+                        </td>
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground text-xs md:hidden">Status</span>
+                          <div className="text-right md:text-left">
+                            <Badge variant="outline" className="text-xs font-normal">{order.status}</Badge>
+                          </div>
+                        </td>
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-left text-xs text-foreground font-normal flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground md:hidden">Total</span>
+                          <div className="text-right">
+                            {formatCurrency(order.totalGross)}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

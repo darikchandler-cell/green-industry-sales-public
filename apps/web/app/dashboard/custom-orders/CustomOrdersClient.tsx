@@ -82,10 +82,7 @@ export function CustomOrdersClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Custom Orders</h2>
-          <p className="text-muted-foreground">
-            Stripe paylinks and invoices
-          </p>
+          <h2 className="text-[27px] font-bold tracking-tight">Custom Orders</h2>
         </div>
         <div className="flex items-center gap-2">
           <Button 
@@ -115,29 +112,50 @@ export function CustomOrdersClient() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
+              <div className="overflow-x-auto md:overflow-visible">
+                <table className="w-full block md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b">
                       <th className="text-left p-2">Type</th>
                       <th className="text-left p-2">Customer</th>
                       <th className="text-left p-2">Date</th>
                       <th className="text-left p-2">Status</th>
-                      <th className="text-left p-2">Amount</th>
+                      <th className="text-right p-2">Amount</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group">
                     {data?.items.map((order) => (
-                      <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
-                        <td className="p-2">
-                          <Badge variant="outline">{order.orderType}</Badge>
+                      <tr key={order.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:border-b md:border-none shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 flex justify-between items-center border-b md:border-none">
+                          <span className="font-medium text-muted-foreground text-sm md:hidden">Type</span>
+                          <div className="text-right md:text-left">
+                            <Badge variant="outline">{order.orderType}</Badge>
+                          </div>
                         </td>
-                        <td className="p-2 text-foreground">{order.customerName || order.customerEmail || '—'}</td>
-                        <td className="p-2 text-foreground">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</td>
-                        <td className="p-2">
-                          <Badge className={getStatusColor(order.status)}>{order.status}</Badge>
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-foreground flex justify-between items-center border-b md:border-none">
+                          <span className="font-medium text-muted-foreground text-sm md:hidden">Customer</span>
+                          <div className="text-right md:text-left">
+                            {order.customerName || order.customerEmail || '—'}
+                          </div>
                         </td>
-                        <td className="p-2 text-left text-foreground">{formatCurrency(order.totalCustomerPaid)}</td>
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-foreground flex justify-between items-center border-b md:border-none">
+                          <span className="font-medium text-muted-foreground text-sm md:hidden">Date</span>
+                          <div className="text-right md:text-left">
+                            {format(new Date(order.placedAt), 'MMM dd, yyyy')}
+                          </div>
+                        </td>
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 flex justify-between items-center border-b md:border-none">
+                          <span className="font-medium text-muted-foreground text-sm md:hidden">Status</span>
+                          <div className="text-right md:text-left">
+                            <Badge className={getStatusColor(order.status)}>{order.status}</Badge>
+                          </div>
+                        </td>
+                        <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-left text-foreground flex justify-between items-center">
+                          <span className="font-medium text-muted-foreground text-sm md:hidden">Amount</span>
+                          <div className="text-right">
+                            {formatCurrency(order.totalCustomerPaid)}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

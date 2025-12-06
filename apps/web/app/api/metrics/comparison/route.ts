@@ -53,11 +53,11 @@ export async function GET(request: NextRequest) {
 
     const fromDate = new Date(params.from);
     const toDate = new Date(params.to);
-    toDate.setHours(23, 59, 59, 999);
+    toDate.setUTCHours(23, 59, 59, 999);
 
     const compareFromDate = new Date(params.compareFrom);
     const compareToDate = new Date(params.compareTo);
-    compareToDate.setHours(23, 59, 59, 999);
+    compareToDate.setUTCHours(23, 59, 59, 999);
 
     const [current, prior] = await Promise.all([
       getMetrics(fromDate, toDate),

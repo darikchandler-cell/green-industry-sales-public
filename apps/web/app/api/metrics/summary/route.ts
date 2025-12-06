@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
 
     const fromDate = new Date(params.from);
     const toDate = new Date(params.to);
-    toDate.setHours(23, 59, 59, 999);
+    toDate.setUTCHours(23, 59, 59, 999);
 
     if (isNaN(fromDate.getTime()) || isNaN(toDate.getTime())) {
       return NextResponse.json(

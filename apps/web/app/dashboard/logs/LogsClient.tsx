@@ -134,10 +134,7 @@ export function LogsClient() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight">Event Logs</h2>
-        <p className="text-muted-foreground">
-          View and filter system event logs by type and status
-        </p>
+        <h2 className="text-[27px] font-bold tracking-tight">Event Logs</h2>
       </div>
 
       <div className="space-y-4">

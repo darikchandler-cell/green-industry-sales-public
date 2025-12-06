@@ -306,10 +306,7 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Custom Report Builder</h1>
-          <p className="text-muted-foreground mt-1">
-            Build custom reports by selecting tables, columns, filters, and visualizations
-          </p>
+          <h1 className="text-[27px] font-bold">Custom Report Builder</h1>
         </div>
         <div className="flex gap-2">
           <Button

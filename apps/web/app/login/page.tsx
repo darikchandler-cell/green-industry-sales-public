@@ -96,7 +96,7 @@ function LoginForm() {
             className="flex-shrink-0 mb-4"
             priority
           />
-          <h1 className="text-3xl font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h1 className="text-3xl font-logo font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             Revnitic Light
           </h1>
           <p className="text-sm text-muted-foreground text-center">Business Intelligence Platform</p>
@@ -198,7 +198,7 @@ export default function LoginPage() {
               className="flex-shrink-0 mb-4"
               priority
             />
-            <h1 className="text-3xl font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            <h1 className="text-3xl font-logo font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
               Revnitic Light
             </h1>
             <p className="text-sm text-muted-foreground text-center">Loading...</p>

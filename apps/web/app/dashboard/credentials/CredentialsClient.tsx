@@ -1311,10 +1311,7 @@ export function CredentialsClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Credentials Management</h1>
-          <p className="text-muted-foreground mt-1">
-            Securely manage API credentials for all integrations
-          </p>
+          <h1 className="text-[27px] font-bold">Credentials</h1>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -1601,9 +1598,9 @@ export function CredentialsClient() {
                   <div
                     key={cred.id}
                     data-credential-id={cred.id}
-                    className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 transition-colors"
+                    className="flex flex-col md:flex-row md:items-center justify-between p-4 border border-border rounded-lg hover:bg-muted/50 transition-colors gap-4"
                   >
-                    <div className="flex-1">
+                    <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         {/* Status Dot */}
                         {cred.isActive && (
@@ -1642,7 +1639,9 @@ export function CredentialsClient() {
                         </p>
                       )}
                       {status?.connected === false && status.error && (
-                        <p className="text-xs text-red-500 mt-1">Connection Error: {status.error}</p>
+                        <div className="w-full mt-1">
+                          <p className="text-xs text-red-500">Connection Error: {status.error}</p>
+                        </div>
                       )}
                       {status?.connected === true && (
                         <p className="text-xs text-green-600 mt-1">Connected</p>

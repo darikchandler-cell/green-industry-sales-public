@@ -4,8 +4,9 @@ import { useSession } from 'next-auth/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { User, Mail, Calendar, Shield } from 'lucide-react';
+import { User, Mail, Calendar, Shield, Moon, Sun } from 'lucide-react';
 import { format } from 'date-fns';
+import { ThemeToggle } from '@/components/ui/theme-toggle';
 
 export function SettingsClient() {
   const { data: session, status } = useSession();
@@ -14,12 +15,9 @@ export function SettingsClient() {
     return (
       <div className="space-y-6">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             User Settings
           </h2>
-          <p className="text-muted-foreground mt-1">
-            Manage your account settings and preferences
-          </p>
         </div>
         <Skeleton className="h-64 w-full" />
       </div>
@@ -30,7 +28,7 @@ export function SettingsClient() {
     return (
       <div className="space-y-6">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             User Settings
           </h2>
         </div>
@@ -46,13 +44,35 @@ export function SettingsClient() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+        <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
           User Settings
         </h2>
         <p className="text-muted-foreground mt-1">
           Manage your account settings and preferences
         </p>
       </div>
+
+      {/* Appearance Settings */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Sun className="h-5 w-5 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+            <Moon className="absolute h-5 w-5 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+            <span className="ml-6">Appearance</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center justify-between p-4 rounded-lg border">
+            <div className="space-y-1">
+              <div className="font-medium">Theme Preference</div>
+              <div className="text-sm text-muted-foreground">
+                Switch between light and dark mode
+              </div>
+            </div>
+            <ThemeToggle />
+          </div>
+        </CardContent>
+      </Card>
 
       {/* User Profile */}
       <Card>

@@ -194,29 +194,46 @@ function validateWalmartStore(store: unknown, index: number): StoreWalmartConfig
 }
 
 export function loadConfig(): Config {
+  const isDev = process.env.NODE_ENV !== 'production';
   const databaseUrl = process.env.NEON_DATABASE_URL;
   if (!databaseUrl) {
     throw new ConfigError('NEON_DATABASE_URL environment variable is required');
   }
   
-  const alertEmailFrom = process.env.ALERT_EMAIL_FROM;
+  let alertEmailFrom = process.env.ALERT_EMAIL_FROM;
   if (!alertEmailFrom) {
-    throw new ConfigError('ALERT_EMAIL_FROM environment variable is required');
+    if (isDev) {
+      alertEmailFrom = 'dev@example.com';
+    } else {
+      throw new ConfigError('ALERT_EMAIL_FROM environment variable is required');
+    }
   }
   
-  const alertEmailTo = parseStringArray('ALERT_EMAIL_TO', 'Alert Email To');
+  let alertEmailTo = parseStringArray('ALERT_EMAIL_TO', 'Alert Email To');
   if (alertEmailTo.length === 0) {
-    throw new ConfigError('ALERT_EMAIL_TO environment variable is required (comma-separated or JSON array)');
+    if (isDev) {
+      alertEmailTo = ['dev@example.com'];
+    } else {
+      throw new ConfigError('ALERT_EMAIL_TO environment variable is required (comma-separated or JSON array)');
+    }
   }
   
-  const summaryEmailTo = parseStringArray('SUMMARY_EMAIL_TO', 'Summary Email To');
+  let summaryEmailTo = parseStringArray('SUMMARY_EMAIL_TO', 'Summary Email To');
   if (summaryEmailTo.length === 0) {
-    throw new ConfigError('SUMMARY_EMAIL_TO environment variable is required (comma-separated or JSON array)');
+    if (isDev) {
+      summaryEmailTo = ['dev@example.com'];
+    } else {
+      throw new ConfigError('SUMMARY_EMAIL_TO environment variable is required (comma-separated or JSON array)');
+    }
   }
   
-  const apiAuthToken = process.env.API_AUTH_TOKEN;
+  let apiAuthToken = process.env.API_AUTH_TOKEN;
   if (!apiAuthToken) {
-    throw new ConfigError('API_AUTH_TOKEN environment variable is required');
+    if (isDev) {
+      apiAuthToken = 'dev-token';
+    } else {
+      throw new ConfigError('API_AUTH_TOKEN environment variable is required');
+    }
   }
   
   const shippoApiKey = process.env.SHIPPO_API_KEY; // Optional

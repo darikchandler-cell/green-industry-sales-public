@@ -19,7 +19,7 @@ const AUTH_TAG_LENGTH = 16; // 128 bits
  * Falls back to a default key if not set (for development only)
  */
 async function getEncryptionKey(): Promise<Buffer> {
-  const keyString = process.env.CREDENTIALS_ENCRYPTION_KEY;
+  const keyString = process.env.CREDENTIALS_ENCRYPTION_KEY?.trim();
   
   if (!keyString) {
     // In production, this should always be set

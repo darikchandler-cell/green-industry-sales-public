@@ -229,12 +229,9 @@ export function AnalyticsClient() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+        <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
           Sales Analytics
         </h2>
-        <p className="text-muted-foreground mt-1">
-          Comprehensive sales reports and performance metrics
-        </p>
       </div>
 
       <DateRangePicker

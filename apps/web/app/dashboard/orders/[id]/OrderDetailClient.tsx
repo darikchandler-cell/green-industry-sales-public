@@ -129,7 +129,7 @@ export function OrderDetailClient({ orderId }: { orderId: number }) {
           </Button>
         </Link>
         <div>
-          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             Order {order?.orderNumber || order?.externalOrderId || `#${orderId}`}
           </h2>
           {order && (

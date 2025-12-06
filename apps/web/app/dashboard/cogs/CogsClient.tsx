@@ -170,18 +170,18 @@ function SkuCard({
               {sku.normalizedSku}
             </span>
             {sku.title && (
-              <span className="text-muted-foreground text-sm truncate">
+              <span className="text-muted-foreground text-sm truncate hidden md:inline">
                 — {sku.title}
               </span>
             )}
           </div>
         </div>
         <div className="flex items-center gap-3 flex-shrink-0">
-          <Badge variant="outline" className="font-mono">
+          <Badge variant="outline" className="font-mono hidden md:inline-flex">
             {sku.vendorCount} vendor{sku.vendorCount !== 1 ? 's' : ''}
           </Badge>
           <Badge className="bg-green-500/10 text-green-600 border-green-500/20 font-mono">
-            Lowest: ${Number(sku.lowestPrice).toFixed(2)}
+            ${Number(sku.lowestPrice).toFixed(2)}
           </Badge>
         </div>
       </button>
@@ -216,11 +216,11 @@ function SkuCard({
                   )}
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(vp.effectiveFrom).toLocaleDateString()}
-                  </span>
                   {editingId === vp.id ? (
                     <>
+                      <span className="text-xs text-muted-foreground mr-2">
+                        {new Date(vp.effectiveFrom).toLocaleDateString()}
+                      </span>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -404,13 +404,10 @@ export function CogsClient() {
     <div className="space-y-6">
       <div className="flex justify-between items-start">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            COGS Management
+          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            <span className="md:hidden">COGS</span>
+            <span className="hidden md:inline">COGS Management</span>
           </h2>
-          <p className="text-muted-foreground mt-1">
-            Manage SKU pricing by vendor. Updates create new versions for audit
-            tracking.
-          </p>
         </div>
         <Button onClick={() => setShowAddForm(!showAddForm)}>
           <Plus className="h-4 w-4 mr-2" />
@@ -521,7 +518,7 @@ export function CogsClient() {
                   setPage(0);
                 }}
                 placeholder="Search SKU or title..."
-                className="pl-8 w-64"
+                className="pl-8 w-full md:w-64"
               />
             </div>
           </div>
@@ -558,7 +555,7 @@ export function CogsClient() {
               )}
               <div className="flex items-center justify-between mt-4">
                 <div className="text-sm text-muted-foreground">
-                  Showing {data.items.length} of {data.total} SKUs
+                  {data.items.length} of {data.total} SKUs
                 </div>
                 <div className="flex gap-2">
                   <Button

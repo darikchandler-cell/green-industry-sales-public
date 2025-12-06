@@ -71,8 +71,8 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
   };
 
   return (
-    <div className="flex flex-col sm:flex-row gap-4">
-      <div className="flex-1">
+    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="col-span-1">
         <label className="block text-sm font-medium mb-1">From</label>
         <Input
           type="date"
@@ -80,7 +80,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
           onChange={(e) => onChange(e.target.value, to)}
         />
       </div>
-      <div className="flex-1">
+      <div className="col-span-1">
         <label className="block text-sm font-medium mb-1">To</label>
         <Input
           type="date"
@@ -88,7 +88,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
           onChange={(e) => onChange(from, e.target.value)}
         />
       </div>
-      <div className="flex-1">
+      <div className="col-span-2 sm:col-span-1">
         <label className="block text-sm font-medium mb-1">Presets</label>
         <Select
           value={preset}
