@@ -100,7 +100,7 @@ export interface Order {
   placedAt: Date;
   totalCogs?: number;
   platformFee?: number; // Platform fee (15% for Amazon/Walmart)
-  netMargin?: number; // Net margin = revenue - platform_fee - cogs - shipping
+  netMargin?: number; // Net margin = gross_profit + shipping_profit - return_cost - platform_fee - payment_processing_fee
   marginPercent?: number;
   updatedAt: Date;
   currency: string | null;

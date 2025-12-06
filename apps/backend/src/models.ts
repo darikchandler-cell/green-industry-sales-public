@@ -82,7 +82,7 @@ export interface Order {
   platformFee: number | null; // Platform fee (15% for Amazon/Walmart)
   paymentProcessingFee: number | null; // Payment processing fee (2.9% + $0.30 for WooCommerce/Shopify)
   totalCogs: number | null; // Total COGS for all items in order
-  netMargin: number | null; // Net margin = revenue - platform_fee - payment_processing_fee - cogs - shipping
+  netMargin: number | null; // Net margin = gross_profit + shipping_profit - return_cost - platform_fee - payment_processing_fee
   customerEmail: string | null;
   customerName: string | null;
   customerPhone: string | null;

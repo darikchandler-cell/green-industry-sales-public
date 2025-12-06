@@ -3,7 +3,8 @@
  * 
  * Calculates and stores payment_processing_fee for all existing WooCommerce and Shopify orders
  * Formula: (total_gross * 0.029) + 0.30
- * Also recalculates net_margin with the new formula
+ * Also recalculates net_margin with the correct formula:
+ * net_margin = gross_profit + shipping_profit - return_cost - platform_fee - payment_processing_fee
  */
 
 import 'dotenv/config';
@@ -39,7 +40,8 @@ async function backfillPaymentProcessingFees(): Promise<{
       total_gross: number | null;
       platform_fee: number | null;
       total_cogs: number | null;
-      shipping_cost_actual: number | null;
+      shipping_profit: number | null;
+      return_cost: number | null;
     }>(
       `SELECT 
         o.id,
@@ -48,7 +50,8 @@ async function backfillPaymentProcessingFees(): Promise<{
         o.total_gross,
         o.platform_fee,
         o.total_cogs,
-        o.shipping_cost_actual
+        o.shipping_profit,
+        o.return_cost
       FROM orders o
       JOIN stores s ON s.id = o.store_id
       WHERE s.platform IN ('woocommerce', 'shopify')
@@ -93,16 +96,19 @@ async function backfillPaymentProcessingFees(): Promise<{
     for (const order of orders) {
       try {
         const revenue = parseFloat(String(order.total_gross)) || 0;
-        const shippingCost = parseFloat(String(order.shipping_cost_actual)) || 0;
+        const shippingProfit = parseFloat(String(order.shipping_profit)) || 0;
+        const returnCost = parseFloat(String(order.return_cost)) || 0;
         const totalCogs = cogsMap.get(order.id) || 0;
         const platformFee = parseFloat(String(order.platform_fee)) || 0;
 
         // Calculate payment processing fee (2.9% + $0.30 for WooCommerce/Shopify)
         const paymentProcessingFee = (revenue * PAYMENT_PROCESSING_RATE) + PAYMENT_PROCESSING_FIXED;
 
-        // Calculate net margin with new formula
-        // margin = revenue - platform_fee - payment_processing_fee - COGS - shipping_cost
-        const netMargin = revenue - platformFee - paymentProcessingFee - totalCogs - shippingCost;
+        // Calculate net margin with correct formula
+        // gross_profit = revenue - COGS
+        // margin = gross_profit + shipping_profit - return_cost - platform_fee - payment_processing_fee
+        const grossProfit = revenue - totalCogs;
+        const netMargin = grossProfit + shippingProfit - returnCost - platformFee - paymentProcessingFee;
 
         // Update the order
         await query(

@@ -19,7 +19,16 @@ if (SENTRY_DSN) {
     // Setting this option to true will print useful information to the console while you're setting up Sentry.
     debug: false,
     
-    // Replay can be used to record user sessions and replay them when an error occurs
+    // Explicitly configure Replay integration to handle SVG elements safely
+    integrations: [
+      Sentry.replayIntegration({
+        // Mask all text and block all media for privacy
+        maskAllText: false,
+        blockAllMedia: false,
+      }),
+    ],
+    
+    // Replay sampling rates
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,
     

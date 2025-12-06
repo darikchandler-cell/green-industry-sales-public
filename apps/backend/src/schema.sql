@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS orders (
   shipping_profit NUMERIC(12,2), -- Overpaid shipping (profit) = total_shipping - shipping_cost_actual
   platform_fee NUMERIC(12,2) DEFAULT 0, -- Platform referral fee (15% for Amazon/Walmart)
   total_cogs NUMERIC(12,2), -- Total COGS for all items in the order
-  net_margin NUMERIC(12,2), -- Net margin = revenue - platform_fee - cogs - shipping
+  net_margin NUMERIC(12,2), -- Net margin = gross_profit + shipping_profit - return_cost - platform_fee - payment_processing_fee
   customer_email TEXT,
   customer_name TEXT,
   customer_phone TEXT,

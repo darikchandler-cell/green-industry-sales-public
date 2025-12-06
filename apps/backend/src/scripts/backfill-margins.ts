@@ -3,8 +3,10 @@
  * 
  * Calculates and stores:
  * - platform_fee: 15% of order revenue for Amazon/Walmart
+ * - payment_processing_fee: 2.9% + $0.30 for WooCommerce/Shopify
  * - total_cogs: Sum of COGS for all items in the order
- * - net_margin: revenue - platform_fee - total_cogs - shipping_cost_actual
+ * - net_margin: gross_profit + shipping_profit - return_cost - platform_fee - payment_processing_fee
+ *   where gross_profit = revenue - COGS
  * 
  * Run with: npx tsx apps/backend/src/scripts/backfill-margins.ts
  */
@@ -37,6 +39,8 @@ interface OrderRow {
   total_gross: number | null;
   total_tax: number | null;
   shipping_cost_actual: number | null;
+  shipping_profit: number | null;
+  return_cost: number | null;
 }
 
 interface OrderItemCogs {
@@ -80,7 +84,9 @@ async function backfillMargins(options: {
         o.placed_at,
         o.total_gross,
         o.total_tax,
-        o.shipping_cost_actual
+        o.shipping_cost_actual,
+        o.shipping_profit,
+        o.return_cost
       FROM orders o
       JOIN stores s ON s.id = o.store_id
       WHERE o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
@@ -124,7 +130,8 @@ async function backfillMargins(options: {
     for (const order of orders) {
       try {
         const revenue = parseFloat(String(order.total_gross)) || 0;
-        const shippingCost = parseFloat(String(order.shipping_cost_actual)) || 0;
+        const shippingProfit = parseFloat(String(order.shipping_profit)) || 0;
+        const returnCost = parseFloat(String(order.return_cost)) || 0;
         const totalCogs = cogsMap.get(order.id) || 0;
 
         // Calculate platform fee (15% for Amazon/Walmart, 0 for others)
@@ -138,8 +145,10 @@ async function backfillMargins(options: {
           : 0;
 
         // Calculate net margin
-        // margin = revenue - platform_fee - payment_processing_fee - COGS - shipping_cost
-        const netMargin = revenue - platformFee - paymentProcessingFee - totalCogs - shippingCost;
+        // gross_profit = revenue - COGS
+        // margin = gross_profit + shipping_profit - return_cost - platform_fee - payment_processing_fee
+        const grossProfit = revenue - totalCogs;
+        const netMargin = grossProfit + shippingProfit - returnCost - platformFee - paymentProcessingFee;
 
         // Update the order
         await query(
