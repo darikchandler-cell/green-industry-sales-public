@@ -114,12 +114,8 @@ export async function fetchStripePaymentLinks(
   url.searchParams.set('expand[]', 'data.payment_intent');
   url.searchParams.set('expand[]', 'data.line_items');
   
-  if (since) {
-    url.searchParams.set('created[gte]', Math.floor(since.getTime() / 1000).toString());
-  }
-  if (until) {
-    url.searchParams.set('created[lte]', Math.floor(until.getTime() / 1000).toString());
-  }
+  // Payment Links API does not support filtering by created date
+  // We will filter in memory if needed, but usually we just want active links
   
   const allLinks: StripePaymentLink[] = [];
   let hasMore = true;
@@ -181,8 +177,19 @@ export async function fetchStripePaymentLinks(
     }
   }
   
-  log.info(`Fetched ${allLinks.length} Stripe payment links`);
-  return allLinks;
+  // Filter by date in memory since API doesn't support it
+  let filteredLinks = allLinks;
+  if (since) {
+    const sinceTime = Math.floor(since.getTime() / 1000);
+    filteredLinks = filteredLinks.filter(link => link.created >= sinceTime);
+  }
+  if (until) {
+    const untilTime = Math.floor(until.getTime() / 1000);
+    filteredLinks = filteredLinks.filter(link => link.created <= untilTime);
+  }
+  
+  log.info(`Fetched ${filteredLinks.length} Stripe payment links (from ${allLinks.length} total)`);
+  return filteredLinks;
 }
 
 /**

@@ -269,9 +269,9 @@ export function AnalyticsClient() {
               ))}
             </div>
           ) : stores && stores.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
+            <div className="overflow-x-auto md:overflow-visible">
+              <table className="w-full block md:table">
+                <thead className="hidden md:table-header-group">
                   <tr className="border-b">
                     <th className="text-left p-2">Store</th>
                     <th className="text-left p-2">Platform</th>
@@ -280,26 +280,41 @@ export function AnalyticsClient() {
                     <th className="text-left p-2">Revenue</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="block md:table-row-group space-y-4 md:space-y-0">
                   {stores.map((store) => (
-                    <tr key={store.id} className="border-b hover:bg-muted/50 transition-colors">
-                      <td className="p-2 font-medium text-foreground">
-                        <Link
-                          href={`/dashboard/stores/${store.id}`}
-                          className="text-primary hover:underline"
-                        >
-                          {store.storeName}
-                        </Link>
+                    <tr key={store.id} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent hover:bg-muted/50 transition-colors">
+                      <td className="p-2 font-medium text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Store</span>
+                        <div className="text-right md:text-left">
+                          <Link
+                            href={`/dashboard/stores/${store.id}`}
+                            className="text-primary hover:underline"
+                          >
+                            {store.storeName}
+                          </Link>
+                        </div>
                       </td>
-                      <td className="p-2">
-                        <Badge variant="outline">{store.platform}</Badge>
+                      <td className="p-2 block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Platform</span>
+                        <div className="text-right md:text-left">
+                          <Badge variant="outline">{store.platform}</Badge>
+                        </div>
                       </td>
-                      <td className="p-2 text-left text-foreground">{store.orders}</td>
-                      <td className="p-2 text-left text-foreground">{store.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-left font-semibold text-foreground">
-                        <CopyableText value={store.revenue} copyRawValue>
-                          {formatCurrency(store.revenue)}
-                        </CopyableText>
+                      <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Orders</span>
+                        <span className="text-right md:text-left">{store.orders}</span>
+                      </td>
+                      <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Units Sold</span>
+                        <span className="text-right md:text-left">{store.unitsSold.toLocaleString()}</span>
+                      </td>
+                      <td className="p-2 text-left font-semibold text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
+                        <div className="text-right md:text-left">
+                          <CopyableText value={store.revenue} copyRawValue>
+                            {formatCurrency(store.revenue)}
+                          </CopyableText>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -504,9 +519,9 @@ export function AnalyticsClient() {
               ))}
             </div>
           ) : skuProfitability && skuProfitability.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
+            <div className="overflow-x-auto md:overflow-visible">
+              <table className="w-full block md:table">
+                <thead className="hidden md:table-header-group">
                   <tr className="border-b">
                     <th className="text-left p-2">SKU / Product</th>
                     <th className="text-left p-2">Units</th>
@@ -516,46 +531,64 @@ export function AnalyticsClient() {
                     <th className="text-left p-2">Margin %</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="block md:table-row-group space-y-4 md:space-y-0">
                   {skuProfitability.map((sku) => (
-                    <tr key={sku.sku} className="border-b hover:bg-muted/50 transition-colors">
-                      <td className="p-2">
-                        <div className="font-mono text-sm text-foreground">
-                          <CopyableText value={sku.sku}>
-                            {sku.sku}
-                          </CopyableText>
-                        </div>
-                        {sku.title && (
-                          <div className="text-xs text-muted-foreground">
-                            <CopyableText value={sku.title}>
-                              {sku.title}
+                    <tr key={sku.sku} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent hover:bg-muted/50 transition-colors">
+                      <td className="p-2 block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Product</span>
+                        <div className="text-right md:text-left">
+                          <div className="font-mono text-sm text-foreground">
+                            <CopyableText value={sku.sku}>
+                              {sku.sku}
                             </CopyableText>
                           </div>
-                        )}
+                          {sku.title && (
+                            <div className="text-xs text-muted-foreground">
+                              <CopyableText value={sku.title}>
+                                {sku.title}
+                              </CopyableText>
+                            </div>
+                          )}
+                        </div>
                       </td>
-                      <td className="p-2 text-left text-foreground">{sku.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-left font-semibold text-foreground">
-                        <CopyableText value={sku.revenue} copyRawValue>
-                          {formatCurrency(sku.revenue)}
-                        </CopyableText>
+                      <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Units</span>
+                        <span className="text-right md:text-left">{sku.unitsSold.toLocaleString()}</span>
                       </td>
-                      <td className="p-2 text-left text-red-600 dark:text-red-400">
-                        <CopyableText value={sku.cogs} copyRawValue>
-                          {formatCurrency(sku.cogs)}
-                        </CopyableText>
+                      <td className="p-2 text-left font-semibold text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
+                        <div className="text-right md:text-left">
+                          <CopyableText value={sku.revenue} copyRawValue>
+                            {formatCurrency(sku.revenue)}
+                          </CopyableText>
+                        </div>
                       </td>
-                      <td className="p-2 text-left text-emerald-600 font-semibold">
-                        <CopyableText value={sku.grossProfit} copyRawValue>
-                          {formatCurrency(sku.grossProfit)}
-                        </CopyableText>
+                      <td className="p-2 text-left text-red-600 dark:text-red-400 block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">COGS</span>
+                        <div className="text-right md:text-left">
+                          <CopyableText value={sku.cogs} copyRawValue>
+                            {formatCurrency(sku.cogs)}
+                          </CopyableText>
+                        </div>
                       </td>
-                      <td className="p-2 text-left">
-                        <Badge
-                          variant={sku.marginPercent >= 30 ? 'default' : 'outline'}
-                          className={sku.marginPercent >= 30 ? 'bg-emerald-500' : ''}
-                        >
-                          {sku.marginPercent.toFixed(1)}%
-                        </Badge>
+                      <td className="p-2 text-left text-emerald-600 font-semibold block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Profit</span>
+                        <div className="text-right md:text-left">
+                          <CopyableText value={sku.grossProfit} copyRawValue>
+                            {formatCurrency(sku.grossProfit)}
+                          </CopyableText>
+                        </div>
+                      </td>
+                      <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Margin %</span>
+                        <div className="text-right md:text-left">
+                          <Badge
+                            variant={sku.marginPercent >= 30 ? 'default' : 'outline'}
+                            className={sku.marginPercent >= 30 ? 'bg-emerald-500' : ''}
+                          >
+                            {sku.marginPercent.toFixed(1)}%
+                          </Badge>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -618,9 +651,9 @@ export function AnalyticsClient() {
               ))}
             </div>
           ) : topSkus && topSkus.length > 0 ? (
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
+            <div className="overflow-x-auto md:overflow-visible">
+              <table className="w-full block md:table">
+                <thead className="hidden md:table-header-group">
                   <tr className="border-b">
                     <th className="text-left p-2">SKU</th>
                     <th className="text-left p-2">Units Sold</th>
@@ -628,20 +661,32 @@ export function AnalyticsClient() {
                     <th className="text-left p-2">Revenue</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="block md:table-row-group space-y-4 md:space-y-0">
                   {topSkus.map((sku, index) => (
-                    <tr key={sku.sku} className="border-b hover:bg-muted/50 transition-colors">
-                      <td className="p-2 font-mono text-sm text-foreground">
-                        <CopyableText value={sku.sku}>
-                          {sku.sku}
-                        </CopyableText>
+                    <tr key={sku.sku} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent hover:bg-muted/50 transition-colors">
+                      <td className="p-2 font-mono text-sm text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">SKU</span>
+                        <div className="text-right md:text-left">
+                          <CopyableText value={sku.sku}>
+                            {sku.sku}
+                          </CopyableText>
+                        </div>
                       </td>
-                      <td className="p-2 text-left text-foreground">{sku.unitsSold.toLocaleString()}</td>
-                      <td className="p-2 text-left text-foreground">{sku.orders}</td>
-                      <td className="p-2 text-left font-semibold text-foreground">
-                        <CopyableText value={sku.revenue} copyRawValue>
-                          {formatCurrency(sku.revenue)}
-                        </CopyableText>
+                      <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Units Sold</span>
+                        <span className="text-right md:text-left">{sku.unitsSold.toLocaleString()}</span>
+                      </td>
+                      <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Orders</span>
+                        <span className="text-right md:text-left">{sku.orders}</span>
+                      </td>
+                      <td className="p-2 text-left font-semibold text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                        <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
+                        <div className="text-right md:text-left">
+                          <CopyableText value={sku.revenue} copyRawValue>
+                            {formatCurrency(sku.revenue)}
+                          </CopyableText>
+                        </div>
                       </td>
                     </tr>
                   ))}

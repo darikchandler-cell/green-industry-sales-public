@@ -588,9 +588,9 @@ export function ReportsClient() {
             <div className="space-y-6">
               <div>
                 <h4 className="font-semibold mb-3">By Platform</h4>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
+                <div className="overflow-x-auto md:overflow-visible">
+                  <table className="w-full block md:table">
+                    <thead className="hidden md:table-header-group">
                       <tr className="border-b">
                         <th className="text-left p-2">Platform</th>
                         <th className="text-left p-2">Stores</th>
@@ -599,17 +599,32 @@ export function ReportsClient() {
                         <th className="text-left p-2">Avg Order Value</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="block md:table-row-group space-y-4 md:space-y-0">
                       {platformComparison.byPlatform.map((platform) => (
-                        <tr key={platform.platform} className="border-b hover:bg-muted/50 transition-colors">
-                          <td className="p-2 font-medium text-foreground">{platform.platform}</td>
-                          <td className="p-2 text-left text-foreground">{platform.stores}</td>
-                          <td className="p-2 text-left font-semibold text-foreground">
-                            {formatCurrency(platform.revenue)}
+                        <tr key={platform.platform} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent hover:bg-muted/50 transition-colors">
+                          <td className="p-2 font-medium text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Platform</span>
+                            <span className="text-right md:text-left">{platform.platform}</span>
                           </td>
-                          <td className="p-2 text-left text-foreground">{platform.orders}</td>
-                          <td className="p-2 text-left text-foreground">
-                            {formatCurrency(platform.avgOrderValue)}
+                          <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Stores</span>
+                            <span className="text-right md:text-left">{platform.stores}</span>
+                          </td>
+                          <td className="p-2 text-left font-semibold text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
+                            <span className="text-right md:text-left">
+                              {formatCurrency(platform.revenue)}
+                            </span>
+                          </td>
+                          <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Orders</span>
+                            <span className="text-right md:text-left">{platform.orders}</span>
+                          </td>
+                          <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Avg Order Value</span>
+                            <span className="text-right md:text-left">
+                              {formatCurrency(platform.avgOrderValue)}
+                            </span>
                           </td>
                         </tr>
                       ))}
@@ -620,9 +635,9 @@ export function ReportsClient() {
 
               <div>
                 <h4 className="font-semibold mb-3">By Store (Top 10)</h4>
-                <div className="overflow-x-auto">
-                  <table className="w-full">
-                    <thead>
+                <div className="overflow-x-auto md:overflow-visible">
+                  <table className="w-full block md:table">
+                    <thead className="hidden md:table-header-group">
                       <tr className="border-b">
                         <th className="text-left p-2">Store</th>
                         <th className="text-left p-2">Platform</th>
@@ -632,29 +647,47 @@ export function ReportsClient() {
                         <th className="text-left p-2">AOV</th>
                       </tr>
                     </thead>
-                    <tbody>
+                    <tbody className="block md:table-row-group space-y-4 md:space-y-0">
                       {platformComparison.byStore.slice(0, 10).map((store) => (
-                        <tr key={store.storeId} className="border-b hover:bg-muted/50 transition-colors">
-                          <td className="p-2 font-medium text-foreground">{store.storeName}</td>
-                          <td className="p-2">
-                            <Badge variant="outline">{store.platform}</Badge>
+                        <tr key={store.storeId} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent hover:bg-muted/50 transition-colors">
+                          <td className="p-2 font-medium text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Store</span>
+                            <span className="text-right md:text-left">{store.storeName}</span>
                           </td>
-                          <td className="p-2 text-left font-semibold text-foreground">
-                            {formatCurrency(store.revenue)}
+                          <td className="p-2 block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Platform</span>
+                            <div className="text-right md:text-left">
+                              <Badge variant="outline">{store.platform}</Badge>
+                            </div>
                           </td>
-                          <td className="p-2 text-left text-emerald-600">
-                            {formatCurrency(store.grossProfit)}
+                          <td className="p-2 text-left font-semibold text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
+                            <span className="text-right md:text-left">
+                              {formatCurrency(store.revenue)}
+                            </span>
                           </td>
-                          <td className="p-2 text-left">
-                            <Badge
-                              variant={store.marginPercent >= 30 ? 'default' : 'outline'}
-                              className={store.marginPercent >= 30 ? 'bg-emerald-500' : ''}
-                            >
-                              {store.marginPercent.toFixed(1)}%
-                            </Badge>
+                          <td className="p-2 text-left text-emerald-600 block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Profit</span>
+                            <span className="text-right md:text-left">
+                              {formatCurrency(store.grossProfit)}
+                            </span>
                           </td>
-                          <td className="p-2 text-left">
-                            {formatCurrency(store.avgOrderValue)}
+                          <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Margin %</span>
+                            <div className="text-right md:text-left">
+                              <Badge
+                                variant={store.marginPercent >= 30 ? 'default' : 'outline'}
+                                className={store.marginPercent >= 30 ? 'bg-emerald-500' : ''}
+                              >
+                                {store.marginPercent.toFixed(1)}%
+                              </Badge>
+                            </div>
+                          </td>
+                          <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">AOV</span>
+                            <span className="text-right md:text-left">
+                              {formatCurrency(store.avgOrderValue)}
+                            </span>
                           </td>
                         </tr>
                       ))}
@@ -789,9 +822,9 @@ export function ReportsClient() {
             <Skeleton className="h-32 w-full" />
           ) : brandSales && brandSales.length > 0 ? (
             <div className="space-y-4">
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
+              <div className="overflow-x-auto md:overflow-visible">
+                <table className="w-full block md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b">
                       <th className="text-left p-2">Brand</th>
                       <th className="text-left p-2">Revenue</th>
@@ -801,19 +834,35 @@ export function ReportsClient() {
                       <th className="text-left p-2">Orders</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group space-y-4 md:space-y-0">
                     {brandSales.map((brand) => (
-                      <tr key={brand.brand} className="border-b">
-                        <td className="p-2 font-medium">{brand.brand}</td>
-                        <td className="p-2 text-left">{formatCurrency(brand.revenue)}</td>
-                        <td className="p-2 text-left">{brand.unitsSold.toLocaleString()}</td>
-                        <td className="p-2 text-left">{formatCurrency(brand.grossProfit)}</td>
-                        <td className="p-2 text-left">
-                          <span className={brand.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                      <tr key={brand.brand} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent border-b">
+                        <td className="p-2 font-medium block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Brand</span>
+                          <span className="text-right md:text-left">{brand.brand}</span>
+                        </td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
+                          <span className="text-right md:text-left">{formatCurrency(brand.revenue)}</span>
+                        </td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Units Sold</span>
+                          <span className="text-right md:text-left">{brand.unitsSold.toLocaleString()}</span>
+                        </td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Gross Profit</span>
+                          <span className="text-right md:text-left">{formatCurrency(brand.grossProfit)}</span>
+                        </td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Margin</span>
+                          <span className={`text-right md:text-left ${brand.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
                             {brand.marginPercent.toFixed(1)}%
                           </span>
                         </td>
-                        <td className="p-2 text-left">{brand.orderCount}</td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Orders</span>
+                          <span className="text-right md:text-left">{brand.orderCount}</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -839,9 +888,9 @@ export function ReportsClient() {
             <Skeleton className="h-32 w-full" />
           ) : categorySales && categorySales.length > 0 ? (
             <div className="space-y-4">
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
+              <div className="overflow-x-auto md:overflow-visible">
+                <table className="w-full block md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b">
                       <th className="text-left p-2">Category</th>
                       <th className="text-left p-2">Revenue</th>
@@ -851,19 +900,35 @@ export function ReportsClient() {
                       <th className="text-left p-2">Orders</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group space-y-4 md:space-y-0">
                     {categorySales.map((category) => (
-                      <tr key={category.category} className="border-b">
-                        <td className="p-2 font-medium">{category.category}</td>
-                        <td className="p-2 text-left">{formatCurrency(category.revenue)}</td>
-                        <td className="p-2 text-left">{category.unitsSold.toLocaleString()}</td>
-                        <td className="p-2 text-left">{formatCurrency(category.grossProfit)}</td>
-                        <td className="p-2 text-left">
-                          <span className={category.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}>
+                      <tr key={category.category} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent border-b">
+                        <td className="p-2 font-medium block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Category</span>
+                          <span className="text-right md:text-left">{category.category}</span>
+                        </td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
+                          <span className="text-right md:text-left">{formatCurrency(category.revenue)}</span>
+                        </td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Units Sold</span>
+                          <span className="text-right md:text-left">{category.unitsSold.toLocaleString()}</span>
+                        </td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Gross Profit</span>
+                          <span className="text-right md:text-left">{formatCurrency(category.grossProfit)}</span>
+                        </td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Margin</span>
+                          <span className={`text-right md:text-left ${category.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
                             {category.marginPercent.toFixed(1)}%
                           </span>
                         </td>
-                        <td className="p-2 text-left">{category.orderCount}</td>
+                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                          <span className="md:hidden font-normal text-muted-foreground">Orders</span>
+                          <span className="text-right md:text-left">{category.orderCount}</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>

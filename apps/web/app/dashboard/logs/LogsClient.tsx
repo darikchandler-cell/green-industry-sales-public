@@ -212,9 +212,9 @@ export function LogsClient() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead>
+              <div className="overflow-x-auto md:overflow-visible">
+                <table className="w-full block md:table">
+                  <thead className="hidden md:table-header-group">
                     <tr className="border-b">
                       <th className="text-left p-2 w-8"></th>
                       <th className="text-left p-2">Type</th>
@@ -224,45 +224,69 @@ export function LogsClient() {
                       <th className="text-left p-2">Finished</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="block md:table-row-group space-y-4 md:space-y-0">
                     {data.items.map((log) => (
                       <>
                         <tr
                           key={log.id}
-                          className="border-b hover:bg-muted/50 transition-colors cursor-pointer"
+                          className={`block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent hover:bg-muted/50 transition-colors cursor-pointer ${
+                            expandedRows.has(log.id) ? 'mb-0 rounded-b-none border-b-0' : ''
+                          }`}
                           onClick={() => toggleRow(log.id)}
                         >
-                          <td className="p-2">
+                          <td className="p-2 block md:table-cell hidden md:block">
                             {expandedRows.has(log.id) ? (
                               <ChevronDown className="h-4 w-4 text-muted-foreground" />
                             ) : (
                               <ChevronRight className="h-4 w-4 text-muted-foreground" />
                             )}
                           </td>
-                          <td className="p-2 font-medium">{getTypeLabel(log.runType)}</td>
-                          <td className="p-2">{getStatusBadge(log.status)}</td>
-                          <td className="p-2 text-sm text-muted-foreground">
-                            {format(new Date(log.startedAt), 'MMM dd, yyyy HH:mm:ss')}
+                          <td className="p-2 font-medium block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Type</span>
+                            <div className="flex items-center gap-2">
+                                <span className="md:hidden">
+                                    {expandedRows.has(log.id) ? (
+                                      <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                                    ) : (
+                                      <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                    )}
+                                </span>
+                                {getTypeLabel(log.runType)}
+                            </div>
                           </td>
-                          <td className="p-2 text-sm text-muted-foreground">
-                            {log.finishedAt ? (
-                              <span className="flex items-center gap-1">
-                                <Clock className="h-3 w-3" />
-                                {formatDuration(log.duration)}
-                              </span>
-                            ) : (
-                              <span className="text-yellow-600 dark:text-yellow-400">In Progress</span>
-                            )}
+                          <td className="p-2 block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Status</span>
+                            <div className="text-right md:text-left">{getStatusBadge(log.status)}</div>
                           </td>
-                          <td className="p-2 text-sm text-muted-foreground">
-                            {log.finishedAt
-                              ? format(new Date(log.finishedAt), 'MMM dd, yyyy HH:mm:ss')
-                              : '—'}
+                          <td className="p-2 text-sm text-muted-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Started</span>
+                            <span className="text-right md:text-left">{format(new Date(log.startedAt), 'MMM dd, yyyy HH:mm:ss')}</span>
+                          </td>
+                          <td className="p-2 text-sm text-muted-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Duration</span>
+                            <div className="text-right md:text-left">
+                                {log.finishedAt ? (
+                                  <span className="flex items-center gap-1">
+                                    <Clock className="h-3 w-3" />
+                                    {formatDuration(log.duration)}
+                                  </span>
+                                ) : (
+                                  <span className="text-yellow-600 dark:text-yellow-400">In Progress</span>
+                                )}
+                            </div>
+                          </td>
+                          <td className="p-2 text-sm text-muted-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
+                            <span className="md:hidden font-normal text-muted-foreground">Finished</span>
+                            <span className="text-right md:text-left">
+                                {log.finishedAt
+                                  ? format(new Date(log.finishedAt), 'MMM dd, yyyy HH:mm:ss')
+                                  : '—'}
+                            </span>
                           </td>
                         </tr>
                         {expandedRows.has(log.id) && (
-                          <tr>
-                            <td colSpan={6} className="p-4 bg-muted/30">
+                          <tr className="block md:table-row bg-muted/30 md:bg-transparent rounded-b-lg md:rounded-none mb-4 md:mb-0 shadow-sm md:shadow-none border-x border-b md:border-none">
+                            <td colSpan={6} className="p-4 bg-muted/30 block md:table-cell rounded-b-lg md:rounded-none">
                               <div className="space-y-2">
                                 <div>
                                   <strong className="text-sm">Details:</strong>
