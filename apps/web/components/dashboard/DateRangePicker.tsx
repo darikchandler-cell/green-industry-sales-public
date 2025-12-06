@@ -13,6 +13,7 @@ interface DateRangePickerProps {
 
 const presets = [
   { label: 'Today', type: 'days', value: 0 },
+  { label: 'Yesterday', type: 'yesterday', value: null },
   { label: 'Last 7 days', type: 'days', value: 7 },
   { label: 'Last week', type: 'weeks', value: 1 },
   { label: 'Last 30 days', type: 'days', value: 30 },
@@ -36,7 +37,10 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
     let fromDate: Date;
     let toDate: Date = today;
     
-    if (value === 'month') {
+    if (value === 'yesterday') {
+      fromDate = subDays(today, 1);
+      toDate = subDays(today, 1);
+    } else if (value === 'month') {
       fromDate = startOfMonth(today);
     } else if (value === 'quarter') {
       fromDate = startOfQuarter(today);
@@ -97,7 +101,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
           <option value="">Custom</option>
           {presets.map((p) => {
             let value = '';
-            if (p.type === 'month' || p.type === 'quarter' || p.type === 'year' || p.type === 'ytd') {
+            if (p.type === 'yesterday' || p.type === 'month' || p.type === 'quarter' || p.type === 'year' || p.type === 'ytd') {
               value = p.type;
             } else if (p.type === 'days') {
               value = `days:${p.value}`;

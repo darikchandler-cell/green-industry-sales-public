@@ -134,7 +134,7 @@ export function LogsClient() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-[27px] font-bold tracking-tight">Event Logs</h2>
+        <h2 className="text-[24px] font-bold tracking-tight">Event Logs</h2>
       </div>
 
       <div className="space-y-4">

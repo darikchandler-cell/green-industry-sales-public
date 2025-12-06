@@ -12,6 +12,7 @@ const querySchema = z.object({
   from: z.string(),
   to: z.string(),
   granularity: z.enum(['day', 'week', 'month']).default('day'),
+  storeId: z.string().optional(), // Add storeId filtering
 });
 
 export async function GET(request: NextRequest) {
@@ -33,6 +34,17 @@ export async function GET(request: NextRequest) {
       dateTrunc = 'month';
     }
 
+    // Build store filter if present
+    let storeFilter = '';
+    const queryParams: unknown[] = [fromDate, toDate, dateTrunc];
+    let paramIndex = 4;
+
+    if (params.storeId) {
+      storeFilter = ` AND o.store_id = $${paramIndex}`;
+      queryParams.push(parseInt(params.storeId));
+      paramIndex++;
+    }
+
     const trends = await query<{
       period: string;
       revenue: string;
@@ -52,27 +64,34 @@ export async function GET(request: NextRequest) {
       INNER JOIN order_items oi ON oi.order_id = o.id
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        ${storeFilter}
       GROUP BY period
       ORDER BY period ASC`,
-      [fromDate, toDate, dateTrunc]
+      queryParams
     );
 
-    // Get custom orders by period
-    const customTrends = await query<{
-      period: string;
-      revenue: string;
-      orders: string;
-    }>(
-      `SELECT
-        date_trunc($3, placed_at)::date as period,
-        COALESCE(SUM(total_customer_paid), 0) as revenue,
-        COUNT(*) as orders
-      FROM custom_orders
-      WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
-      GROUP BY period
-      ORDER BY period ASC`,
-      [fromDate, toDate, dateTrunc]
-    );
+    // Get custom orders by period (Custom orders don't always have store_id, check schema)
+    // Assuming custom orders are not store-specific for now, or skip if storeId is present
+    let customTrends: { period: string; revenue: string; orders: string; }[] = [];
+    
+    // Only include custom orders if NO store filter is applied
+    if (!params.storeId) {
+      customTrends = await query<{
+        period: string;
+        revenue: string;
+        orders: string;
+      }>(
+        `SELECT
+          date_trunc($3, placed_at)::date as period,
+          COALESCE(SUM(total_customer_paid), 0) as revenue,
+          COUNT(*) as orders
+        FROM custom_orders
+        WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
+        GROUP BY period
+        ORDER BY period ASC`,
+        [fromDate, toDate, dateTrunc]
+      );
+    }
 
     // Merge regular and custom orders
     const customMap = new Map(customTrends.map(t => [t.period, t]));
@@ -102,4 +121,3 @@ export async function GET(request: NextRequest) {
     );
   }
 }
-

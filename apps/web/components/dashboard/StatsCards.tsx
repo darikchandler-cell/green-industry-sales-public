@@ -2,7 +2,9 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DollarSign, TrendingUp, Package, ShoppingCart, Users, Percent, ArrowUpDown, Receipt, TrendingDown } from 'lucide-react';
+import { DollarSign, TrendingUp, Package, ShoppingCart, Users, Percent, ArrowUpDown, Receipt, TrendingDown, AlertTriangle, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
 interface StatsCardsProps {
   revenue?: number;
@@ -14,6 +16,10 @@ interface StatsCardsProps {
   marginPercent?: number;
   customerCount?: number;
   returnRate?: number;
+  negativeMargins?: {
+    count: number;
+    totalNegativeMargin: number;
+  };
   loading?: boolean;
 }
 
@@ -27,6 +33,7 @@ export function StatsCards({
   marginPercent,
   customerCount,
   returnRate,
+  negativeMargins,
   loading 
 }: StatsCardsProps) {
   const formatCurrency = (value: number) => {
@@ -170,7 +177,7 @@ export function StatsCards({
             <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgGradient} opacity-50`} />
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">{stat.title}</CardTitle>
-              <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.gradient}/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border ${stat.gradient.split(' ')[0]}/20`}>
+              <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.gradient}/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border ${stat.gradient.split(' ')[0]}/20 animate-float`}>
                 <Icon className={`h-5 w-5 ${stat.iconColor} flex-shrink-0`} strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -186,6 +193,36 @@ export function StatsCards({
           </Card>
         );
       })}
+      
+      {/* Negative Margin Card */}
+      {negativeMargins && negativeMargins.count > 0 && (
+        <Card className="relative overflow-hidden border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br bg-card border-l-4 border-l-red-500">
+          <div className="absolute inset-0 bg-gradient-to-br from-red-500/10 to-orange-600/10 opacity-50" />
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
+            <CardTitle className="text-sm font-medium text-red-900 dark:text-red-200">Negative Margins</CardTitle>
+            <div className="p-2 rounded-lg bg-gradient-to-br from-red-500/30 to-orange-600/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-red-500/20 animate-float">
+              <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
+            </div>
+          </CardHeader>
+          <CardContent className="relative z-10">
+            <div className="flex flex-col gap-1">
+              <div className="text-[27px] font-bold bg-gradient-to-br from-red-500 to-orange-600 bg-clip-text text-transparent">
+                {negativeMargins.count} {negativeMargins.count === 1 ? 'Order' : 'Orders'}
+              </div>
+              <div className="flex items-center justify-between mt-1">
+                <span className="text-sm text-red-700 dark:text-red-300 font-medium">
+                  {formatCurrency(Math.abs(negativeMargins.totalNegativeMargin))} Loss
+                </span>
+                <Link href="/dashboard/orders?marginFilter=negative">
+                  <Button variant="ghost" size="sm" className="h-6 px-2 text-xs gap-1 text-red-700 hover:text-red-800 hover:bg-red-100 dark:text-red-300 dark:hover:bg-red-900/30">
+                    View <ExternalLink className="h-3 w-3" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

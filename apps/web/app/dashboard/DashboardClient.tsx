@@ -443,7 +443,7 @@ export function DashboardClient() {
       )}
       <div className="flex justify-between items-start">
         <div>
-          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h2 className="text-[24px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             Business Intelligence<span className="hidden sm:inline"> Dashboard</span>
           </h2>
         </div>
@@ -498,37 +498,9 @@ export function DashboardClient() {
         marginPercent={profitability?.marginPercent}
         customerCount={customerRetention?.metrics.totalCustomers}
         returnRate={returnRate}
+        negativeMargins={negativeMargins || undefined}
         loading={summaryLoading || profitabilityLoading}
       />
-
-      {/* Negative Margin Warning */}
-      {negativeMargins && negativeMargins.count > 0 && (
-        <Card className="border-0 shadow-lg bg-gradient-to-br from-red-50 to-orange-50 dark:from-red-950/20 dark:to-orange-950/20 border-l-4 border-l-red-500">
-          <CardContent className="py-4">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="p-3 rounded-lg bg-red-100 dark:bg-red-900/30">
-                  <AlertTriangle className="h-6 w-6 text-red-600 dark:text-red-400" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-red-800 dark:text-red-200">
-                    {negativeMargins.count} Order{negativeMargins.count !== 1 ? 's' : ''} with Negative Margin
-                  </h3>
-                  <p className="text-sm text-red-600 dark:text-red-400">
-                    Total loss: {formatCurrency(Math.abs(negativeMargins.totalNegativeMargin))}
-                  </p>
-                </div>
-              </div>
-              <Link href="/dashboard/orders?marginFilter=negative">
-                <Button variant="outline" className="gap-2 border-red-300 text-red-700 hover:bg-red-100 dark:border-red-700 dark:text-red-300 dark:hover:bg-red-900/30">
-                  View Orders
-                  <ExternalLink className="h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Profitability Deep Dive */}
       {profitability && (
@@ -536,7 +508,7 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-emerald-500/30 to-teal-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-emerald-500/20">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-emerald-500/30 to-teal-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-emerald-500/20 animate-float">
                 <Percent className="h-5 w-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -553,7 +525,7 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Net Margin</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500/30 to-emerald-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-green-500/20">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500/30 to-emerald-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-green-500/20 animate-float">
                 <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -570,7 +542,7 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">COGS</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500/30 to-red-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-orange-500/20">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500/30 to-red-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-orange-500/20 animate-float">
                 <Receipt className="h-5 w-5 text-orange-600 dark:text-orange-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -587,7 +559,7 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Shipping Profit</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-teal-500/30 to-cyan-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-teal-500/20">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-teal-500/30 to-cyan-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-teal-500/20 animate-float">
                 <Truck className="h-5 w-5 text-teal-600 dark:text-teal-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -609,7 +581,7 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Net Profit</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-green-500/30">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-green-500/30 animate-float">
                 <DollarSign className="h-5 w-5 text-white flex-shrink-0" strokeWidth={2.5} fill="white" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -626,7 +598,7 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Ad Spend</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500/30 to-indigo-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-blue-500/20">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500/30 to-indigo-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-blue-500/20 animate-float">
                 <Megaphone className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -643,7 +615,7 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">Platform Fees</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-purple-500/20">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-purple-500/20 animate-float">
                 <Building className="h-5 w-5 text-purple-600 dark:text-purple-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -660,7 +632,7 @@ export function DashboardClient() {
           <Card className="border-0 shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">ROI / ROAS</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500/30 to-orange-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-amber-500/20">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500/30 to-orange-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-amber-500/20 animate-float">
                 <BarChart3 className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
               </div>
             </CardHeader>
@@ -704,7 +676,7 @@ export function DashboardClient() {
           </CardHeader>
           <CardContent>
             {comparison?.changes ? (
-              <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
                 {Object.entries(comparison.changes).map(([key, change]) => {
                   const isPositive = change.percent >= 0;
                   const Icon = isPositive ? TrendingUp : TrendingDown;
@@ -912,17 +884,19 @@ export function DashboardClient() {
           <CardContent>
             {summary ? (
               <div className="space-y-4">
-                <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/20">
-                  <span className="text-muted-foreground font-medium">Regular Orders</span>
-                  <span className="font-bold text-lg bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
-                    {summary.regularOrders || 0}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center p-3 rounded-lg bg-gradient-to-r from-teal-500/10 to-cyan-500/10 border border-teal-500/20">
-                  <span className="text-muted-foreground font-medium">Custom Orders</span>
-                  <span className="font-bold text-lg bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">
-                    {summary.customOrders || 0}
-                  </span>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="flex flex-col p-3 rounded-lg bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/20">
+                    <span className="text-muted-foreground font-medium text-sm">Regular Orders</span>
+                    <span className="font-bold text-lg bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
+                      {summary.regularOrders || 0}
+                    </span>
+                  </div>
+                  <div className="flex flex-col p-3 rounded-lg bg-gradient-to-r from-teal-500/10 to-cyan-500/10 border border-teal-500/20">
+                    <span className="text-muted-foreground font-medium text-sm">Custom Orders</span>
+                    <span className="font-bold text-lg bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">
+                      {summary.customOrders || 0}
+                    </span>
+                  </div>
                 </div>
                 <div className="pt-2 border-t">
                   <div className="flex justify-between">

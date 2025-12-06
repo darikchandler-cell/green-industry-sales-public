@@ -3,8 +3,20 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { TrendingUp, Calendar, DollarSign, MousePointerClick, Eye, Target } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import type { GoogleAdsSpend, Store } from '@/lib/types';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
+import { 
+  ComposedChart, 
+  Line, 
+  Bar, 
+  XAxis, 
+  YAxis, 
+  CartesianGrid, 
+  Tooltip, 
+  Legend, 
+  ResponsiveContainer 
+} from 'recharts';
 
 interface APIResponse<T> {
   success: boolean;
@@ -28,6 +40,25 @@ async function fetchAdSpend(params: {
   const result: APIResponse<GoogleAdsSpend[]> = await response.json();
   if (!result.success || !result.data) {
     throw new Error(result.error || 'Failed to fetch ad spend data');
+  }
+  return result.data;
+}
+
+async function fetchSalesTrends(params: {
+  from: string;
+  to: string;
+  storeId?: number;
+}): Promise<Array<{ period: string; revenue: number; orders: number }>> {
+  const searchParams = new URLSearchParams();
+  searchParams.set('from', params.from);
+  searchParams.set('to', params.to);
+  searchParams.set('granularity', 'day');
+  if (params.storeId) searchParams.set('storeId', params.storeId.toString());
+
+  const response = await fetch(`/api/metrics/trends?${searchParams.toString()}`);
+  const result: APIResponse<Array<{ period: string; revenue: number; orders: number }>> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch sales trends');
   }
   return result.data;
 }
@@ -98,6 +129,23 @@ export function GoogleAdsSpendClient() {
     enabled: true,
   });
 
+  // Fetch sales trends to compare
+  const { data: salesData, isLoading: salesLoading } = useQuery({
+    queryKey: [
+      'sales-trends',
+      selectedStoreId,
+      dateRange.from,
+      dateRange.to,
+    ],
+    queryFn: () =>
+      fetchSalesTrends({
+        from: dateRange.from,
+        to: dateRange.to,
+        storeId: selectedStoreId ? Number(selectedStoreId) : undefined,
+      }),
+    enabled: true,
+  });
+
   // Calculate totals
   const totals = spendData?.reduce(
     (acc, item) => ({
@@ -116,11 +164,37 @@ export function GoogleAdsSpendClient() {
   const avgConversionRate =
     totals.clicks > 0 ? (totals.conversions / totals.clicks) * 100 : 0;
 
+  // Merge data for chart
+  const chartData = (() => {
+    const dataMap = new Map<string, { date: string; spend: number; revenue: number }>();
+    
+    // Initialize map with all dates in range? 
+    // For simplicity, we'll just use the dates returned from APIs.
+    
+    spendData?.forEach(item => {
+      const date = format(parseISO(item.date), 'yyyy-MM-dd');
+      if (!dataMap.has(date)) {
+        dataMap.set(date, { date, spend: 0, revenue: 0 });
+      }
+      dataMap.get(date)!.spend += item.spend;
+    });
+
+    salesData?.forEach(item => {
+      const date = format(parseISO(item.period), 'yyyy-MM-dd');
+      if (!dataMap.has(date)) {
+        dataMap.set(date, { date, spend: 0, revenue: 0 });
+      }
+      dataMap.get(date)!.revenue += item.revenue;
+    });
+
+    return Array.from(dataMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+  })();
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[27px] font-bold flex items-center gap-2">
+          <h1 className="text-[24px] font-bold flex items-center gap-2">
             <TrendingUp className="h-8 w-8" />
             Google Ads Spend Tracking
           </h1>
@@ -169,6 +243,7 @@ export function GoogleAdsSpendClient() {
               value={dateRange.from}
               onChange={(e) => setDateRange({ ...dateRange, from: e.target.value })}
               className="w-full px-3 py-2 border rounded-md bg-background"
+              disabled={spendLoading || salesLoading}
             />
           </div>
           <div>
@@ -178,8 +253,36 @@ export function GoogleAdsSpendClient() {
               value={dateRange.to}
               onChange={(e) => setDateRange({ ...dateRange, to: e.target.value })}
               className="w-full px-3 py-2 border rounded-md bg-background"
+              disabled={spendLoading || salesLoading}
             />
           </div>
+        </div>
+      </div>
+
+      {/* Spend vs Revenue Chart */}
+      <div className="bg-card border border-border rounded-lg p-6">
+        <h2 className="text-lg font-semibold mb-4">Ad Spend vs. Revenue</h2>
+        <div className="h-[400px] w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
+              <XAxis 
+                dataKey="date" 
+                tickFormatter={(str) => format(parseISO(str), 'MMM dd')}
+                className="text-xs"
+              />
+              <YAxis yAxisId="left" orientation="left" stroke="#8884d8" />
+              <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" />
+              <Tooltip 
+                formatter={(value: number) => formatCurrency(value)}
+                labelFormatter={(label) => format(parseISO(label), 'MMM dd, yyyy')}
+                contentStyle={{ backgroundColor: 'var(--card)', borderColor: 'var(--border)', color: 'var(--foreground)' }}
+              />
+              <Legend />
+              <Bar yAxisId="left" dataKey="revenue" name="Revenue" fill="#82ca9d" radius={[4, 4, 0, 0]} />
+              <Line yAxisId="right" type="monotone" dataKey="spend" name="Ad Spend" stroke="#8884d8" strokeWidth={2} dot={false} />
+            </ComposedChart>
+          </ResponsiveContainer>
         </div>
       </div>
 
@@ -244,7 +347,7 @@ export function GoogleAdsSpendClient() {
         </div>
         <div className="overflow-x-auto">
           {spendLoading ? (
-            <div className="p-8 text-center text-muted-foreground">Loading...</div>
+            <LoadingSpinner centered={false} className="p-8" text="Loading data..." />
           ) : spendData && spendData.length > 0 ? (
             <table className="w-full">
               <thead className="bg-muted">
@@ -298,4 +401,3 @@ export function GoogleAdsSpendClient() {
     </div>
   );
 }
-

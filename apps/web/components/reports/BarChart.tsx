@@ -20,6 +20,8 @@ interface BarChartProps {
   loading?: boolean;
 }
 
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+
 export function BarChart({ data, xAxis, yAxis, title, loading }: BarChartProps) {
   if (loading || !data || data.length === 0) {
     return (
@@ -29,7 +31,7 @@ export function BarChart({ data, xAxis, yAxis, title, loading }: BarChartProps) 
         </CardHeader>
         <CardContent>
           <div className="h-[400px] flex items-center justify-center text-muted-foreground">
-            {loading ? 'Loading...' : 'No data available'}
+            {loading ? <LoadingSpinner centered={false} /> : 'No data available'}
           </div>
         </CardContent>
       </Card>

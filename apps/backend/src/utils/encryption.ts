@@ -23,9 +23,13 @@ async function getEncryptionKey(): Promise<Buffer> {
   
   if (!keyString) {
     // In production, this should always be set
-    // For development, we'll derive from a default (NOT SECURE FOR PRODUCTION)
+    // However, if we throw errors, we crash the endpoint.
+    // If the env var is missing in prod, it's a configuration error.
     if (process.env.NODE_ENV === 'production') {
-      throw new Error('CREDENTIALS_ENCRYPTION_KEY environment variable is required in production');
+        // Log the error but maybe fallback to a consistent key derived from something else to avoid total crash?
+        // No, security first. If key is missing, we can't decrypt.
+      console.error('CRITICAL: CREDENTIALS_ENCRYPTION_KEY is missing in production!');
+      throw new Error('Server configuration error: Encryption key missing');
     }
     // Development fallback - DO NOT USE IN PRODUCTION
     const defaultKey = 'dev-key-change-in-production-' + (process.env.NEON_DATABASE_URL || 'default');
@@ -72,23 +76,33 @@ export async function encrypt(plaintext: string): Promise<string> {
  * Expects base64-encoded string: iv:encrypted_data:auth_tag
  */
 export async function decrypt(encryptedBase64: string): Promise<string> {
-  const key = await getEncryptionKey();
-  const combined = Buffer.from(encryptedBase64, 'base64');
-  
-  // Extract components
-  const iv = combined.subarray(0, IV_LENGTH);
-  const authTag = combined.subarray(combined.length - AUTH_TAG_LENGTH);
-  const encrypted = combined.subarray(IV_LENGTH, combined.length - AUTH_TAG_LENGTH);
-  
-  const decipher = createDecipheriv(ALGORITHM, key, iv);
-  decipher.setAuthTag(authTag);
-  
-  const decrypted = Buffer.concat([
-    decipher.update(encrypted),
-    decipher.final(),
-  ]);
-  
-  return decrypted.toString('utf8');
+  try {
+    const key = await getEncryptionKey();
+    const combined = Buffer.from(encryptedBase64, 'base64');
+    
+    // Validate length
+    if (combined.length < IV_LENGTH + AUTH_TAG_LENGTH) {
+        throw new Error('Invalid encrypted data length');
+    }
+
+    // Extract components
+    const iv = combined.subarray(0, IV_LENGTH);
+    const authTag = combined.subarray(combined.length - AUTH_TAG_LENGTH);
+    const encrypted = combined.subarray(IV_LENGTH, combined.length - AUTH_TAG_LENGTH);
+    
+    const decipher = createDecipheriv(ALGORITHM, key, iv);
+    decipher.setAuthTag(authTag);
+    
+    const decrypted = Buffer.concat([
+      decipher.update(encrypted),
+      decipher.final(),
+    ]);
+    
+    return decrypted.toString('utf8');
+  } catch (error) {
+    console.error('Decryption failed:', error);
+    throw new Error('Failed to decrypt credentials. The encryption key may have changed or the data is corrupt.');
+  }
 }
 
 /**
@@ -106,4 +120,3 @@ export async function decryptCredentials(encryptedData: string): Promise<Record<
   const json = await decrypt(encryptedData);
   return JSON.parse(json);
 }
-

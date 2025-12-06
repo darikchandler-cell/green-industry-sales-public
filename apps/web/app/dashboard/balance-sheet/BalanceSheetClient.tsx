@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { Badge } from '@/components/ui/badge';
-import { Skeleton } from '@/components/ui/skeleton';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { format, subDays, startOfToday } from 'date-fns';
 import {
   TrendingUp,
@@ -127,11 +127,7 @@ export function BalanceSheetClient() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
-        <Skeleton className="h-32 w-full" />
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-64 w-full" />
-      </div>
+      <LoadingSpinner text="Loading balance sheet..." />
     );
   }
 
@@ -149,7 +145,7 @@ export function BalanceSheetClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[27px] font-bold flex items-center gap-2">
+          <h1 className="text-[24px] font-bold flex items-center gap-2">
             <BarChart3 className="h-8 w-8" />
             Balance Sheet & ROI
           </h1>

@@ -325,7 +325,7 @@ export function ReportsClient() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+        <h2 className="text-[24px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
           Business Reports
         </h2>
       </div>

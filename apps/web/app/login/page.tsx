@@ -184,6 +184,10 @@ function LoginForm() {
   );
 }
 
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+
+// ... imports ...
+
 export default function LoginPage() {
   return (
     <Suspense fallback={
@@ -201,7 +205,7 @@ export default function LoginPage() {
             <h1 className="text-3xl font-logo font-bold mb-2 text-center bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
               Revnitic Light
             </h1>
-            <p className="text-sm text-muted-foreground text-center">Loading...</p>
+            <LoadingSpinner centered={false} text="Loading..." className="mt-4" />
           </div>
         </div>
       </div>

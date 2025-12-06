@@ -19,6 +19,8 @@ interface ProfitabilityChartProps {
   loading?: boolean;
 }
 
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+
 export function ProfitabilityChart({ data, loading }: ProfitabilityChartProps) {
   if (loading || !data || data.length === 0) {
     return (
@@ -28,7 +30,7 @@ export function ProfitabilityChart({ data, loading }: ProfitabilityChartProps) {
         </CardHeader>
         <CardContent>
           <div className="h-[300px] flex items-center justify-center text-muted-foreground">
-            {loading ? 'Loading...' : 'No data available'}
+            {loading ? <LoadingSpinner centered={false} /> : 'No data available'}
           </div>
         </CardContent>
       </Card>

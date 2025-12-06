@@ -171,7 +171,7 @@ export function CustomerDetailClient({ customerId }: { customerId: number }) {
           </Button>
         </Link>
         <div>
-          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h2 className="text-[24px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             <CopyableText value={customer?.name || customer?.email || null}>
               {customer?.name ? toTitleCase(customer.name) : customer?.email || `Customer #${customerId}`}
             </CopyableText>

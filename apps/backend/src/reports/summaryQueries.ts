@@ -433,13 +433,11 @@ export async function getSalesByBrand(dateRange: DateRange): Promise<BrandSalesM
       SUM(oi.line_total) - SUM(
         COALESCE(
           (
-            SELECT sph.cost_of_goods
-            FROM sku_price_history sph
-            WHERE sph.normalized_sku = oi.normalized_sku
-              AND sph.effective_from <= o.placed_at
-              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-            ORDER BY sph.effective_from DESC
-            LIMIT 1
+            SELECT MIN(sp.cogs_price)
+            FROM sku_pricing sp
+            WHERE sp.normalized_sku = oi.normalized_sku
+              AND sp.effective_from <= o.placed_at
+              AND (sp.effective_to IS NULL OR sp.effective_to > o.placed_at)
           ),
           0
         ) * oi.quantity
@@ -498,13 +496,11 @@ export async function getSalesByCategory(dateRange: DateRange): Promise<Category
       SUM(oi.line_total) - SUM(
         COALESCE(
           (
-            SELECT sph.cost_of_goods
-            FROM sku_price_history sph
-            WHERE sph.normalized_sku = oi.normalized_sku
-              AND sph.effective_from <= o.placed_at
-              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-            ORDER BY sph.effective_from DESC
-            LIMIT 1
+            SELECT MIN(sp.cogs_price)
+            FROM sku_pricing sp
+            WHERE sp.normalized_sku = oi.normalized_sku
+              AND sp.effective_from <= o.placed_at
+              AND (sp.effective_to IS NULL OR sp.effective_to > o.placed_at)
           ),
           0
         ) * oi.quantity
@@ -563,13 +559,11 @@ export async function getTopBrands(dateRange: DateRange, limit: number = 10): Pr
       SUM(oi.line_total) - SUM(
         COALESCE(
           (
-            SELECT sph.cost_of_goods
-            FROM sku_price_history sph
-            WHERE sph.normalized_sku = oi.normalized_sku
-              AND sph.effective_from <= o.placed_at
-              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-            ORDER BY sph.effective_from DESC
-            LIMIT 1
+            SELECT MIN(sp.cogs_price)
+            FROM sku_pricing sp
+            WHERE sp.normalized_sku = oi.normalized_sku
+              AND sp.effective_from <= o.placed_at
+              AND (sp.effective_to IS NULL OR sp.effective_to > o.placed_at)
           ),
           0
         ) * oi.quantity
@@ -629,13 +623,11 @@ export async function getTopCategories(dateRange: DateRange, limit: number = 10)
       SUM(oi.line_total) - SUM(
         COALESCE(
           (
-            SELECT sph.cost_of_goods
-            FROM sku_price_history sph
-            WHERE sph.normalized_sku = oi.normalized_sku
-              AND sph.effective_from <= o.placed_at
-              AND (sph.effective_to IS NULL OR sph.effective_to > o.placed_at)
-            ORDER BY sph.effective_from DESC
-            LIMIT 1
+            SELECT MIN(sp.cogs_price)
+            FROM sku_pricing sp
+            WHERE sp.normalized_sku = oi.normalized_sku
+              AND sp.effective_from <= o.placed_at
+              AND (sp.effective_to IS NULL OR sp.effective_to > o.placed_at)
           ),
           0
         ) * oi.quantity

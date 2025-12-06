@@ -112,15 +112,15 @@ export function ExecutiveInsights({
       {/* CEO Perspective */}
       <Card className="border-0 shadow-lg">
         <CardHeader>
-          <CardTitle className="text-xl font-semibold flex items-center gap-2">
-            <Building2 className="h-6 w-6 text-blue-600" />
-            CEO Perspective - Business Health & Growth
-          </CardTitle>
+        <CardTitle className="text-lg font-semibold flex items-center gap-2">
+          <Building2 className="h-6 w-6 text-blue-600" />
+          Business Health & Growth
+        </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-4 grid-cols-2">
             {businessHealthScore !== undefined && (
-              <div className="p-4 rounded-lg bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-200 dark:border-blue-800">
+              <div className="col-span-full p-4 rounded-lg bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-200 dark:border-blue-800">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-medium text-muted-foreground">Business Health Score</span>
                   {getHealthBadge(businessHealthScore)}
@@ -134,172 +134,176 @@ export function ExecutiveInsights({
               </div>
             )}
             
-            {revenueGrowth !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">Revenue Growth</span>
-                  {revenueGrowth >= 0 ? (
-                    <TrendingUp className="h-4 w-4 text-green-600" />
-                  ) : (
-                    <TrendingDown className="h-4 w-4 text-red-600" />
-                  )}
-                </div>
-                <div className={`text-2xl font-bold ${revenueGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {formatPercent(revenueGrowth)}
-                </div>
-              </div>
-            )}
-            
-            {profitGrowth !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">Profit Growth</span>
-                  {profitGrowth >= 0 ? (
-                    <TrendingUp className="h-4 w-4 text-green-600" />
-                  ) : (
-                    <TrendingDown className="h-4 w-4 text-red-600" />
-                  )}
-                </div>
-                <div className={`text-2xl font-bold ${profitGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {formatPercent(profitGrowth)}
-                </div>
-              </div>
-            )}
-            
-            {orderGrowth !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">Order Growth</span>
-                  {orderGrowth >= 0 ? (
-                    <ArrowUpRight className="h-4 w-4 text-green-600" />
-                  ) : (
-                    <ArrowDownRight className="h-4 w-4 text-red-600" />
-                  )}
-                </div>
-                <div className={`text-2xl font-bold ${orderGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {formatPercent(orderGrowth)}
-                </div>
-              </div>
-            )}
-            
-            {revenuePerOrder !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">Revenue per Order</span>
-                  <Target className="h-4 w-4 text-blue-600" />
-                </div>
-                <div className="text-2xl font-bold">{formatCurrency(revenuePerOrder)}</div>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* CFO Perspective */}
-      <Card className="border-0 shadow-lg">
-        <CardHeader>
-          <CardTitle className="text-xl font-semibold flex items-center gap-2">
-            <DollarSign className="h-6 w-6 text-green-600" />
-            CFO Perspective - Financial Performance
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {netProfit !== undefined && (
-              <div className="p-4 rounded-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border border-green-200 dark:border-green-800">
-                <div className="text-sm font-medium text-muted-foreground mb-2">Net Profit</div>
-                <div className={`text-2xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {formatCurrency(netProfit)}
-                </div>
-                {netProfitPercent !== undefined && (
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {netProfitPercent.toFixed(1)}% of revenue
+            <div className="col-span-full grid gap-4 grid-cols-2">
+              {revenueGrowth !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-muted-foreground">Revenue Growth</span>
+                    {revenueGrowth >= 0 ? (
+                      <TrendingUp className="h-4 w-4 text-green-600" />
+                    ) : (
+                      <TrendingDown className="h-4 w-4 text-red-600" />
+                    )}
                   </div>
-                )}
-              </div>
-            )}
-            
-            {totalExpenses !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="text-sm font-medium text-muted-foreground mb-2">Total Expenses</div>
-                <div className="text-2xl font-bold text-red-600">{formatCurrency(totalExpenses)}</div>
-              </div>
-            )}
-            
-            {expenseRatio !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="text-sm font-medium text-muted-foreground mb-2">Expense Ratio</div>
-                <div className="text-2xl font-bold">{expenseRatio.toFixed(1)}%</div>
-                <p className="text-xs text-muted-foreground mt-1">Expenses as % of revenue</p>
-              </div>
-            )}
-            
-            {cashFlow !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="text-sm font-medium text-muted-foreground mb-2">Cash Flow</div>
-                <div className={`text-2xl font-bold ${cashFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {formatCurrency(cashFlow)}
+                  <div className={`text-2xl font-bold ${revenueGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {formatPercent(revenueGrowth)}
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+              
+              {profitGrowth !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-muted-foreground">Profit Growth</span>
+                    {profitGrowth >= 0 ? (
+                      <TrendingUp className="h-4 w-4 text-green-600" />
+                    ) : (
+                      <TrendingDown className="h-4 w-4 text-red-600" />
+                    )}
+                  </div>
+                  <div className={`text-2xl font-bold ${profitGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {formatPercent(profitGrowth)}
+                  </div>
+                </div>
+              )}
+              
+              {orderGrowth !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-muted-foreground">Order Growth</span>
+                    {orderGrowth >= 0 ? (
+                      <ArrowUpRight className="h-4 w-4 text-green-600" />
+                    ) : (
+                      <ArrowDownRight className="h-4 w-4 text-red-600" />
+                    )}
+                  </div>
+                  <div className={`text-2xl font-bold ${orderGrowth >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {formatPercent(orderGrowth)}
+                  </div>
+                </div>
+              )}
+              
+              {revenuePerOrder !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-sm font-medium text-muted-foreground">Revenue per Order</span>
+                    <Target className="h-4 w-4 text-blue-600" />
+                  </div>
+                  <div className="text-2xl font-bold">{formatCurrency(revenuePerOrder)}</div>
+                </div>
+              )}
+            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* COO Perspective */}
-      <Card className="border-0 shadow-lg">
-        <CardHeader>
-          <CardTitle className="text-xl font-semibold flex items-center gap-2">
-            <Activity className="h-6 w-6 text-orange-600" />
-            COO Perspective - Operational Efficiency
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            {avgOrderValue !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="text-sm font-medium text-muted-foreground mb-2">Avg Order Value</div>
-                <div className="text-2xl font-bold">{formatCurrency(avgOrderValue)}</div>
-              </div>
-            )}
-            
-            {ordersPerDay !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="text-sm font-medium text-muted-foreground mb-2">Orders per Day</div>
-                <div className="text-2xl font-bold">{ordersPerDay.toFixed(1)}</div>
-              </div>
-            )}
-            
-            {shippingEfficiency !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="text-sm font-medium text-muted-foreground mb-2">Shipping Efficiency</div>
-                <div className="text-2xl font-bold">{shippingEfficiency.toFixed(1)}%</div>
-                <p className="text-xs text-muted-foreground mt-1">Shipping profit margin</p>
-              </div>
-            )}
-            
-            {returnRate !== undefined && (
-              <div className="p-4 rounded-lg border">
-                <div className="text-sm font-medium text-muted-foreground mb-2">Return Rate</div>
-                <div className={`text-2xl font-bold ${returnRate < 5 ? 'text-green-600' : returnRate < 10 ? 'text-yellow-600' : 'text-red-600'}`}>
-                  {returnRate.toFixed(1)}%
+      <div className="grid gap-6 md:grid-cols-2">
+        {/* COO Perspective */}
+        <Card className="border-0 shadow-lg">
+          <CardHeader>
+            <CardTitle className="text-lg font-semibold flex items-center gap-2">
+              <Activity className="h-6 w-6 text-orange-600" />
+              Operational Efficiency
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 grid-cols-2">
+              {avgOrderValue !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm font-medium text-muted-foreground mb-2">Avg Order Value</div>
+                  <div className="text-2xl font-bold">{formatCurrency(avgOrderValue)}</div>
                 </div>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+              )}
+              
+              {ordersPerDay !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm font-medium text-muted-foreground mb-2">Orders per Day</div>
+                  <div className="text-2xl font-bold">{ordersPerDay.toFixed(1)}</div>
+                </div>
+              )}
+              
+              {shippingEfficiency !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm font-medium text-muted-foreground mb-2">Shipping Efficiency</div>
+                  <div className="text-2xl font-bold">{shippingEfficiency.toFixed(1)}%</div>
+                  <p className="text-xs text-muted-foreground mt-1">Shipping profit margin</p>
+                </div>
+              )}
+              
+              {returnRate !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm font-medium text-muted-foreground mb-2">Return Rate</div>
+                  <div className={`text-2xl font-bold ${returnRate < 5 ? 'text-green-600' : returnRate < 10 ? 'text-yellow-600' : 'text-red-600'}`}>
+                    {returnRate.toFixed(1)}%
+                  </div>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* CFO Perspective */}
+        <Card className="border-0 shadow-lg">
+          <CardHeader>
+          <CardTitle className="text-lg font-semibold flex items-center gap-2">
+            <DollarSign className="h-6 w-6 text-green-600" />
+            Financial Performance
+          </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-4 grid-cols-2">
+              {netProfit !== undefined && (
+                <div className="p-4 rounded-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20 border border-green-200 dark:border-green-800">
+                  <div className="text-sm font-medium text-muted-foreground mb-2">Net Profit</div>
+                  <div className={`text-2xl font-bold ${netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {formatCurrency(netProfit)}
+                  </div>
+                  {netProfitPercent !== undefined && (
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {netProfitPercent.toFixed(1)}% of revenue
+                    </div>
+                  )}
+                </div>
+              )}
+              
+              {totalExpenses !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm font-medium text-muted-foreground mb-2">Total Expenses</div>
+                  <div className="text-2xl font-bold text-red-600">{formatCurrency(totalExpenses)}</div>
+                </div>
+              )}
+              
+              {expenseRatio !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm font-medium text-muted-foreground mb-2">Expense Ratio</div>
+                  <div className="text-2xl font-bold">{expenseRatio.toFixed(1)}%</div>
+                  <p className="text-xs text-muted-foreground mt-1">Expenses as % of revenue</p>
+                </div>
+              )}
+              
+              {cashFlow !== undefined && (
+                <div className="p-4 rounded-lg border">
+                  <div className="text-sm font-medium text-muted-foreground mb-2">Cash Flow</div>
+                  <div className={`text-2xl font-bold ${cashFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {formatCurrency(cashFlow)}
+                  </div>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
 
       {/* CMO Perspective */}
       <Card className="border-0 shadow-lg">
         <CardHeader>
-          <CardTitle className="text-xl font-semibold flex items-center gap-2">
+        <CardTitle className="text-lg font-semibold flex items-center gap-2">
             <Megaphone className="h-6 w-6 text-purple-600" />
-            CMO Perspective - Marketing & Customer Metrics
+            Marketing & Customer Metrics
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 grid-cols-2">
             {roas !== undefined && roas > 0 && (
               <div className="p-4 rounded-lg bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-950/20 dark:to-pink-950/20 border border-purple-200 dark:border-purple-800">
                 <div className="text-sm font-medium text-muted-foreground mb-2">ROAS</div>

@@ -306,7 +306,7 @@ export function ReportBuilderClient({ initialReportId }: ReportBuilderClientProp
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[27px] font-bold">Custom Report Builder</h1>
+          <h1 className="text-[24px] font-bold">Custom Report Builder</h1>
         </div>
         <div className="flex gap-2">
           <Button

@@ -73,57 +73,69 @@ export function ExpenseBreakdownChart({
 
   const chartData = data.map(item => ({
     ...item,
-    percent: ((item.value / total) * 100).toFixed(1),
+    percentage: ((item.value / total) * 100).toFixed(1),
   }));
 
   return (
     <Card className="border-0 shadow-lg">
-      <CardHeader>
+      <CardHeader className="pb-2">
         <CardTitle className="text-lg font-semibold">Expense Breakdown</CardTitle>
       </CardHeader>
       <CardContent>
-        <ResponsiveContainer width="100%" height={300}>
-          <PieChart>
-            <Pie
-              data={chartData}
-              cx="50%"
-              cy="50%"
-              labelLine={false}
-              label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(1)}%`}
-              outerRadius={80}
-              fill="#8884d8"
-              dataKey="value"
-            >
-              {chartData.map((entry, index) => (
-                <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-              ))}
-            </Pie>
-            <Tooltip
-              formatter={(value: number) => `$${value.toLocaleString()}`}
-              contentStyle={{
-                backgroundColor: 'hsl(var(--card))',
-                border: '1px solid hsl(var(--border))',
-                borderRadius: '0.5rem',
-              }}
-            />
-            <Legend />
-          </PieChart>
-        </ResponsiveContainer>
-        <div className="mt-4 grid grid-cols-2 gap-2 text-sm">
-          {chartData.map((item, index) => (
-            <div key={item.name} className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div
-                  className="w-3 h-3 rounded"
-                  style={{ backgroundColor: COLORS[index % COLORS.length] }}
+        <div className="flex flex-col md:flex-row items-center md:items-center gap-0">
+          <div className="flex-1 w-full h-[300px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  label={({ cx, cy, midAngle, innerRadius, outerRadius, percent }) => {
+                    const RADIAN = Math.PI / 180;
+                    const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
+                    const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                    const y = cy + radius * Math.sin(-midAngle * RADIAN);
+                    return null; // Don't show labels on the pie itself if we have a detailed key
+                  }}
+                  outerRadius={100}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  formatter={(value: number) => `$${value.toLocaleString()}`}
+                  contentStyle={{
+                    backgroundColor: 'hsl(var(--card))',
+                    border: '1px solid hsl(var(--border))',
+                    borderRadius: '0.5rem',
+                  }}
                 />
-                <span className="text-muted-foreground">{item.name}</span>
-              </div>
-              <span className="font-medium">
-                ${item.value.toLocaleString()} ({item.percent}%)
-              </span>
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="flex-1 w-full pt-4 md:pt-0">
+            <div className="grid grid-cols-1 gap-2 text-sm">
+              {chartData.map((item, index) => (
+                <div key={item.name} className="flex items-center justify-between p-2 rounded-lg hover:bg-muted/50 transition-colors">
+                  <div className="flex items-center gap-2">
+                    <div
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                    />
+                    <span className="text-muted-foreground">{item.name}</span>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-medium">${item.value.toLocaleString()}</div>
+                    <div className="text-xs text-muted-foreground">({item.percentage}%)</div>
+                  </div>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
       </CardContent>
     </Card>

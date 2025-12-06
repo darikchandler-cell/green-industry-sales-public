@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, Plus, Trash2, Store as StoreIcon } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { toast } from 'sonner';
 import type { Store } from '@/lib/types';
 import type { ShippoStoreAssociation } from '@/lib/types';
@@ -131,6 +132,7 @@ export function StoreAssociationsManager({
           <button
             onClick={onClose}
             className="text-muted-foreground hover:text-foreground transition-colors"
+            aria-label="Close"
           >
             <X className="h-5 w-5" />
           </button>
@@ -146,6 +148,7 @@ export function StoreAssociationsManager({
                 onChange={(e) => setSelectedStoreId(e.target.value ? parseInt(e.target.value) : '')}
                 className="flex-1 px-3 py-2 border rounded-md bg-background"
                 disabled={availableStores.length === 0 || createMutation.isPending}
+                aria-label="Select store to associate"
               >
                 <option value="">Select a store...</option>
                 {availableStores.map((store) => (
@@ -174,7 +177,7 @@ export function StoreAssociationsManager({
           <div className="space-y-3">
             <h3 className="text-sm font-semibold">Associated Stores</h3>
             {associationsLoading ? (
-              <div className="text-sm text-muted-foreground">Loading...</div>
+              <LoadingSpinner centered={false} size={24} text="Loading..." />
             ) : associations && associations.length > 0 ? (
               <div className="space-y-2">
                 {associations.map((assoc) => {

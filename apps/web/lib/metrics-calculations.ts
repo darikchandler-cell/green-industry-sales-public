@@ -91,10 +91,10 @@ export async function calculateCOGSAndGrossProfit(
     `SELECT
       COALESCE(SUM(oi.line_total), 0) as revenue,
       COALESCE(SUM(
-        get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
+        get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at) * oi.quantity
       ), 0) as cogs,
       COALESCE(SUM(oi.line_total) - SUM(
-        get_lowest_cogs_from_history(oi.normalized_sku, o.placed_at) * oi.quantity
+        get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at) * oi.quantity
       ), 0) as gross_profit
     FROM orders o
     INNER JOIN order_items oi ON oi.order_id = o.id

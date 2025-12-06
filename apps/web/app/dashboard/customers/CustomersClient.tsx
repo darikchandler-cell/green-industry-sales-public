@@ -303,7 +303,7 @@ export function CustomersClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-[27px] font-bold tracking-tight">Customers</h2>
+          <h2 className="text-[24px] font-bold tracking-tight">Customers</h2>
         </div>
         <div className="flex items-center gap-2">
           <Button 

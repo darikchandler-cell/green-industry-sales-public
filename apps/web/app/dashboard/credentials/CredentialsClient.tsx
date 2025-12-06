@@ -24,8 +24,10 @@ import {
   TrendingUp,
   Link2,
   Bot,
+  ExternalLink,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Select } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { StoreAssociationsManager } from '@/components/google-ads/StoreAssociationsManager';
@@ -1284,16 +1286,14 @@ export function CredentialsClient() {
 
   if (isLoading) {
     return (
-      <div className="flex items-center justify-center h-64">
-        <div className="text-muted-foreground">Loading credentials...</div>
-      </div>
+      <LoadingSpinner text="Loading credentials..." />
     );
   }
 
   if (credentialsError) {
     return (
-      <div className="flex flex-col items-center justify-center h-64 space-y-4">
-        <div className="text-destructive font-medium">Failed to load credentials</div>
+      <div className="flex flex-col items-center justify-center min-h-[70vh] space-y-4 p-8">
+        <div className="text-destructive font-medium text-lg">Failed to load credentials</div>
         <div className="text-sm text-muted-foreground">
           {credentialsError instanceof Error ? credentialsError.message : 'Unknown error'}
         </div>
@@ -1311,7 +1311,7 @@ export function CredentialsClient() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-[27px] font-bold">Credentials</h1>
+          <h1 className="text-[24px] font-bold">Credentials</h1>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -1630,7 +1630,32 @@ export function CredentialsClient() {
                       <p className="text-sm text-muted-foreground">Code: {cred.code}</p>
                       {cred.metadata && (
                         <p className="text-xs text-muted-foreground mt-1">
-                          {((cred.metadata as any)?.baseUrl || (cred.metadata as any)?.shop || '') as string}
+                          {(() => {
+                            let value = ((cred.metadata as any)?.baseUrl || (cred.metadata as any)?.shop || '') as string;
+                            if (!value) return null;
+                            
+                            value = value.trim();
+                            
+                            const isUrl = value.startsWith('http://') || value.startsWith('https://');
+                            const isDomain = !isUrl && value.includes('.') && !value.includes(' ');
+                            
+                            if (isUrl || isDomain) {
+                              const href = isUrl ? value : `https://${value}`;
+                              return (
+                                <a 
+                                  href={href} 
+                                  target="_blank" 
+                                  rel="noopener noreferrer"
+                                  className="hover:underline hover:text-primary transition-colors inline-flex items-center gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {value}
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              );
+                            }
+                            return value;
+                          })()}
                         </p>
                       )}
                       {cred.decryptionError && (
@@ -1648,6 +1673,31 @@ export function CredentialsClient() {
                       )}
                     </div>
                     <div className="flex items-center gap-2">
+                      {(() => {
+                        let value = ((cred.metadata as any)?.baseUrl || (cred.metadata as any)?.shop || '') as string;
+                        if (!value) return null;
+                        
+                        value = value.trim();
+                        
+                        const isUrl = value.startsWith('http://') || value.startsWith('https://');
+                        const isDomain = !isUrl && value.includes('.') && !value.includes(' ');
+                        
+                        if (isUrl || isDomain) {
+                          const href = isUrl ? value : `https://${value}`;
+                          return (
+                            <a
+                              href={href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-2 text-muted-foreground hover:text-foreground transition-colors"
+                              title="Open in browser"
+                            >
+                              <ExternalLink className="h-4 w-4" />
+                            </a>
+                          );
+                        }
+                        return null;
+                      })()}
                       {(cred.providerType === 'google-ads' || cred.providerType === 'shippo') && (
                         <button
                           onClick={() => setStoreAssociationsOpen(cred.id)}

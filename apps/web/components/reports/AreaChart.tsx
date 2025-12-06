@@ -20,6 +20,8 @@ interface AreaChartProps {
   loading?: boolean;
 }
 
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
+
 const COLORS = ['#8b5cf6', '#3b82f6', '#ec4899', '#10b981', '#f59e0b', '#ef4444'];
 
 export function AreaChart({ data, xAxis, yAxis, title, loading }: AreaChartProps) {
@@ -31,7 +33,7 @@ export function AreaChart({ data, xAxis, yAxis, title, loading }: AreaChartProps
         </CardHeader>
         <CardContent>
           <div className="h-[400px] flex items-center justify-center text-muted-foreground">
-            {loading ? 'Loading...' : 'No data available'}
+            {loading ? <LoadingSpinner centered={false} /> : 'No data available'}
           </div>
         </CardContent>
       </Card>

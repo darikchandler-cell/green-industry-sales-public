@@ -186,7 +186,7 @@ export function StoreDetailClient({ storeId }: { storeId: number }) {
             </Button>
           </Link>
           <div>
-            <h2 className="text-[27px] font-bold tracking-tight">
+            <h2 className="text-[24px] font-bold tracking-tight">
               {storeLoading ? <Skeleton className="h-8 w-48" /> : store?.name || 'Store Details'}
             </h2>
           </div>

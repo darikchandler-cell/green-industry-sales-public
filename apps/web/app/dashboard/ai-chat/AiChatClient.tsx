@@ -365,7 +365,7 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
     <div className={compact ? 'h-full flex flex-col' : 'space-y-6 h-[calc(100vh-8rem)] flex flex-col'}>
       {!compact && (
         <div>
-          <h2 className="text-[27px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+          <h2 className="text-[24px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
             AI Database Chat
           </h2>
         </div>

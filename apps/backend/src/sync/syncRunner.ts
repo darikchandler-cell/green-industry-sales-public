@@ -80,6 +80,19 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
       errors: string[];
     }> = [];
     
+    // Sync Google Ads Spend
+    let googleAdsSyncResults: any[] = [];
+    try {
+      log.info('Syncing Google Ads Spend');
+      const { syncGoogleAds } = await import('./syncGoogleAds.js');
+      googleAdsSyncResults = await syncGoogleAds(config);
+      log.info('Google Ads sync completed', { results: googleAdsSyncResults });
+    } catch (error) {
+       log.warn('Google Ads sync failed (non-critical)', { 
+          error: error instanceof Error ? error.message : String(error) 
+        });
+    }
+
     try {
       const credentials = await loadCredentialsFromDB();
       if (credentials.stripeStores.length > 0) {

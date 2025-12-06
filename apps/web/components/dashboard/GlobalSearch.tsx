@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
 import { Search, X, Loader2, Key } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
@@ -193,9 +194,7 @@ export function GlobalSearch() {
                   <p className="text-xs mt-2">Press ⌘K or Ctrl+K to open search</p>
                 </div>
               ) : isLoading ? (
-                <div className="p-8 text-center">
-                  <Loader2 className="h-6 w-6 animate-spin mx-auto text-muted-foreground" />
-                </div>
+                <LoadingSpinner centered={false} className="py-8" text="Searching..." />
               ) : totalResults === 0 ? (
                 <div className="p-8 text-center text-muted-foreground">
                   <p className="text-sm">No results found for &quot;{query}&quot;</p>

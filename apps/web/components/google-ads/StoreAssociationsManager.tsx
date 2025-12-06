@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { X, Plus, Trash2, Store as StoreIcon } from 'lucide-react';
+import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { toast } from 'sonner';
 import type { Store, GoogleAdsStoreAssociation } from '@/lib/types';
 
@@ -173,7 +174,7 @@ export function StoreAssociationsManager({
           <div className="space-y-3">
             <h3 className="text-sm font-semibold">Associated Stores</h3>
             {associationsLoading ? (
-              <div className="text-sm text-muted-foreground">Loading...</div>
+              <LoadingSpinner centered={false} size={24} text="Loading..." />
             ) : associations && associations.length > 0 ? (
               <div className="space-y-2">
                 {associations.map((assoc) => {
