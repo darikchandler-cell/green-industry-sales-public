@@ -26,6 +26,7 @@ const presets = [
   { label: 'Year to date', type: 'ytd', value: null },
   { label: 'Last year', type: 'years', value: 1 },
   { label: 'This year', type: 'year', value: null },
+  { label: 'All time', type: 'all-time', value: null },
 ];
 
 export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
@@ -48,6 +49,9 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
       fromDate = startOfYear(today);
     } else if (value === 'ytd') {
       fromDate = startOfYear(today);
+    } else if (value === 'all-time') {
+      // Set to a very early date to capture all historical data
+      fromDate = new Date(2000, 0, 1);
     } else if (value.startsWith('days:')) {
       const days = parseInt(value.split(':')[1]);
       fromDate = subDays(today, days);
@@ -101,7 +105,7 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
           <option value="">Custom</option>
           {presets.map((p) => {
             let value = '';
-            if (p.type === 'yesterday' || p.type === 'month' || p.type === 'quarter' || p.type === 'year' || p.type === 'ytd') {
+            if (p.type === 'yesterday' || p.type === 'month' || p.type === 'quarter' || p.type === 'year' || p.type === 'ytd' || p.type === 'all-time') {
               value = p.type;
             } else if (p.type === 'days') {
               value = `days:${p.value}`;

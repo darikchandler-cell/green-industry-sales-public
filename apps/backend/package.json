@@ -12,6 +12,7 @@
     "test:coverage": "jest --coverage",
     "sync:orders": "tsx src/sync/syncRunner.ts",
     "sync:historical": "tsx src/sync/historicalSyncRunner.ts",
+    "sync:historical:all": "tsx src/sync/historicalSyncAll.ts",
     "sync:shippo": "tsx src/sync/syncShippoRunner.ts",
     "sync:stripe": "tsx src/sync/syncStripeRunner.ts",
     "test:amazon": "tsx src/test-amazon-sync.ts",
