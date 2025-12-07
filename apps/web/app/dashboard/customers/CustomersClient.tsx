@@ -19,6 +19,99 @@ import { Multiselect } from '@/components/ui/multiselect';
 type SortField = 'name' | 'email' | 'phone' | 'city' | 'state' | 'country' | 'orders' | 'revenue';
 type SortDirection = 'asc' | 'desc';
 
+// Convert country name to ISO 3166-1 alpha-2 code
+function getCountryCode(country: string | null): string | null {
+  if (!country) return null;
+  
+  const normalized = country.trim().toUpperCase();
+  
+  // If already a 2-letter code, return it
+  if (normalized.length === 2 && /^[A-Z]{2}$/.test(normalized)) {
+    return normalized;
+  }
+  
+  // Common country name to ISO code mappings
+  const countryMap: Record<string, string> = {
+    'UNITED STATES': 'US',
+    'UNITED STATES OF AMERICA': 'US',
+    'USA': 'US',
+    'U.S.A.': 'US',
+    'U.S.': 'US',
+    'AMERICA': 'US',
+    'UNITED KINGDOM': 'GB',
+    'UK': 'GB',
+    'GREAT BRITAIN': 'GB',
+    'ENGLAND': 'GB',
+    'CANADA': 'CA',
+    'AUSTRALIA': 'AU',
+    'GERMANY': 'DE',
+    'DEUTSCHLAND': 'DE',
+    'FRANCE': 'FR',
+    'SPAIN': 'ES',
+    'ESPAÑA': 'ES',
+    'ITALY': 'IT',
+    'ITALIA': 'IT',
+    'NETHERLANDS': 'NL',
+    'HOLLAND': 'NL',
+    'BELGIUM': 'BE',
+    'SWITZERLAND': 'CH',
+    'AUSTRIA': 'AT',
+    'SWEDEN': 'SE',
+    'NORWAY': 'NO',
+    'DENMARK': 'DK',
+    'FINLAND': 'FI',
+    'IRELAND': 'IE',
+    'PORTUGAL': 'PT',
+    'POLAND': 'PL',
+    'CZECH REPUBLIC': 'CZ',
+    'CZECHIA': 'CZ',
+    'HUNGARY': 'HU',
+    'GREECE': 'GR',
+    'ROMANIA': 'RO',
+    'BULGARIA': 'BG',
+    'CROATIA': 'HR',
+    'SLOVAKIA': 'SK',
+    'SLOVENIA': 'SI',
+    'ESTONIA': 'EE',
+    'LATVIA': 'LV',
+    'LITHUANIA': 'LT',
+    'RUSSIA': 'RU',
+    'UKRAINE': 'UA',
+    'JAPAN': 'JP',
+    'CHINA': 'CN',
+    'SOUTH KOREA': 'KR',
+    'KOREA': 'KR',
+    'INDIA': 'IN',
+    'BRAZIL': 'BR',
+    'MEXICO': 'MX',
+    'ARGENTINA': 'AR',
+    'CHILE': 'CL',
+    'COLOMBIA': 'CO',
+    'PERU': 'PE',
+    'NEW ZEALAND': 'NZ',
+    'SOUTH AFRICA': 'ZA',
+    'NIGERIA': 'NG',
+    'KENYA': 'KE',
+    'EGYPT': 'EG',
+    'MOROCCO': 'MA',
+    'ISRAEL': 'IL',
+    'SAUDI ARABIA': 'SA',
+    'UAE': 'AE',
+    'UNITED ARAB EMIRATES': 'AE',
+    'SINGAPORE': 'SG',
+    'MALAYSIA': 'MY',
+    'THAILAND': 'TH',
+    'VIETNAM': 'VN',
+    'PHILIPPINES': 'PH',
+    'INDONESIA': 'ID',
+    'TAIWAN': 'TW',
+    'HONG KONG': 'HK',
+    'PUERTO RICO': 'PR',
+  };
+  
+  return countryMap[normalized] || normalized.slice(0, 2);
+}
+
 // Convert ISO 3166-1 alpha-2 country code to flag emoji
 function getCountryFlag(countryCode: string | null): string {
   if (!countryCode) return '';
@@ -517,7 +610,7 @@ export function CustomersClient() {
                         : '—';
                       const state = customer.shippingState || customer.billingState || '—';
                       const country = customer.shippingCountry || customer.billingCountry || null;
-                      const countryCode = country ? country.toUpperCase().slice(0, 2) : null;
+                      const countryCode = getCountryCode(country);
                       const flag = countryCode ? getCountryFlag(countryCode) : '';
                       return (
                         <tr key={customer.id} className="block md:table-row border rounded-lg md:rounded-none md:border-b md:border-t-0 md:border-x-0 shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors p-4 md:p-0">
