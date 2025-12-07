@@ -524,14 +524,36 @@ export function CustomersClient() {
                           {/* Name - Full width header on mobile */}
                           <td className="block md:table-cell pb-3 md:pb-0 md:px-1.5 md:py-1.5 text-sm md:text-xs text-foreground font-normal border-b md:border-none">
                             <div className="flex flex-col md:py-1 md:min-h-[3rem] md:justify-center">
-                              <Link
-                                href={`/dashboard/customers/${customer.id}`}
-                                className="text-primary hover:underline font-semibold md:font-normal text-base md:text-xs"
-                              >
-                                <CopyableText value={name !== '—' ? name : null} className="flex-row-reverse md:flex-row">
-                                  {name}
-                                </CopyableText>
-                              </Link>
+                              <div className="flex items-center justify-between md:justify-start gap-2">
+                                <Link
+                                  href={`/dashboard/customers/${customer.id}`}
+                                  className="text-primary hover:underline font-semibold md:font-normal text-base md:text-xs"
+                                >
+                                  <CopyableText value={name !== '—' ? name : null} className="flex-row-reverse md:flex-row">
+                                    {name}
+                                  </CopyableText>
+                                </Link>
+                                {/* Platform badges - visible on mobile only */}
+                                {(customer as any).platforms && (customer as any).platforms.length > 0 && (
+                                  <div className="flex gap-1 md:hidden">
+                                    {(customer as any).platforms.map((platform: string) => {
+                                      const abbr = platform === 'woocommerce' ? 'woo' 
+                                        : platform === 'shopify' ? 'shop'
+                                        : platform === 'walmart' ? 'wmt'
+                                        : platform === 'amazon' ? 'amz'
+                                        : platform.slice(0, 3);
+                                      return (
+                                        <span 
+                                          key={platform}
+                                          className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium uppercase"
+                                        >
+                                          {abbr}
+                                        </span>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
                               {customer.company && (
                                 <span className="text-xs text-muted-foreground mt-0.5">
                                   {customer.company}

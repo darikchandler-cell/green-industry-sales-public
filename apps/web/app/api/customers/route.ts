@@ -86,7 +86,8 @@ export async function GET(request: NextRequest) {
         c.first_order_date as "firstOrderDate", 
         c.last_order_date as "lastOrderDate",
         c.created_at as "createdAt", 
-        c.updated_at as "updatedAt"
+        c.updated_at as "updatedAt",
+        cp.platforms as "platforms"
       FROM customers c
       LEFT JOIN LATERAL (
         SELECT customer_phone
@@ -106,6 +107,12 @@ export async function GET(request: NextRequest) {
         ORDER BY placed_at DESC
         LIMIT 1
       ) oo ON true
+      LEFT JOIN LATERAL (
+        SELECT ARRAY_AGG(DISTINCT s.platform) as platforms
+        FROM orders o
+        JOIN stores s ON s.id = o.store_id
+        WHERE o.customer_id = c.id
+      ) cp ON true
       WHERE 1=1
     `;
 
