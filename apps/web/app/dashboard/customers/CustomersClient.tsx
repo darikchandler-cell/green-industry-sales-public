@@ -537,17 +537,27 @@ export function CustomersClient() {
                                 {(customer as any).platforms && (customer as any).platforms.length > 0 && (
                                   <div className="flex gap-1 md:hidden">
                                     {(customer as any).platforms.map((platform: string) => {
-                                      const abbr = platform === 'woocommerce' ? 'woo' 
-                                        : platform === 'shopify' ? 'shop'
-                                        : platform === 'walmart' ? 'wmt'
-                                        : platform === 'amazon' ? 'amz'
-                                        : platform.slice(0, 3);
+                                      const getPlatformStyle = (p: string) => {
+                                        switch (p.toLowerCase()) {
+                                          case 'woocommerce':
+                                            return { label: 'WOO', color: 'bg-purple-600 text-white' };
+                                          case 'shopify':
+                                            return { label: 'SHOP', color: 'bg-green-600 text-white' };
+                                          case 'walmart':
+                                            return { label: 'WMT', color: 'bg-blue-600 text-white' };
+                                          case 'amazon':
+                                            return { label: 'AMZ', color: 'bg-orange-600 text-white' };
+                                          default:
+                                            return { label: p.slice(0, 3).toUpperCase(), color: 'bg-gray-500 text-white' };
+                                        }
+                                      };
+                                      const { label, color } = getPlatformStyle(platform);
                                       return (
                                         <span 
                                           key={platform}
-                                          className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-medium uppercase"
+                                          className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${color}`}
                                         >
-                                          {abbr}
+                                          {label}
                                         </span>
                                       );
                                     })}
