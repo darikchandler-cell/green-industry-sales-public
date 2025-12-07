@@ -70,7 +70,7 @@ export function CopyableText({ value, children, className, copyRawValue = false 
   return (
     <span
       className={cn(
-        'relative inline-flex items-center gap-1 group flex-row md:flex-row-reverse',
+        'relative inline-flex items-center gap-1 group flex-row-reverse md:flex-row',
         className
       )}
       onMouseEnter={() => setIsHovered(true)}

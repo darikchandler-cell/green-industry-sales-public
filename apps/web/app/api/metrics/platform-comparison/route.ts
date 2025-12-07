@@ -141,14 +141,14 @@ export async function GET(request: NextRequest) {
           const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
           
           return {
-            platform: p.platform,
-            stores: parseInt(p.stores),
+          platform: p.platform,
+          stores: parseInt(p.stores),
             revenue,
-            orders: parseInt(p.orders),
-            unitsSold: parseInt(p.units_sold),
+          orders: parseInt(p.orders),
+          unitsSold: parseInt(p.units_sold),
             grossProfit,
             marginPercent,
-            avgOrderValue: parseFloat(p.avg_order_value),
+          avgOrderValue: parseFloat(p.avg_order_value),
           };
         }),
         byStore: storeMetrics.map(s => {
@@ -164,16 +164,16 @@ export async function GET(request: NextRequest) {
           const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
           
           return {
-            storeId: s.store_id,
-            storeCode: s.store_code,
-            storeName: s.store_name,
-            platform: s.platform,
+          storeId: s.store_id,
+          storeCode: s.store_code,
+          storeName: s.store_name,
+          platform: s.platform,
             revenue,
-            orders: parseInt(s.orders),
-            unitsSold: parseInt(s.units_sold),
+          orders: parseInt(s.orders),
+          unitsSold: parseInt(s.units_sold),
             grossProfit,
             marginPercent,
-            avgOrderValue: parseFloat(s.avg_order_value),
+          avgOrderValue: parseFloat(s.avg_order_value),
           };
         }),
       },
