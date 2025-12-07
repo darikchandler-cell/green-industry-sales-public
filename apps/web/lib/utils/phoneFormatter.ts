@@ -52,9 +52,16 @@ function detectCountryCode(phone: string): string | null {
   
   // Try 2-digit country codes
   const twoDigit = digits.substring(0, 2);
-  const commonTwoDigit = ['44', '61', '49', '33', '39', '34', '31', '32', '41', '43', '45', '46', '47', '48', '51', '52', '53', '54', '55', '56', '57', '58', '60', '62', '63', '64', '65', '66', '81', '82', '84', '86', '90', '91', '92', '93', '94', '95', '98'];
+  const commonTwoDigit = ['44', '61', '49', '33', '39', '34', '31', '32', '41', '43', '45', '46', '47', '48', '51', '52', '53', '54', '55', '56', '57', '58', '60', '62', '63', '64', '65', '66', '81', '82', '84', '86', '90', '91', '92', '93', '94', '95', '98', '20', '27'];
   if (commonTwoDigit.includes(twoDigit) && digits.length >= 10) {
     return twoDigit;
+  }
+  
+  // Try 3-digit country codes (Africa, Caribbean, etc.)
+  const threeDigitCountry = digits.substring(0, 3);
+  const commonThreeDigit = ['254', '255', '256', '251', '234', '233', '237', '225', '221', '212', '213', '216', '218', '263', '260', '261', '265', '267', '268', '269', '353', '354', '355', '356', '357', '358', '359', '370', '371', '372', '373', '374', '375', '376', '377', '378', '380', '381', '382', '383', '385', '386', '387', '389', '420', '421', '423', '852', '853', '855', '856', '880', '886', '960', '961', '962', '963', '964', '965', '966', '967', '968', '970', '971', '972', '973', '974', '975', '976', '977', '992', '993', '994', '995', '996', '998'];
+  if (commonThreeDigit.includes(threeDigitCountry) && digits.length >= 9) {
+    return threeDigitCountry;
   }
   
   // Try 3-digit country codes (less common)
@@ -67,7 +74,7 @@ function detectCountryCode(phone: string): string | null {
 }
 
 /**
- * Formats a US/Canada phone number: +1 (555) 123-4567
+ * Formats a US/Canada phone number: +1 555-123-4567
  */
 function formatUSCanada(phone: string): string {
   const cleaned = cleanPhoneNumber(phone);
@@ -83,8 +90,8 @@ function formatUSCanada(phone: string): string {
     return phone; // Return original if invalid
   }
   
-  // Format: (555) 123-4567
-  return `+1 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  // Format: +1 555-123-4567
+  return `+1 ${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
 }
 
 /**
@@ -130,37 +137,41 @@ function formatInternational(phone: string, countryCode: string): string {
       }
       break;
     default:
-      // Generic international format: +CC XXX XXX XXXX
+      // Generic international format: +CC XXX-XXX-XXXX
       if (digits.length >= 7 && digits.length <= 15) {
-        // Group digits in chunks
+        // Group digits in chunks of 3
         const chunks: string[] = [];
         let remaining = digits;
         
-        // First chunk (after country code) is usually 2-4 digits
-        if (remaining.length > 8) {
-          chunks.push(remaining.slice(0, 3));
-          remaining = remaining.slice(3);
-        } else if (remaining.length > 6) {
-          chunks.push(remaining.slice(0, 2));
-          remaining = remaining.slice(2);
-        }
-        
-        // Remaining digits in groups of 3-4
         while (remaining.length > 0) {
-          if (remaining.length > 4) {
-            chunks.push(remaining.slice(0, 4));
-            remaining = remaining.slice(4);
+          if (remaining.length > 3) {
+            chunks.push(remaining.slice(0, 3));
+            remaining = remaining.slice(3);
           } else {
             chunks.push(remaining);
             remaining = '';
           }
         }
         
-        return `+${countryCode} ${chunks.join(' ')}`;
+        return `+${countryCode} ${chunks.join('-')}`;
       }
   }
   
-  // Fallback: return with country code prefix
+  // Fallback: return with country code prefix and dashes
+  if (digits.length >= 6) {
+    const chunks: string[] = [];
+    let remaining = digits;
+    while (remaining.length > 0) {
+      if (remaining.length > 3) {
+        chunks.push(remaining.slice(0, 3));
+        remaining = remaining.slice(3);
+      } else {
+        chunks.push(remaining);
+        remaining = '';
+      }
+    }
+    return `+${countryCode} ${chunks.join('-')}`;
+  }
   return `+${countryCode} ${digits}`;
 }
 
@@ -208,9 +219,55 @@ export function formatPhoneNumber(phone: string | null | undefined): string {
       if (digits.startsWith('1') && digits.length === 11) {
         return formatUSCanada(cleaned);
       }
-      // Generic international format
-      return cleaned.replace(/(\d{1,3})(\d{3})(\d{3})(\d+)/, '+$1 $2 $3 $4');
+      // Generic international format with dashes
+      // Try to guess country code (1-3 digits) and format rest
+      let countryCode = '';
+      let nationalNumber = digits;
+      
+      if (digits.length === 12 && /^[2-9]/.test(digits)) {
+        // Likely 3-digit country code
+        countryCode = digits.slice(0, 3);
+        nationalNumber = digits.slice(3);
+      } else if (digits.length === 11 && /^[2-9]/.test(digits)) {
+        // Likely 2-digit country code
+        countryCode = digits.slice(0, 2);
+        nationalNumber = digits.slice(2);
+      } else {
+        countryCode = digits.slice(0, 2);
+        nationalNumber = digits.slice(2);
+      }
+      
+      // Format national number with dashes every 3 digits
+      const chunks: string[] = [];
+      let remaining = nationalNumber;
+      while (remaining.length > 0) {
+        if (remaining.length > 3) {
+          chunks.push(remaining.slice(0, 3));
+          remaining = remaining.slice(3);
+        } else {
+          chunks.push(remaining);
+          remaining = '';
+        }
+      }
+      return `+${countryCode} ${chunks.join('-')}`;
     }
+  }
+  
+  // Handle numbers without + prefix but with enough digits (assume needs country code)
+  if (cleaned.length >= 9 && cleaned.length <= 15 && !cleaned.startsWith('+')) {
+    // Try to format with dashes
+    const chunks: string[] = [];
+    let remaining = cleaned;
+    while (remaining.length > 0) {
+      if (remaining.length > 3) {
+        chunks.push(remaining.slice(0, 3));
+        remaining = remaining.slice(3);
+      } else {
+        chunks.push(remaining);
+        remaining = '';
+      }
+    }
+    return `+${chunks.join('-')}`;
   }
   
   // Return original if we can't format it
