@@ -25,8 +25,16 @@ function getCountryCode(country: string | null): string | null {
   
   const normalized = country.trim().toUpperCase();
   
-  // If already a 2-letter code, return it
-  if (normalized.length === 2 && /^[A-Z]{2}$/.test(normalized)) {
+  // Valid ISO 3166-1 alpha-2 country codes (most common ones)
+  const validCodes = new Set([
+    'US', 'CA', 'GB', 'AU', 'DE', 'FR', 'ES', 'IT', 'NL', 'BE', 'CH', 'AT', 'SE', 'NO', 'DK', 'FI',
+    'IE', 'PT', 'PL', 'CZ', 'HU', 'GR', 'RO', 'BG', 'HR', 'SK', 'SI', 'EE', 'LV', 'LT', 'RU', 'UA',
+    'JP', 'CN', 'KR', 'IN', 'BR', 'MX', 'AR', 'CL', 'CO', 'PE', 'NZ', 'ZA', 'NG', 'KE', 'EG', 'MA',
+    'IL', 'SA', 'AE', 'SG', 'MY', 'TH', 'VN', 'PH', 'ID', 'TW', 'HK', 'PR', 'JM', 'BS', 'BB', 'TT',
+  ]);
+  
+  // If already a valid 2-letter code, return it
+  if (normalized.length === 2 && validCodes.has(normalized)) {
     return normalized;
   }
   
@@ -37,11 +45,17 @@ function getCountryCode(country: string | null): string | null {
     'USA': 'US',
     'U.S.A.': 'US',
     'U.S.': 'US',
+    'U.S': 'US',
     'AMERICA': 'US',
+    'US': 'US',
+    'UN': 'US', // Common data error - UN is not a country, likely meant US
     'UNITED KINGDOM': 'GB',
     'UK': 'GB',
     'GREAT BRITAIN': 'GB',
     'ENGLAND': 'GB',
+    'SCOTLAND': 'GB',
+    'WALES': 'GB',
+    'NORTHERN IRELAND': 'GB',
     'CANADA': 'CA',
     'AUSTRALIA': 'AU',
     'GERMANY': 'DE',
@@ -53,6 +67,7 @@ function getCountryCode(country: string | null): string | null {
     'ITALIA': 'IT',
     'NETHERLANDS': 'NL',
     'HOLLAND': 'NL',
+    'THE NETHERLANDS': 'NL',
     'BELGIUM': 'BE',
     'SWITZERLAND': 'CH',
     'AUSTRIA': 'AT',
@@ -61,6 +76,7 @@ function getCountryCode(country: string | null): string | null {
     'DENMARK': 'DK',
     'FINLAND': 'FI',
     'IRELAND': 'IE',
+    'REPUBLIC OF IRELAND': 'IE',
     'PORTUGAL': 'PT',
     'POLAND': 'PL',
     'CZECH REPUBLIC': 'CZ',
@@ -76,18 +92,23 @@ function getCountryCode(country: string | null): string | null {
     'LATVIA': 'LV',
     'LITHUANIA': 'LT',
     'RUSSIA': 'RU',
+    'RUSSIAN FEDERATION': 'RU',
     'UKRAINE': 'UA',
     'JAPAN': 'JP',
     'CHINA': 'CN',
     'SOUTH KOREA': 'KR',
     'KOREA': 'KR',
+    'REPUBLIC OF KOREA': 'KR',
     'INDIA': 'IN',
     'BRAZIL': 'BR',
+    'BRASIL': 'BR',
     'MEXICO': 'MX',
+    'MÉXICO': 'MX',
     'ARGENTINA': 'AR',
     'CHILE': 'CL',
     'COLOMBIA': 'CO',
     'PERU': 'PE',
+    'PERÚ': 'PE',
     'NEW ZEALAND': 'NZ',
     'SOUTH AFRICA': 'ZA',
     'NIGERIA': 'NG',
@@ -102,14 +123,48 @@ function getCountryCode(country: string | null): string | null {
     'MALAYSIA': 'MY',
     'THAILAND': 'TH',
     'VIETNAM': 'VN',
+    'VIET NAM': 'VN',
     'PHILIPPINES': 'PH',
     'INDONESIA': 'ID',
     'TAIWAN': 'TW',
     'HONG KONG': 'HK',
     'PUERTO RICO': 'PR',
+    'JAMAICA': 'JM',
+    'BAHAMAS': 'BS',
+    'THE BAHAMAS': 'BS',
+    'BARBADOS': 'BB',
+    'TRINIDAD AND TOBAGO': 'TT',
   };
   
-  return countryMap[normalized] || normalized.slice(0, 2);
+  // Check map first
+  if (countryMap[normalized]) {
+    return countryMap[normalized];
+  }
+  
+  // If 2 letters but not in valid codes, check if it looks like a typo for US
+  if (normalized.length === 2) {
+    // Common typos/errors that should be US
+    if (['UN', 'UA'].includes(normalized) === false && validCodes.has(normalized)) {
+      return normalized;
+    }
+    // Default unknown 2-letter codes to showing as-is but flag might not work
+    return normalized;
+  }
+  
+  // For longer strings, try to extract something useful
+  // If it contains "united" and "states", it's probably US
+  if (normalized.includes('UNITED') && normalized.includes('STATE')) {
+    return 'US';
+  }
+  
+  // Last resort: take first 2 chars if they form a valid code
+  const firstTwo = normalized.slice(0, 2);
+  if (validCodes.has(firstTwo)) {
+    return firstTwo;
+  }
+  
+  // Return null if we can't determine the country
+  return null;
 }
 
 // Convert ISO 3166-1 alpha-2 country code to flag emoji
