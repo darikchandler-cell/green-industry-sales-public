@@ -528,7 +528,7 @@ export function CustomersClient() {
                                 href={`/dashboard/customers/${customer.id}`}
                                 className="text-primary hover:underline font-semibold md:font-normal text-base md:text-xs"
                               >
-                                <CopyableText value={name !== '—' ? name : null}>
+                                <CopyableText value={name !== '—' ? name : null} className="flex-row-reverse md:flex-row">
                                   {name}
                                 </CopyableText>
                               </Link>
