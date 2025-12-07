@@ -604,7 +604,7 @@ export function CustomersClient() {
                             <span className="font-medium text-muted-foreground md:hidden">Country</span>
                             <div className="text-right md:text-left">
                               {countryCode ? (
-                                <div className="flex items-center gap-1.5 justify-end md:justify-start">
+                                <div className="flex items-center gap-1.5 justify-end md:justify-start flex-row-reverse md:flex-row">
                                   <span className="text-lg">{flag}</span>
                                   <CopyableText value={countryCode}>
                                     <span className="text-xs font-mono">{countryCode}</span>
