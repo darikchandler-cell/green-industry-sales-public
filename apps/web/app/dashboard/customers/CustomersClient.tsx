@@ -575,9 +575,15 @@ export function CustomersClient() {
                           <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
                             <span className="font-medium text-muted-foreground md:hidden">Email</span>
                             <div className="text-right md:text-left truncate max-w-[200px] md:max-w-none">
-                              <CopyableText value={customer.email || null}>
-                                {customer.email || '—'}
-                              </CopyableText>
+                              {customer.email ? (
+                                <a href={`mailto:${customer.email}`} className="text-primary hover:underline">
+                                  <CopyableText value={customer.email}>
+                                    {customer.email}
+                                  </CopyableText>
+                                </a>
+                              ) : (
+                                <span>—</span>
+                              )}
                             </div>
                           </td>
                           {/* Phone */}
