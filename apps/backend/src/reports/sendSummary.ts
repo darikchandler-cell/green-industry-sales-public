@@ -3,11 +3,11 @@
  * 
  * Determines which report to send based on the current date and sends it.
  * 
- * Schedule:
- * - Weekly: Sundays at 6 AM for prior week
- * - Monthly: 1st of month at 6 AM for prior month
- * - Quarterly: 1st day of quarter at 6 AM for prior quarter
- * - Yearly: January 1st at 6 AM for prior year
+ * Schedule (8 AM PST / 4 PM UTC):
+ * - Weekly: Sundays at 8 AM PST for prior week
+ * - Monthly: 1st of month at 8 AM PST for prior month
+ * - Quarterly: 1st day of quarter at 8 AM PST for prior quarter
+ * - Yearly: January 1st at 8 AM PST for prior year
  * 
  * All reports include WoW, MoM, YoY, QoQ comparisons when applicable.
  */
