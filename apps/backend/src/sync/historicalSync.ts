@@ -137,17 +137,16 @@ async function processOrdersChunk(
       for (const item of items) {
         const normalized = normalizeSku(item.rawSku);
         
-        // Always ensure we have a normalized SKU (use raw if normalization fails)
-        item.normalizedSku = normalized || item.rawSku || '';
+        // Always ensure we have a normalized SKU (use raw if normalization fails, or 'NO-SKU' as last resort)
+        item.normalizedSku = normalized || item.rawSku || 'NO-SKU';
         
         // Ensure catalog entry exists - this is critical for foreign key constraint
-        if (item.normalizedSku) {
-          // Upsert SKU catalog - MUST happen before inserting order items
-          await upsertSKUCatalog(item.normalizedSku, item.rawSku, item.title || null, null);
-          // Upsert alias only if we actually normalized to something different
-          if (normalized && normalized !== item.rawSku) {
-            await upsertSKUAlias(item.rawSku, normalized);
-          }
+        // MUST upsert to catalog before inserting order items
+        await upsertSKUCatalog(item.normalizedSku, item.rawSku || item.normalizedSku, item.title || null, null);
+        
+        // Upsert alias only if we actually normalized to something different
+        if (normalized && item.rawSku && normalized !== item.rawSku) {
+          await upsertSKUAlias(item.rawSku, normalized);
         }
       }
       
