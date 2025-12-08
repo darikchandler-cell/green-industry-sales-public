@@ -220,3 +220,155 @@ export async function fetchOrders(
   });
 }
 
+// ============================================================================
+// Transaction Fees API
+// ============================================================================
+
+export interface ShopifyTransactionFee {
+  amount: string;
+  currency: string;
+  type: string; // 'shopify_payments_processing', 'shopify_payments_fx', etc.
+  rate?: string;
+  flat_fee?: string;
+}
+
+export interface ShopifyTransaction {
+  id: number;
+  order_id: number;
+  kind: string; // 'sale', 'capture', 'refund', 'authorization'
+  status: string; // 'success', 'pending', 'failure', 'error'
+  amount: string;
+  currency: string;
+  fees?: ShopifyTransactionFee[];
+  processed_at: string;
+  gateway: string;
+}
+
+/**
+ * Fetch transactions (with fees) for a specific order
+ * Available since Shopify API version 2021-01
+ */
+export async function fetchOrderTransactions(
+  store: StoreShopifyConfig,
+  orderId: string
+): Promise<ShopifyTransaction[]> {
+  const log = logger.child({ store: store.code, operation: 'fetchOrderTransactions', orderId });
+
+  let shopDomain = store.shop;
+  if (shopDomain.includes('.myshopify.com')) {
+    shopDomain = shopDomain.replace('.myshopify.com', '');
+  }
+  
+  const url = `https://${shopDomain}.myshopify.com/admin/api/2024-01/orders/${orderId}/transactions.json`;
+  
+  const response = await fetch(url, {
+    headers: {
+      'X-Shopify-Access-Token': store.accessToken,
+      'Content-Type': 'application/json',
+    },
+  });
+
+  // Check rate limit headers and slow down if needed
+  const callLimit = response.headers.get('X-Shopify-Shop-Api-Call-Limit');
+  if (callLimit) {
+    const [used, limit] = callLimit.split('/').map(Number);
+    if (used && limit && used / limit > 0.9) {
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+  }
+  
+  if (response.status === 429) {
+    const retryAfter = response.headers.get('Retry-After');
+    const waitTime = retryAfter ? parseInt(retryAfter) * 1000 : 2000;
+    log.warn(`Rate limited, waiting ${waitTime}ms`);
+    await new Promise(resolve => setTimeout(resolve, waitTime));
+    // Retry once
+    return fetchOrderTransactions(store, orderId);
+  }
+  
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Failed to fetch transactions for order ${orderId}: ${response.status} - ${errorText}`);
+  }
+  
+  const data = await response.json() as { transactions: ShopifyTransaction[] };
+  return data.transactions || [];
+}
+
+/**
+ * Calculate total payment processing fees from order transactions
+ * Only counts fees from successful 'sale' or 'capture' transactions (not authorizations or refunds)
+ */
+export function calculateTransactionFees(transactions: ShopifyTransaction[]): {
+  totalFees: number;
+  processingFee: number;
+  fxFee: number;
+  feeBreakdown: Array<{ type: string; amount: number }>;
+} {
+  let totalFees = 0;
+  let processingFee = 0;
+  let fxFee = 0;
+  const feeBreakdown: Array<{ type: string; amount: number }> = [];
+  
+  for (const txn of transactions) {
+    // Only count fees from successful 'sale' or 'capture' transactions
+    if (txn.status === 'success' && ['sale', 'capture'].includes(txn.kind)) {
+      if (txn.fees && txn.fees.length > 0) {
+        for (const fee of txn.fees) {
+          const amount = parseFloat(fee.amount) || 0;
+          totalFees += amount;
+          feeBreakdown.push({ type: fee.type, amount });
+          
+          if (fee.type.includes('fx') || fee.type.includes('currency')) {
+            fxFee += amount;
+          } else {
+            processingFee += amount;
+          }
+        }
+      }
+    }
+  }
+  
+  return { totalFees, processingFee, fxFee, feeBreakdown };
+}
+
+/**
+ * Batch fetch transaction fees for multiple orders
+ * Includes rate limiting and retry logic
+ */
+export async function fetchTransactionFeesForOrders(
+  store: StoreShopifyConfig,
+  orderIds: string[],
+  onProgress?: (processed: number, total: number) => void
+): Promise<Map<string, number>> {
+  const log = logger.child({ store: store.code, operation: 'fetchTransactionFeesForOrders' });
+  const feesMap = new Map<string, number>();
+  
+  log.info(`Fetching transaction fees for ${orderIds.length} orders`);
+  
+  for (let i = 0; i < orderIds.length; i++) {
+    const orderId = orderIds[i];
+    
+    try {
+      const transactions = await fetchOrderTransactions(store, orderId);
+      const { totalFees } = calculateTransactionFees(transactions);
+      feesMap.set(orderId, totalFees);
+      
+      // Small delay between requests to avoid rate limiting
+      if (i < orderIds.length - 1) {
+        await new Promise(resolve => setTimeout(resolve, 100)); // 100ms = ~10 requests/second
+      }
+      
+      if (onProgress && (i + 1) % 50 === 0) {
+        onProgress(i + 1, orderIds.length);
+      }
+    } catch (error) {
+      log.warn(`Failed to fetch transactions for order ${orderId}`, { error: (error as Error).message });
+      // Don't set a fee - leave it for the fallback calculation
+    }
+  }
+  
+  log.info(`Fetched fees for ${feesMap.size}/${orderIds.length} orders`);
+  return feesMap;
+}
+

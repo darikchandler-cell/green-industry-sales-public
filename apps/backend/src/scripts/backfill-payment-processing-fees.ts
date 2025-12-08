@@ -1,10 +1,13 @@
 /**
- * Backfill Payment Processing Fees
+ * Backfill Payment Processing Fees (ESTIMATED)
  * 
- * Calculates and stores payment_processing_fee for all existing WooCommerce and Shopify orders
+ * Calculates and stores ESTIMATED payment_processing_fee for all existing WooCommerce and Shopify orders
  * Formula: (total_gross * 0.029) + 0.30
  * Also recalculates net_margin with the correct formula:
  * net_margin = gross_profit + shipping_profit - return_cost - platform_fee - payment_processing_fee
+ * 
+ * NOTE: For Shopify stores, use backfill-shopify-real-fees.ts instead to get ACTUAL
+ * transaction fees from the Shopify API (more accurate - includes card type variations and FX fees).
  */
 
 import 'dotenv/config';

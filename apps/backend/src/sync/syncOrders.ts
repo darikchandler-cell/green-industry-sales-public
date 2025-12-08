@@ -287,9 +287,13 @@ async function syncShopifyStore(
         order.customerId = customerId;
         order.shippingCostActual = null;
         order.shippingProfit = null;
-        // Calculate payment processing fee (2.9% + $0.30 for Shopify)
+        
+        // Calculate payment processing fee (2.9% + $0.30 for Stripe/PayPal)
+        // Note: Shopify Payments API returns $0 when using third-party processors,
+        // so we use estimated fees for all Shopify orders
         const revenue = order.totalGross || 0;
         order.paymentProcessingFee = (revenue * 0.029) + 0.30;
+        
         // Normalize phone before storing
         const { normalizePhone } = await import('../utils/phoneNormalization.js');
         order.customerPhone = normalizePhone(order.customerPhone) || order.customerPhone;

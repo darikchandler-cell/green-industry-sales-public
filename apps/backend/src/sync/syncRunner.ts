@@ -93,6 +93,22 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
         });
     }
 
+    // Sync Shopify Platform Costs (subscription fees)
+    let shopifyPlatformCostResult = null;
+    try {
+      log.info('Syncing Shopify platform costs');
+      const { syncShopifyPlatformCosts } = await import('./syncShopifyPlatformCosts.js');
+      shopifyPlatformCostResult = await syncShopifyPlatformCosts();
+      log.info('Shopify platform costs sync completed', {
+        storesUpdated: shopifyPlatformCostResult.storesUpdated,
+        totalMonthlyCost: shopifyPlatformCostResult.totalMonthlyCost,
+      });
+    } catch (error) {
+      log.warn('Shopify platform costs sync failed (non-critical)', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+
     try {
       const credentials = await loadCredentialsFromDB();
       if (credentials.stripeStores.length > 0) {
@@ -169,6 +185,11 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
         totalErrors: stripeSyncResults.reduce((sum, r) => sum + r.errors.length, 0),
         results: stripeSyncResults,
       } as Record<string, unknown> : null,
+      shopifyPlatformCosts: shopifyPlatformCostResult ? {
+        storesUpdated: shopifyPlatformCostResult.storesUpdated,
+        totalMonthlyCost: shopifyPlatformCostResult.totalMonthlyCost,
+        errors: shopifyPlatformCostResult.errors.length,
+      } : null,
     });
     
     log.info('Sync completed', { totalOrders, totalItems, totalErrors, status });

@@ -133,14 +133,21 @@ async function processOrdersChunk(
   
   for (const { order, items } of ordersData) {
     try {
-      // Normalize SKUs
+      // Normalize SKUs and ensure catalog entries exist BEFORE inserting order items
       for (const item of items) {
         const normalized = normalizeSku(item.rawSku);
-        item.normalizedSku = normalized;
         
-        if (normalized) {
-          await upsertSKUCatalog(normalized, item.rawSku, item.title || null, null);
-          await upsertSKUAlias(item.rawSku, normalized);
+        // Always ensure we have a normalized SKU (use raw if normalization fails)
+        item.normalizedSku = normalized || item.rawSku || '';
+        
+        // Ensure catalog entry exists - this is critical for foreign key constraint
+        if (item.normalizedSku) {
+          // Upsert SKU catalog - MUST happen before inserting order items
+          await upsertSKUCatalog(item.normalizedSku, item.rawSku, item.title || null, null);
+          // Upsert alias only if we actually normalized to something different
+          if (normalized && normalized !== item.rawSku) {
+            await upsertSKUAlias(item.rawSku, normalized);
+          }
         }
       }
       
@@ -165,7 +172,9 @@ async function processOrdersChunk(
       
       order.storeId = storeId;
       order.customerId = customerId;
-      // Calculate payment processing fee (2.9% + $0.30 for WooCommerce/Shopify)
+      // Calculate estimated payment processing fee (2.9% + $0.30 for WooCommerce/Shopify)
+      // NOTE: For Shopify, run backfill-shopify-real-fees.ts after historical sync 
+      // to update with actual transaction fees from the Shopify API
       if (platform === 'woocommerce' || platform === 'shopify') {
         const revenue = order.totalGross || 0;
         order.paymentProcessingFee = (revenue * 0.029) + 0.30;
