@@ -53,6 +53,7 @@ interface ProfitabilityData {
   platformFees: number;
   paymentProcessingFees?: number;
   monthlyOperationalCosts?: number;
+  infrastructureCosts?: number;
   adSpend: number;
   netProfit: number;
   netProfitPercent: number;
@@ -782,6 +783,7 @@ export function DashboardClient() {
           paymentProcessingFees={profitability.paymentProcessingFees ?? 0}
           adSpend={profitability.adSpend}
           operationalCosts={profitability.monthlyOperationalCosts ?? 0}
+          infrastructureCosts={profitability.infrastructureCosts ?? 0}
           loading={profitabilityLoading}
         />
       )}

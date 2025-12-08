@@ -139,22 +139,67 @@ export async function GET(request: NextRequest) {
     const paymentProcessingFees = parseFloat(row.payment_processing_fees || '0');
     const monthlyOperationalCosts = parseFloat(row.monthly_operational_costs || '0');
     const adSpend = parseFloat(row.ad_spend || '0');
+
+    // Get infrastructure costs (Hetzner servers, etc.)
+    const infrastructureQuery = params.storeId
+      ? `SELECT 
+          COALESCE(SUM(
+            COALESCE(hsa.allocation_percent, 100) / 100.0 * ic.amount_usd
+          ), 0) as total_usd,
+          json_agg(json_build_object(
+            'provider', ic.provider,
+            'costType', ic.cost_type,
+            'resourceName', ic.resource_name,
+            'amountUsd', ic.amount_usd,
+            'allocatedAmountUsd', COALESCE(hsa.allocation_percent, 100) / 100.0 * ic.amount_usd
+          )) as breakdown
+        FROM infrastructure_costs ic
+        LEFT JOIN hetzner_server_store_associations hsa 
+          ON ic.resource_id = hsa.server_id 
+          AND ic.provider = 'hetzner' 
+          AND ic.cost_type = 'server'
+        WHERE ic.month >= DATE_TRUNC('month', $1::date)
+          AND ic.month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'
+          AND hsa.store_id = $3`
+      : `SELECT 
+          COALESCE(SUM(ic.amount_usd), 0) as total_usd,
+          json_agg(json_build_object(
+            'provider', ic.provider,
+            'costType', ic.cost_type,
+            'resourceName', ic.resource_name,
+            'amountUsd', ic.amount_usd
+          )) FILTER (WHERE ic.id IS NOT NULL) as breakdown
+        FROM infrastructure_costs ic
+        WHERE ic.month >= DATE_TRUNC('month', $1::date)
+          AND ic.month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'`;
+
+    const infrastructureParams = params.storeId
+      ? [fromDate, toDate, parseInt(params.storeId)]
+      : [fromDate, toDate];
+
+    const infrastructureResult = await query<{
+      total_usd: string;
+      breakdown: unknown[] | null;
+    }>(infrastructureQuery, infrastructureParams);
+
+    const infrastructureCosts = parseFloat(infrastructureResult[0]?.total_usd || '0');
+    const infrastructureBreakdown = infrastructureResult[0]?.breakdown || [];
     
     // Calculate profits
     const grossProfit = totalRevenue - cogs;
     const grossProfitPercent = totalRevenue > 0 ? (grossProfit / totalRevenue) * 100 : 0;
     
-    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs
-    // Platform fees (15% for Walmart/Amazon), payment processing fees (2.9% + $0.30 for WooCommerce/Shopify), monthly costs, and return costs reduce margin
-    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees - monthlyOperationalCosts;
+    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs - Infrastructure Costs
+    // Platform fees (15% for Walmart/Amazon), payment processing fees (2.9% + $0.30 for WooCommerce/Shopify), monthly costs, infrastructure costs, and return costs reduce margin
+    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees - monthlyOperationalCosts - infrastructureCosts;
     const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
     
     // Net Profit = Margin - Ad Spend
     const netProfit = marginDollars - adSpend;
     const netProfitPercent = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
     
-    // Total Costs = COGS + Shipping Cost + Return Cost + Platform Fees + Payment Processing Fees + Monthly Operational Costs + Ad Spend
-    const totalCosts = cogs + shippingCost + returnCost + platformFees + paymentProcessingFees + monthlyOperationalCosts + adSpend;
+    // Total Costs = COGS + Shipping Cost + Return Cost + Platform Fees + Payment Processing Fees + Monthly Operational Costs + Infrastructure Costs + Ad Spend
+    const totalCosts = cogs + shippingCost + returnCost + platformFees + paymentProcessingFees + monthlyOperationalCosts + infrastructureCosts + adSpend;
     
     // ROI calculations
     // ROI = (Net Profit / Ad Spend) * 100 - Standard ROI formula measuring return on advertising investment
@@ -188,6 +233,8 @@ export async function GET(request: NextRequest) {
           platformFees,
           paymentProcessingFees,
           monthlyOperationalCosts,
+          infrastructureCosts,
+          infrastructureBreakdown,
           totalShippingCosts: shippingCost + returnCost,
           adSpend,
           totalCosts,

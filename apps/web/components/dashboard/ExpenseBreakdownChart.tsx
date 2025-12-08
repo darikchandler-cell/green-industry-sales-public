@@ -18,10 +18,11 @@ interface ExpenseBreakdownChartProps {
   paymentProcessingFees: number;
   adSpend: number;
   operationalCosts: number;
+  infrastructureCosts: number;
   loading?: boolean;
 }
 
-const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e'];
+const COLORS = ['#ef4444', '#f97316', '#f59e0b', '#eab308', '#84cc16', '#22c55e', '#06b6d4'];
 
 export function ExpenseBreakdownChart({
   cogs,
@@ -30,6 +31,7 @@ export function ExpenseBreakdownChart({
   paymentProcessingFees,
   adSpend,
   operationalCosts,
+  infrastructureCosts,
   loading,
 }: ExpenseBreakdownChartProps) {
   if (loading) {
@@ -52,6 +54,7 @@ export function ExpenseBreakdownChart({
     { name: 'Payment Processing', value: paymentProcessingFees },
     { name: 'Ad Spend', value: adSpend },
     { name: 'Operational Costs', value: operationalCosts },
+    { name: 'Infrastructure', value: infrastructureCosts },
   ].filter(item => item.value > 0);
 
   const total = data.reduce((sum, item) => sum + item.value, 0);
