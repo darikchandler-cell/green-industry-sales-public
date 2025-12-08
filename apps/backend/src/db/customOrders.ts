@@ -6,6 +6,7 @@
 
 import { query, queryOne } from '../db.js';
 import type { CustomOrder } from '../models.js';
+import { normalizeCountry, normalizeState } from '../utils/geographic.js';
 
 /**
  * Upsert custom order (Stripe paylink or invoice)
@@ -56,6 +57,12 @@ export async function upsertCustomOrder(order: {
     );
   }
   
+  // Normalize country and state
+  const normalizedCountry = order.shippingCountry ? normalizeCountry(order.shippingCountry) : null;
+  const normalizedState = order.shippingState ? normalizeState(order.shippingState, normalizedCountry || undefined) : null;
+  const shippingCountryValue = normalizedCountry !== 'Unknown' ? normalizedCountry : null;
+  const shippingStateValue = normalizedState !== 'Unknown' ? normalizedState : null;
+  
   if (existing) {
     // Update existing order
     await query(
@@ -92,8 +99,8 @@ export async function upsertCustomOrder(order: {
         order.customerEmail || null,
         order.customerName || null,
         order.customerPhone || null,
-        order.shippingCountry || null,
-        order.shippingState || null,
+        shippingCountryValue,
+        shippingStateValue,
         order.shippingCity || null,
         order.shippingPostcode || null,
         order.metadata ? JSON.stringify(order.metadata) : null,

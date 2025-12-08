@@ -7,6 +7,7 @@
 import { query, queryOne } from '../db.js';
 import type { Customer } from '../models.js';
 import { normalizePhone } from '../utils/phoneNormalization.js';
+import { normalizeCountry, normalizeState } from '../utils/geographic.js';
 
 /**
  * Find or create customer by email/phone
@@ -52,7 +53,13 @@ export async function findOrCreateCustomer(data: {
     return customer.id;
   }
   
-  // Create new customer with normalized phone
+  // Normalize country and state values
+  const normalizedBillingCountry = data.billingCountry ? normalizeCountry(data.billingCountry) : null;
+  const normalizedBillingState = data.billingState ? normalizeState(data.billingState, normalizedBillingCountry || undefined) : null;
+  const normalizedShippingCountry = data.shippingCountry ? normalizeCountry(data.shippingCountry) : null;
+  const normalizedShippingState = data.shippingState ? normalizeState(data.shippingState, normalizedShippingCountry || undefined) : null;
+  
+  // Create new customer with normalized phone and geographic data
   const result = await query<{ id: number }>(
     `INSERT INTO customers (
       email, phone, first_name, last_name, company,
@@ -67,12 +74,12 @@ export async function findOrCreateCustomer(data: {
       data.firstName || null,
       data.lastName || null,
       data.company || null,
-      data.billingCountry || null,
-      data.billingState || null,
+      normalizedBillingCountry !== 'Unknown' ? normalizedBillingCountry : null,
+      normalizedBillingState !== 'Unknown' ? normalizedBillingState : null,
       data.billingCity || null,
       data.billingPostcode || null,
-      data.shippingCountry || null,
-      data.shippingState || null,
+      normalizedShippingCountry !== 'Unknown' ? normalizedShippingCountry : null,
+      normalizedShippingState !== 'Unknown' ? normalizedShippingState : null,
       data.shippingCity || null,
       data.shippingPostcode || null,
     ]
@@ -129,12 +136,16 @@ export async function updateCustomer(
     params.push(data.company);
   }
   if (data.billingCountry !== undefined) {
+    const normalized = data.billingCountry ? normalizeCountry(data.billingCountry) : null;
     updates.push(`billing_country = $${paramIndex++}`);
-    params.push(data.billingCountry);
+    params.push(normalized !== 'Unknown' ? normalized : null);
   }
   if (data.billingState !== undefined) {
+    // Need billing country to properly normalize state
+    const countryForState = data.billingCountry ? normalizeCountry(data.billingCountry) : undefined;
+    const normalized = data.billingState ? normalizeState(data.billingState, countryForState) : null;
     updates.push(`billing_state = $${paramIndex++}`);
-    params.push(data.billingState);
+    params.push(normalized !== 'Unknown' ? normalized : null);
   }
   if (data.billingCity !== undefined) {
     updates.push(`billing_city = $${paramIndex++}`);
@@ -145,12 +156,16 @@ export async function updateCustomer(
     params.push(data.billingPostcode);
   }
   if (data.shippingCountry !== undefined) {
+    const normalized = data.shippingCountry ? normalizeCountry(data.shippingCountry) : null;
     updates.push(`shipping_country = $${paramIndex++}`);
-    params.push(data.shippingCountry);
+    params.push(normalized !== 'Unknown' ? normalized : null);
   }
   if (data.shippingState !== undefined) {
+    // Need shipping country to properly normalize state
+    const countryForState = data.shippingCountry ? normalizeCountry(data.shippingCountry) : undefined;
+    const normalized = data.shippingState ? normalizeState(data.shippingState, countryForState) : null;
     updates.push(`shipping_state = $${paramIndex++}`);
-    params.push(data.shippingState);
+    params.push(normalized !== 'Unknown' ? normalized : null);
   }
   if (data.shippingCity !== undefined) {
     updates.push(`shipping_city = $${paramIndex++}`);
