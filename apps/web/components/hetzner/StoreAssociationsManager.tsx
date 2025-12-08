@@ -261,11 +261,12 @@ export function StoreAssociationsManager({
                     key={server.id}
                     className="border border-border rounded-lg p-4"
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3 flex-1 min-w-0">
+                    <div className="flex flex-col gap-3">
+                      {/* Server Info */}
+                      <div className="flex items-start gap-3">
                         <Server className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
-                        <div className="min-w-0">
-                          <div className="font-medium truncate">{server.name}</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-medium">{server.name}</div>
                           <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
                             <div>{server.ip || 'No IPv4'} • {server.type}</div>
                             <div>{server.specs.cores} vCPU • {server.specs.memory}GB RAM • {server.specs.disk}GB SSD</div>
@@ -277,30 +278,29 @@ export function StoreAssociationsManager({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0">
+                      {/* Store Assignment */}
+                      <div className="flex items-center gap-2 pl-8">
+                        <StoreIcon className="h-4 w-4 text-muted-foreground" />
+                        <select
+                          value={selectedStoreId ?? ''}
+                          onChange={(e) => {
+                            const value = e.target.value;
+                            handleStoreChange(server, value ? parseInt(value) : null);
+                          }}
+                          disabled={isSaving}
+                          className="flex-1 px-3 py-2 border rounded-md bg-background disabled:opacity-50"
+                          aria-label={`Select store for ${server.name}`}
+                        >
+                          <option value="">No store assigned</option>
+                          {eligibleStores.map((store) => (
+                            <option key={store.id} value={store.id}>
+                              {store.name} ({store.platform})
+                            </option>
+                          ))}
+                        </select>
                         {isSaving && (
-                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground flex-shrink-0" />
                         )}
-                        <div className="flex items-center gap-2">
-                          <StoreIcon className="h-4 w-4 text-muted-foreground" />
-                          <select
-                            value={selectedStoreId ?? ''}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              handleStoreChange(server, value ? parseInt(value) : null);
-                            }}
-                            disabled={isSaving}
-                            className="px-3 py-2 border rounded-md bg-background min-w-[200px] disabled:opacity-50"
-                            aria-label={`Select store for ${server.name}`}
-                          >
-                            <option value="">No store assigned</option>
-                            {eligibleStores.map((store) => (
-                              <option key={store.id} value={store.id}>
-                                {store.name} ({store.platform})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
                       </div>
                     </div>
                   </div>

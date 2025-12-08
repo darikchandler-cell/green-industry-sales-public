@@ -111,7 +111,7 @@ export async function upsertCustomOrder(order: {
     return existing.id;
   }
   
-  // Create new order
+  // Create new order (using already normalized values from above)
   const result = await query<{ id: number }>(
     `INSERT INTO custom_orders (
       customer_id, stripe_payment_intent_id, stripe_invoice_id, stripe_payment_link_id,
@@ -138,8 +138,8 @@ export async function upsertCustomOrder(order: {
       order.customerEmail || null,
       order.customerName || null,
       order.customerPhone || null,
-      order.shippingCountry || null,
-      order.shippingState || null,
+      shippingCountryValue,
+      shippingStateValue,
       order.shippingCity || null,
       order.shippingPostcode || null,
       order.metadata ? JSON.stringify(order.metadata) : null,
