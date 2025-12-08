@@ -6,12 +6,16 @@
  * 
  * Usage: 
  *   cd apps/web && npx tsx ../../scripts/cleanup-test-credentials.ts
- * 
- * Or from project root with env vars:
- *   NEON_DATABASE_URL=your-url npx tsx scripts/cleanup-test-credentials.ts
  */
 
+import { config } from 'dotenv';
+import { resolve } from 'path';
 import { neon } from '@neondatabase/serverless';
+
+// Load .env from apps/web
+config({ path: resolve(process.cwd(), '.env') });
+config({ path: resolve(process.cwd(), 'apps/web/.env') });
+config({ path: resolve(process.cwd(), '../.env') });
 
 async function cleanup() {
   const databaseUrl = process.env.NEON_DATABASE_URL;
