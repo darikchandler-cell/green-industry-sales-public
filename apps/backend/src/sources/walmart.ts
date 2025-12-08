@@ -13,6 +13,7 @@ import { logger } from '../utils/logger.js';
 import type { StoreWalmartConfig } from '../config.js';
 import type { Order, OrderItem } from '../models.js';
 import { normalizeWalmartStatus } from '../utils/statusNormalization.js';
+import { normalizeCountry, normalizeState } from '../utils/geographic.js';
 
 export interface WalmartOrder {
   purchaseOrderId: string;
@@ -365,8 +366,8 @@ export async function fetchOrders(
       customerEmail: walmartOrder.customerEmailId || null,
       customerName: shipping?.name || null,
       customerPhone: walmartOrder.shippingInfo?.phone || shipping?.phone || null,
-      shippingCountry: shipping?.country || null,
-      shippingState: shipping?.state || null,
+      shippingCountry: normalizeCountry(shipping?.country) || null,
+      shippingState: normalizeState(shipping?.state, normalizeCountry(shipping?.country)) || null,
       shippingCity: shipping?.city || null,
       shippingPostcode: shipping?.postalCode || null,
       createdAt: new Date(),

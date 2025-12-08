@@ -8,6 +8,7 @@
 import fetch from 'node-fetch';
 import { logger } from '../utils/logger.js';
 import { RateLimiter, RATE_LIMITS, withRetry } from '../utils/rateLimiter.js';
+import { normalizeCountry, normalizeState } from '../utils/geographic.js';
 
 export interface StripeConfig {
   apiKey: string;
@@ -438,8 +439,8 @@ export function transformPaymentIntentToCustomOrder(
     customerEmail,
     customerName,
     customerPhone,
-    shippingCountry: shippingAddress?.country || null,
-    shippingState: shippingAddress?.state || null,
+    shippingCountry: normalizeCountry(shippingAddress?.country) || null,
+    shippingState: normalizeState(shippingAddress?.state, normalizeCountry(shippingAddress?.country)) || null,
     shippingCity: shippingAddress?.city || null,
     shippingPostcode: shippingAddress?.postal_code || null,
     metadata: intent.metadata || null,
@@ -497,8 +498,8 @@ export function transformInvoiceToCustomOrder(
     customerEmail: invoice.customer_email || null,
     customerName: invoice.customer_name || null,
     customerPhone: invoice.customer_phone || null,
-    shippingCountry: shippingAddress?.country || null,
-    shippingState: shippingAddress?.state || null,
+    shippingCountry: normalizeCountry(shippingAddress?.country) || null,
+    shippingState: normalizeState(shippingAddress?.state, normalizeCountry(shippingAddress?.country)) || null,
     shippingCity: shippingAddress?.city || null,
     shippingPostcode: shippingAddress?.postal_code || null,
     metadata: invoice.metadata || null,

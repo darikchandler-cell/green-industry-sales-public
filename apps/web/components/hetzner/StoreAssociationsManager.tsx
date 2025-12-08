@@ -108,9 +108,14 @@ export function StoreAssociationsManager({
     },
   });
 
-  // Get stores that are not already associated and are active
+  // Get stores that are not already associated, are active, and are WooCommerce or Vendure only
+  // Hetzner infrastructure costs only apply to self-hosted platforms
+  const HETZNER_ELIGIBLE_PLATFORMS = ['woocommerce', 'vendure'];
   const availableStores = stores?.filter(
-    (store) => store.isActive && !associations?.some((assoc) => assoc.storeId === store.id)
+    (store) => 
+      store.isActive && 
+      HETZNER_ELIGIBLE_PLATFORMS.includes(store.platform.toLowerCase()) &&
+      !associations?.some((assoc) => assoc.storeId === store.id)
   ) || [];
 
   const handleAdd = () => {
@@ -130,6 +135,8 @@ export function StoreAssociationsManager({
             </p>
             <p className="text-xs text-muted-foreground mt-1">
               Infrastructure costs will be divided equally among linked stores for P&L reports.
+              <br />
+              <span className="text-muted-foreground/70">Limited to WooCommerce and Vendure stores (self-hosted platforms).</span>
             </p>
           </div>
           <button
@@ -169,9 +176,11 @@ export function StoreAssociationsManager({
                 Add
               </button>
             </div>
-            {availableStores.length === 0 && associations && associations.length > 0 && (
+            {availableStores.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                All stores are already associated with this Hetzner account.
+                {associations && associations.length > 0 
+                  ? 'All eligible stores are already associated with this Hetzner account.'
+                  : 'No eligible stores available. Hetzner associations are limited to WooCommerce and Vendure stores.'}
               </p>
             )}
           </div>

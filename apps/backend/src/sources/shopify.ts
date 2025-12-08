@@ -10,6 +10,7 @@ import { logger } from '../utils/logger.js';
 import type { StoreShopifyConfig } from '../config.js';
 import type { Order, OrderItem } from '../models.js';
 import { normalizeShopifyStatus } from '../utils/statusNormalization.js';
+import { normalizeCountry, normalizeState } from '../utils/geographic.js';
 
 export interface ShopifyOrder {
   id: number;
@@ -192,8 +193,8 @@ export async function fetchOrders(
       customerEmail: shopifyOrder.customer?.email || shopifyOrder.email || null,
       customerName,
       customerPhone: shopifyOrder.customer?.phone || shopifyOrder.billing_address?.phone || shopifyOrder.shipping_address?.phone || null,
-      shippingCountry: shopifyOrder.shipping_address?.country || null,
-      shippingState: shopifyOrder.shipping_address?.province || null,
+      shippingCountry: normalizeCountry(shopifyOrder.shipping_address?.country) || null,
+      shippingState: normalizeState(shopifyOrder.shipping_address?.province, normalizeCountry(shopifyOrder.shipping_address?.country)) || null,
       shippingCity: shopifyOrder.shipping_address?.city || null,
       shippingPostcode: shopifyOrder.shipping_address?.zip || null,
       createdAt: new Date(),

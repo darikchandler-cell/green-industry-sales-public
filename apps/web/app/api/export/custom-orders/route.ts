@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
+import { normalizeCountry, normalizeState } from '@/lib/utils/geographic';
 
 export async function GET(request: NextRequest) {
   const authResponse = await protectAPI(request);
@@ -48,7 +49,15 @@ export async function GET(request: NextRequest) {
       headers.join(','),
       ...customOrders.map(order => 
         headers.map(header => {
-          const value = order[header];
+          let value = order[header];
+          // Normalize country and state fields
+          if (header === 'Shipping Country' && value) {
+            value = normalizeCountry(String(value));
+          }
+          if (header === 'Shipping State' && value) {
+            const countryValue = order['Shipping Country'];
+            value = normalizeState(String(value), countryValue ? normalizeCountry(String(countryValue)) : undefined);
+          }
           if (value === null || value === undefined) return '';
           const stringValue = String(value);
           if (stringValue.includes(',') || stringValue.includes('"') || stringValue.includes('\n')) {

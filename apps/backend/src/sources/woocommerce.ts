@@ -10,6 +10,7 @@ import { logger } from '../utils/logger.js';
 import type { StoreWooConfig } from '../config.js';
 import type { Order, OrderItem } from '../models.js';
 import { normalizeWooCommerceStatus } from '../utils/statusNormalization.js';
+import { normalizeCountry, normalizeState } from '../utils/geographic.js';
 
 export interface WooCommerceOrder {
   id: number;
@@ -161,8 +162,8 @@ export async function fetchOrders(
         ? `${wooOrder.billing.first_name || ''} ${wooOrder.billing.last_name || ''}`.trim() || null
         : null,
       customerPhone: wooOrder.billing?.phone || null,
-      shippingCountry: wooOrder.shipping?.country || null,
-      shippingState: wooOrder.shipping?.state || null,
+      shippingCountry: normalizeCountry(wooOrder.shipping?.country) || null,
+      shippingState: normalizeState(wooOrder.shipping?.state, normalizeCountry(wooOrder.shipping?.country)) || null,
       shippingCity: wooOrder.shipping?.city || null,
       shippingPostcode: wooOrder.shipping?.postcode || null,
       createdAt: new Date(),

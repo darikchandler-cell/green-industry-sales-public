@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
+import { normalizeCountry, normalizeState } from '@/lib/utils/geographic';
 
 export async function GET(request: NextRequest) {
   const authResponse = await protectAPI(request);
@@ -39,12 +40,16 @@ export async function GET(request: NextRequest) {
        ORDER BY value`
     );
 
+    // Normalize and deduplicate countries and states
+    const normalizedCountries = [...new Set(countries.map(c => normalizeCountry(c.value)).filter(v => v && v !== 'Unknown'))].sort();
+    const normalizedStates = [...new Set(states.map(s => normalizeState(s.value)).filter(v => v && v !== 'Unknown'))].sort();
+    
     return NextResponse.json({
       success: true,
       data: {
         cities: cities.map(c => c.value).filter(Boolean),
-        states: states.map(s => s.value).filter(Boolean),
-        countries: countries.map(c => c.value).filter(Boolean),
+        states: normalizedStates,
+        countries: normalizedCountries,
       },
     });
   } catch (error) {
