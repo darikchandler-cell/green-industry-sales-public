@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { X, Server, Store as StoreIcon, Loader2 } from 'lucide-react';
+import { X, Server, Loader2, Check } from 'lucide-react';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { toast } from 'sonner';
 import type { Store } from '@/lib/types';
@@ -96,15 +95,15 @@ async function fetchAssociations(credentialId: number): Promise<ServerStoreAssoc
   return result.data;
 }
 
-interface SaveAssociationParams {
+interface AddAssociationParams {
   credentialId: number;
   serverId: string;
   serverName: string;
   serverIp: string | null;
-  storeId: number | null;
+  storeId: number;
 }
 
-async function saveAssociation(params: SaveAssociationParams): Promise<void> {
+async function addAssociation(params: AddAssociationParams): Promise<void> {
   const response = await fetch('/api/hetzner/store-associations', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -112,7 +111,17 @@ async function saveAssociation(params: SaveAssociationParams): Promise<void> {
   });
   const result: APIResponse<unknown> = await response.json();
   if (!result.success) {
-    throw new Error(result.error || 'Failed to save association');
+    throw new Error(result.error || 'Failed to add association');
+  }
+}
+
+async function removeAssociation(associationId: number): Promise<void> {
+  const response = await fetch(`/api/hetzner/store-associations/${associationId}`, {
+    method: 'DELETE',
+  });
+  const result: APIResponse<unknown> = await response.json();
+  if (!result.success) {
+    throw new Error(result.error || 'Failed to remove association');
   }
 }
 
@@ -122,7 +131,6 @@ export function StoreAssociationsManager({
   onClose,
 }: StoreAssociationsManagerProps) {
   const queryClient = useQueryClient();
-  const [pendingChanges, setPendingChanges] = useState<Record<string, number | null>>({});
 
   const { data: serversData, isLoading: serversLoading, error: serversError } = useQuery({
     queryKey: ['hetzner-servers', credentialId],
@@ -141,21 +149,29 @@ export function StoreAssociationsManager({
     queryFn: () => fetchAssociations(credentialId),
   });
 
-  const saveMutation = useMutation({
-    mutationFn: saveAssociation,
-    onSuccess: (_, variables) => {
+  const addMutation = useMutation({
+    mutationFn: addAssociation,
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hetzner-servers', credentialId] });
       queryClient.invalidateQueries({ queryKey: ['hetzner-server-associations', credentialId] });
-      toast.success('Server association saved');
-      // Clear pending change for this server
-      setPendingChanges(prev => {
-        const next = { ...prev };
-        delete next[variables.serverId];
-        return next;
-      });
+      toast.success('Store added');
     },
     onError: (error: Error) => {
-      toast.error('Failed to save association', {
+      toast.error('Failed to add store', {
+        description: error.message,
+      });
+    },
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: removeAssociation,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['hetzner-servers', credentialId] });
+      queryClient.invalidateQueries({ queryKey: ['hetzner-server-associations', credentialId] });
+      toast.success('Store removed');
+    },
+    onError: (error: Error) => {
+      toast.error('Failed to remove store', {
         description: error.message,
       });
     },
@@ -167,38 +183,46 @@ export function StoreAssociationsManager({
     (store) => store.isActive && HETZNER_ELIGIBLE_PLATFORMS.includes(store.platform.toLowerCase())
   ) || [];
 
-  // Create a map of server associations
-  const associationMap = new Map<string, ServerStoreAssociation>();
-  associations?.forEach(a => {
-    associationMap.set(a.serverId, a);
-  });
-
-  const handleStoreChange = (server: HetznerServerFromAPI, storeId: number | null) => {
-    setPendingChanges(prev => ({
-      ...prev,
-      [String(server.id)]: storeId,
-    }));
-
-    // Auto-save on change
-    saveMutation.mutate({
-      credentialId,
-      serverId: String(server.id),
-      serverName: server.name,
-      serverIp: server.ip,
-      storeId,
-    });
+  // Get associations for a specific server
+  const getServerAssociations = (serverId: string): ServerStoreAssociation[] => {
+    return associations?.filter(a => a.serverId === serverId) || [];
   };
 
-  const getSelectedStoreId = (server: HetznerServerFromAPI): number | null => {
+  // Check if a store is assigned to a server
+  const isStoreAssigned = (serverId: string, storeId: number): boolean => {
+    return getServerAssociations(serverId).some(a => a.storeId === storeId);
+  };
+
+  // Get association ID for a specific server-store pair
+  const getAssociationId = (serverId: string, storeId: number): number | null => {
+    const assoc = getServerAssociations(serverId).find(a => a.storeId === storeId);
+    return assoc?.id ?? null;
+  };
+
+  const handleToggleStore = (server: HetznerServerFromAPI, store: Store) => {
     const serverId = String(server.id);
-    if (serverId in pendingChanges) {
-      return pendingChanges[serverId];
+    const isAssigned = isStoreAssigned(serverId, store.id);
+
+    if (isAssigned) {
+      // Remove association
+      const assocId = getAssociationId(serverId, store.id);
+      if (assocId) {
+        removeMutation.mutate(assocId);
+      }
+    } else {
+      // Add association
+      addMutation.mutate({
+        credentialId,
+        serverId,
+        serverName: server.name,
+        serverIp: server.ip,
+        storeId: store.id,
+      });
     }
-    const assoc = associationMap.get(serverId);
-    return assoc?.storeId ?? null;
   };
 
   const isLoading = serversLoading || storesLoading;
+  const isMutating = addMutation.isPending || removeMutation.isPending;
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -210,7 +234,7 @@ export function StoreAssociationsManager({
               {credentialName}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Assign each Hetzner server to a store for P&L cost allocation.
+              Assign stores to each Hetzner server for P&L cost allocation.
               <br />
               <span className="text-muted-foreground/70">Limited to WooCommerce and Vendure stores (self-hosted platforms).</span>
             </p>
@@ -240,9 +264,9 @@ export function StoreAssociationsManager({
               <p>No servers found for this Hetzner account.</p>
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {/* Summary */}
-              <div className="bg-muted/50 rounded-lg p-4 mb-4">
+              <div className="bg-muted/50 rounded-lg p-4">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Total Monthly Cost</span>
                   <span className="font-semibold">
@@ -253,65 +277,88 @@ export function StoreAssociationsManager({
 
               {/* Server List */}
               {serversData?.servers.map((server) => {
-                const selectedStoreId = getSelectedStoreId(server);
-                const isSaving = saveMutation.isPending && saveMutation.variables?.serverId === String(server.id);
+                const serverId = String(server.id);
+                const serverAssociations = getServerAssociations(serverId);
+                const assignedStoreCount = serverAssociations.length;
 
                 return (
                   <div
                     key={server.id}
-                    className="border border-border rounded-lg p-4"
+                    className="border border-border rounded-lg overflow-hidden"
                   >
-                    <div className="flex flex-col gap-3">
-                      {/* Server Info */}
-                      <div className="flex items-start gap-3">
-                        <Server className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
-                        <div className="flex-1 min-w-0">
+                    {/* Server Header */}
+                    <div className="bg-muted/30 p-4 flex items-start gap-3">
+                      <Server className="h-5 w-5 text-muted-foreground mt-0.5 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
                           <div className="font-medium">{server.name}</div>
-                          <div className="text-xs text-muted-foreground mt-1 space-y-0.5">
-                            <div>{server.ip || 'No IPv4'} • {server.type}</div>
-                            <div>{server.specs.cores} vCPU • {server.specs.memory}GB RAM • {server.specs.disk}GB SSD</div>
-                            <div>{server.location.city}, {server.location.country}</div>
-                          </div>
-                          <div className="text-sm font-medium text-primary mt-2">
-                            €{server.monthlyEUR.toFixed(2)}/mo (~${server.monthlyUSD.toFixed(2)} USD)
+                          <div className="text-sm font-medium text-primary">
+                            €{server.monthlyEUR.toFixed(2)}/mo
                           </div>
                         </div>
-                      </div>
-
-                      {/* Store Assignment */}
-                      <div className="flex items-center gap-2 pl-8">
-                        <StoreIcon className="h-4 w-4 text-muted-foreground" />
-                        <select
-                          value={selectedStoreId ?? ''}
-                          onChange={(e) => {
-                            const value = e.target.value;
-                            handleStoreChange(server, value ? parseInt(value) : null);
-                          }}
-                          disabled={isSaving}
-                          className="flex-1 px-3 py-2 border rounded-md bg-background disabled:opacity-50"
-                          aria-label={`Select store for ${server.name}`}
-                        >
-                          <option value="">No store assigned</option>
-                          {eligibleStores.map((store) => (
-                            <option key={store.id} value={store.id}>
-                              {store.name} ({store.platform})
-                            </option>
-                          ))}
-                        </select>
-                        {isSaving && (
-                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground flex-shrink-0" />
+                        <div className="text-xs text-muted-foreground mt-1">
+                          {server.ip || 'No IPv4'} • {server.type} • {server.specs.cores} vCPU • {server.specs.memory}GB RAM • {server.location.city}
+                        </div>
+                        {assignedStoreCount > 0 && (
+                          <div className="text-xs text-primary mt-1">
+                            Cost split: ${(server.monthlyUSD / assignedStoreCount).toFixed(2)}/store ({assignedStoreCount} {assignedStoreCount === 1 ? 'store' : 'stores'})
+                          </div>
                         )}
                       </div>
+                    </div>
+
+                    {/* Store Selection */}
+                    <div className="p-4 space-y-2">
+                      <div className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-2">
+                        Assign to Stores
+                      </div>
+                      {eligibleStores.length === 0 ? (
+                        <div className="text-sm text-muted-foreground">
+                          No eligible stores available (WooCommerce/Vendure only)
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {eligibleStores.map((store) => {
+                            const isAssigned = isStoreAssigned(serverId, store.id);
+                            const isProcessing = isMutating;
+
+                            return (
+                              <button
+                                key={store.id}
+                                onClick={() => handleToggleStore(server, store)}
+                                disabled={isProcessing}
+                                className={`
+                                  flex items-center gap-3 p-3 rounded-lg border text-left transition-all
+                                  ${isAssigned
+                                    ? 'border-primary bg-primary/10 text-foreground'
+                                    : 'border-border hover:border-muted-foreground/50 text-muted-foreground hover:text-foreground'
+                                  }
+                                  ${isProcessing ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+                                `}
+                              >
+                                <div className={`
+                                  w-5 h-5 rounded border flex items-center justify-center flex-shrink-0
+                                  ${isAssigned 
+                                    ? 'bg-primary border-primary text-primary-foreground' 
+                                    : 'border-muted-foreground/30'
+                                  }
+                                `}>
+                                  {isAssigned && <Check className="h-3 w-3" />}
+                                  {isProcessing && <Loader2 className="h-3 w-3 animate-spin" />}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <div className="font-medium truncate">{store.name}</div>
+                                  <div className="text-xs opacity-70">{store.platform}</div>
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
               })}
-
-              {eligibleStores.length === 0 && (
-                <div className="text-sm text-muted-foreground bg-muted/30 rounded-lg p-4">
-                  <strong>Note:</strong> No eligible stores available. Hetzner server assignments are limited to WooCommerce and Vendure stores.
-                </div>
-              )}
             </div>
           )}
         </div>

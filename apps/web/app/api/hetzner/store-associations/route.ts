@@ -33,7 +33,7 @@ const createSchema = z.object({
   serverId: z.string().min(1),
   serverName: z.string().optional(),
   serverIp: z.string().optional().nullable(),
-  storeId: z.number().int().positive().nullable(),
+  storeId: z.number().int().positive(), // Required - use DELETE to remove
   allocationPercent: z.number().min(0).max(100).optional().default(100),
   notes: z.string().optional().nullable(),
 });
@@ -144,22 +144,34 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Verify store exists if provided
-    if (data.storeId !== null) {
-      const store = await queryOne<{ id: number }>(
-        `SELECT id FROM stores WHERE id = $1`,
-        [data.storeId]
-      );
+    // Verify store exists
+    const store = await queryOne<{ id: number }>(
+      `SELECT id FROM stores WHERE id = $1`,
+      [data.storeId]
+    );
 
-      if (!store) {
-        return NextResponse.json(
-          { success: false, error: 'Store not found' },
-          { status: 404 }
-        );
-      }
+    if (!store) {
+      return NextResponse.json(
+        { success: false, error: 'Store not found' },
+        { status: 404 }
+      );
     }
 
-    // Upsert association
+    // Check if this specific server-store combination already exists
+    const existing = await queryOne<{ id: number }>(
+      `SELECT id FROM hetzner_server_store_associations 
+       WHERE credential_id = $1 AND server_id = $2 AND store_id = $3`,
+      [data.credentialId, data.serverId, data.storeId]
+    );
+
+    if (existing) {
+      return NextResponse.json(
+        { success: false, error: 'This store is already associated with this server' },
+        { status: 409 }
+      );
+    }
+
+    // Insert new association (multiple stores allowed per server)
     const result = await queryOne<{
       id: number;
       uuid: string;
@@ -175,14 +187,6 @@ export async function POST(request: NextRequest) {
         credential_id, server_id, server_name, server_ip, store_id, allocation_percent, notes
       )
       VALUES ($1, $2, $3, $4, $5, $6, $7)
-      ON CONFLICT (credential_id, server_id)
-      DO UPDATE SET
-        server_name = COALESCE(EXCLUDED.server_name, hetzner_server_store_associations.server_name),
-        server_ip = COALESCE(EXCLUDED.server_ip, hetzner_server_store_associations.server_ip),
-        store_id = EXCLUDED.store_id,
-        allocation_percent = EXCLUDED.allocation_percent,
-        notes = EXCLUDED.notes,
-        updated_at = NOW()
       RETURNING id, uuid, credential_id, server_id, server_name, server_ip, store_id, allocation_percent, notes`,
       [
         data.credentialId,
