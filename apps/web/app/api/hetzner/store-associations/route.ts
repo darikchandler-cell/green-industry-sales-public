@@ -171,6 +171,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Check if the store is already assigned to ANY server (across ALL credentials)
+    // A store can only be assigned to ONE server total
+    const storeUsedElsewhere = await queryOne<{ server_name: string; credential_name: string }>(
+      `SELECT hsa.server_name, c.name as credential_name
+       FROM hetzner_server_store_associations hsa
+       JOIN credentials c ON c.id = hsa.credential_id
+       WHERE hsa.store_id = $1`,
+      [data.storeId]
+    );
+
+    if (storeUsedElsewhere) {
+      return NextResponse.json(
+        { 
+          success: false, 
+          error: `This store is already assigned to server "${storeUsedElsewhere.server_name}" (${storeUsedElsewhere.credential_name})` 
+        },
+        { status: 409 }
+      );
+    }
+
     // Insert new association (multiple stores allowed per server)
     const result = await queryOne<{
       id: number;

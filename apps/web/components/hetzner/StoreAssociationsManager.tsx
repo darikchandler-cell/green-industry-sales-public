@@ -59,6 +59,8 @@ interface ServerStoreAssociation {
   allocationPercent: number;
   notes: string | null;
   storeName?: string;
+  credentialName?: string;
+  credentialCode?: string;
 }
 
 interface ServersAPIResponse {
@@ -91,6 +93,16 @@ async function fetchAssociations(credentialId: number): Promise<ServerStoreAssoc
   const result: APIResponse<ServerStoreAssociation[]> = await response.json();
   if (!result.success || !result.data) {
     throw new Error(result.error || 'Failed to fetch associations');
+  }
+  return result.data;
+}
+
+// Fetch ALL associations across all credentials to check for global store usage
+async function fetchAllAssociations(): Promise<ServerStoreAssociation[]> {
+  const response = await fetch('/api/hetzner/store-associations');
+  const result: APIResponse<ServerStoreAssociation[]> = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to fetch all associations');
   }
   return result.data;
 }
@@ -149,11 +161,18 @@ export function StoreAssociationsManager({
     queryFn: () => fetchAssociations(credentialId),
   });
 
+  // Fetch ALL associations across all credentials to check global store usage
+  const { data: allAssociations } = useQuery({
+    queryKey: ['hetzner-all-associations'],
+    queryFn: fetchAllAssociations,
+  });
+
   const addMutation = useMutation({
     mutationFn: addAssociation,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hetzner-servers', credentialId] });
       queryClient.invalidateQueries({ queryKey: ['hetzner-server-associations', credentialId] });
+      queryClient.invalidateQueries({ queryKey: ['hetzner-all-associations'] });
       toast.success('Store added');
     },
     onError: (error: Error) => {
@@ -168,6 +187,7 @@ export function StoreAssociationsManager({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['hetzner-servers', credentialId] });
       queryClient.invalidateQueries({ queryKey: ['hetzner-server-associations', credentialId] });
+      queryClient.invalidateQueries({ queryKey: ['hetzner-all-associations'] });
       toast.success('Store removed');
     },
     onError: (error: Error) => {
@@ -193,11 +213,17 @@ export function StoreAssociationsManager({
     return getServerAssociations(serverId).some(a => a.storeId === storeId);
   };
 
-  // Check if a store is assigned to ANY other server (not the current one)
+  // Check if a store is assigned to ANY other server (across ALL credentials, not just current)
   const isStoreUsedByOtherServer = (currentServerId: string, storeId: number): { used: boolean; serverName: string | null } => {
-    const otherAssoc = associations?.find(a => a.storeId === storeId && a.serverId !== currentServerId);
+    // Check all associations across all credentials
+    const otherAssoc = allAssociations?.find(a => a.storeId === storeId && a.serverId !== currentServerId);
     if (otherAssoc) {
-      return { used: true, serverName: otherAssoc.serverName || `Server ${otherAssoc.serverId}` };
+      const serverLabel = otherAssoc.serverName || `Server ${otherAssoc.serverId}`;
+      // Include credential name if it's from a different credential
+      const credLabel = otherAssoc.credentialId !== credentialId 
+        ? ` (${otherAssoc.credentialName || 'another account'})` 
+        : '';
+      return { used: true, serverName: `${serverLabel}${credLabel}` };
     }
     return { used: false, serverName: null };
   };
