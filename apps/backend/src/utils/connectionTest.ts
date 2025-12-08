@@ -242,6 +242,38 @@ export async function testStripeConnection(apiKey: string): Promise<ConnectionTe
 }
 
 /**
+ * Test Hetzner Cloud connection
+ */
+export async function testHetznerConnection(apiToken: string): Promise<ConnectionTestResult> {
+  try {
+    const url = 'https://api.hetzner.cloud/v1/servers';
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${apiToken}`,
+        'Content-Type': 'application/json',
+      },
+      timeout: 10000,
+    } as any);
+
+    if (response.ok) {
+      return { connected: true, lastChecked: new Date() };
+    } else if (response.status === 401 || response.status === 403) {
+      return { connected: false, error: 'Invalid API token', lastChecked: new Date() };
+    } else {
+      return { connected: false, error: `HTTP ${response.status}`, lastChecked: new Date() };
+    }
+  } catch (error) {
+    return {
+      connected: false,
+      error: error instanceof Error ? error.message : 'Connection failed',
+      lastChecked: new Date(),
+    };
+  }
+}
+
+/**
  * Test connection for a credential
  */
 export async function testCredentialConnection(
@@ -286,6 +318,11 @@ export async function testCredentialConnection(
       case 'stripe': {
         const apiKey = (credentials.apiKey as string) || '';
         return testStripeConnection(apiKey);
+      }
+      
+      case 'hetzner': {
+        const apiToken = (credentials.apiToken as string) || '';
+        return testHetznerConnection(apiToken);
       }
       
       default:

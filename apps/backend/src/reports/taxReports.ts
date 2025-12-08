@@ -6,6 +6,7 @@
 
 import { query } from '../db.js';
 import type { DateRange } from '../utils/dates.js';
+import { normalizeCountry, normalizeState } from '../utils/geographic.js';
 
 export interface TaxReportByLocation {
   country: string | null;
@@ -97,38 +98,62 @@ export async function getTaxReport(dateRange: DateRange): Promise<TaxReportSumma
     [from, to]
   );
   
+  // Normalize and re-aggregate byCountry data
+  const normalizedByCountryMap = byCountry.reduce((acc, row) => {
+    const country = normalizeCountry(row.country);
+    if (!acc[country]) {
+      acc[country] = { orderCount: 0, revenue: 0, taxCollected: 0 };
+    }
+    acc[country].orderCount += parseInt(row.order_count || '0');
+    acc[country].revenue += parseFloat(row.revenue || '0');
+    acc[country].taxCollected += parseFloat(row.tax_collected || '0');
+    return acc;
+  }, {} as Record<string, { orderCount: number; revenue: number; taxCollected: number }>);
+
+  // Normalize and re-aggregate byState data
+  const normalizedByStateMap = byState.reduce((acc, row) => {
+    const country = normalizeCountry(row.country);
+    const state = normalizeState(row.state, country);
+    const key = `${country}|${state}`;
+    if (!acc[key]) {
+      acc[key] = { country, state, orderCount: 0, revenue: 0, taxCollected: 0 };
+    }
+    acc[key].orderCount += parseInt(row.order_count || '0');
+    acc[key].revenue += parseFloat(row.revenue || '0');
+    acc[key].taxCollected += parseFloat(row.tax_collected || '0');
+    return acc;
+  }, {} as Record<string, { country: string; state: string; orderCount: number; revenue: number; taxCollected: number }>);
+
   return {
     totalTax,
     totalRevenue,
     averageTaxRate,
-    byCountry: byCountry.map(row => {
-      const revenue = parseFloat(row.revenue || '0');
-      const taxCollected = parseFloat(row.tax_collected || '0');
-      const taxPercent = revenue > 0 ? (taxCollected / revenue) * 100 : 0;
-      
-      return {
-        country: row.country,
-        state: null,
-        orderCount: parseInt(row.order_count || '0'),
-        revenue,
-        taxCollected,
-        taxPercent,
-      };
-    }),
-    byState: byState.map(row => {
-      const revenue = parseFloat(row.revenue || '0');
-      const taxCollected = parseFloat(row.tax_collected || '0');
-      const taxPercent = revenue > 0 ? (taxCollected / revenue) * 100 : 0;
-      
-      return {
-        country: row.country,
-        state: row.state,
-        orderCount: parseInt(row.order_count || '0'),
-        revenue,
-        taxCollected,
-        taxPercent,
-      };
-    }),
+    byCountry: Object.entries(normalizedByCountryMap)
+      .map(([country, data]) => {
+        const taxPercent = data.revenue > 0 ? (data.taxCollected / data.revenue) * 100 : 0;
+        return {
+          country,
+          state: null,
+          orderCount: data.orderCount,
+          revenue: data.revenue,
+          taxCollected: data.taxCollected,
+          taxPercent,
+        };
+      })
+      .sort((a, b) => b.taxCollected - a.taxCollected),
+    byState: Object.values(normalizedByStateMap)
+      .map(data => {
+        const taxPercent = data.revenue > 0 ? (data.taxCollected / data.revenue) * 100 : 0;
+        return {
+          country: data.country,
+          state: data.state,
+          orderCount: data.orderCount,
+          revenue: data.revenue,
+          taxCollected: data.taxCollected,
+          taxPercent,
+        };
+      })
+      .sort((a, b) => b.taxCollected - a.taxCollected),
   };
 }
 

@@ -23,6 +23,8 @@ import {
   Info,
   UserCircle,
   DollarSign,
+  LineChart,
+  PenTool,
 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -42,9 +44,8 @@ const navigation = [
   { name: 'Custom Orders', href: '/dashboard/custom-orders', icon: CreditCard },
   { name: 'Customers', href: '/dashboard/customers', icon: Users },
   { name: 'COGS', href: '/dashboard/cogs', icon: DollarSign },
-  { name: 'Analytics', href: '/dashboard/analytics', icon: BarChart3 },
-  { name: 'Reports', href: '/dashboard/reports', icon: FileText },
-  { name: 'Custom Reports', href: '/dashboard/reports/builder', icon: BarChart3 },
+  { name: 'Insights', href: '/dashboard/insights', icon: LineChart },
+  { name: 'Report Builder', href: '/dashboard/reports/builder', icon: PenTool },
   { name: 'Logs', href: '/dashboard/logs', icon: Activity },
   { name: 'AI Chat', href: '/dashboard/ai-chat', icon: MessageSquare },
   { name: 'Account', href: '/dashboard/settings', icon: UserCircle },

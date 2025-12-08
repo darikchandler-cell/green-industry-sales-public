@@ -32,11 +32,12 @@ import { Select } from '@/components/ui/select';
 import { toast } from 'sonner';
 import { StoreAssociationsManager } from '@/components/google-ads/StoreAssociationsManager';
 import { StoreAssociationsManager as ShippoStoreAssociationsManager } from '@/components/shippo/StoreAssociationsManager';
+import { StoreAssociationsManager as HetznerStoreAssociationsManager } from '@/components/hetzner/StoreAssociationsManager';
 
 interface Credential {
   id: number;
   uuid: string;
-  providerType: 'woocommerce' | 'shopify' | 'walmart' | 'amazon' | 'shippo' | 'stripe' | 'google-ads' | 'openai' | 'groq' | 'huggingface' | 'gemini';
+  providerType: 'woocommerce' | 'shopify' | 'walmart' | 'amazon' | 'shippo' | 'stripe' | 'google-ads' | 'openai' | 'groq' | 'huggingface' | 'gemini' | 'hetzner';
   name: string;
   code: string;
   isActive: boolean;
@@ -198,6 +199,7 @@ function getPlaceholderName(providerType: string): string {
     groq: 'Groq API Key',
     huggingface: 'Hugging Face API Key',
     gemini: 'Google Gemini API Key',
+    hetzner: 'Hetzner Cloud Account',
   };
   return placeholders[providerType] || 'Store Name';
 }
@@ -215,6 +217,7 @@ function getPlaceholderCode(providerType: string): string {
     groq: 'groq',
     huggingface: 'huggingface',
     gemini: 'gemini',
+    hetzner: 'hetzner-cloud',
   };
   return placeholders[providerType] || 'store-code';
 }
@@ -267,6 +270,10 @@ function getRequiredFields(providerType: string): {
     },
     gemini: {
       credentials: ['apiKey'],
+      metadata: [],
+    },
+    hetzner: {
+      credentials: ['apiToken'],
       metadata: [],
     },
   };
@@ -1279,6 +1286,27 @@ export function CredentialsClient() {
             </p>
           </div>
         );
+      case 'hetzner':
+        return (
+          <div>
+            {renderLabel('API Token', 'apiToken', providerType)}
+            <input
+              type="password"
+              value={(formData.credentials?.apiToken as string) || ''}
+              onChange={(e) =>
+                setFormData({
+                  ...formData,
+                  credentials: { ...formData.credentials, apiToken: e.target.value },
+                })
+              }
+              className="w-full px-3 py-2 border rounded-md bg-background"
+              placeholder="Enter your Hetzner Cloud API token"
+            />
+            <p className="text-xs text-muted-foreground mt-1">
+              Get your API token from <a href="https://console.hetzner.cloud/projects" target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Hetzner Cloud Console</a> → Security → API Tokens
+            </p>
+          </div>
+        );
       default:
         return null;
     }
@@ -1397,6 +1425,7 @@ export function CredentialsClient() {
                 <option value="gemini">Gemini</option>
                 <option value="google-ads">Google Ads</option>
                 <option value="groq">Groq</option>
+                <option value="hetzner">Hetzner Cloud</option>
                 <option value="huggingface">Hugging Face</option>
                 <option value="openai">OpenAI</option>
                 <option value="shippo">Shippo</option>
@@ -1698,7 +1727,7 @@ export function CredentialsClient() {
                         }
                         return null;
                       })()}
-                      {(cred.providerType === 'google-ads' || cred.providerType === 'shippo') && (
+                      {(cred.providerType === 'google-ads' || cred.providerType === 'shippo' || cred.providerType === 'hetzner') && (
                         <button
                           onClick={() => setStoreAssociationsOpen(cred.id)}
                           className="p-2 text-muted-foreground hover:text-foreground transition-colors"
@@ -1831,6 +1860,16 @@ export function CredentialsClient() {
         if (cred.providerType === 'shippo') {
           return (
             <ShippoStoreAssociationsManager
+              credentialId={cred.id}
+              credentialName={cred.name}
+              onClose={() => setStoreAssociationsOpen(null)}
+            />
+          );
+        }
+        
+        if (cred.providerType === 'hetzner') {
+          return (
+            <HetznerStoreAssociationsManager
               credentialId={cred.id}
               credentialName={cred.name}
               onClose={() => setStoreAssociationsOpen(null)}

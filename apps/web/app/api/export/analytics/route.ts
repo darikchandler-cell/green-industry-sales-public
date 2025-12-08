@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
+import { normalizeCountry, normalizeState } from '@/lib/utils/geographic';
 
 export async function GET(request: NextRequest) {
   const authResponse = await protectAPI(request);
@@ -94,7 +95,7 @@ export async function GET(request: NextRequest) {
       }
 
       case 'geographic': {
-        const geographic = await query<Record<string, unknown>>(
+        const geographicRaw = await query<{ Country: string | null; State: string | null; 'Order Count': string; Revenue: string }>(
           `SELECT
             COALESCE(o.shipping_country, c.shipping_country) as "Country",
             COALESCE(o.shipping_state, c.shipping_state) as "State",
@@ -110,13 +111,28 @@ export async function GET(request: NextRequest) {
           [from || '2020-01-01', to || new Date().toISOString().split('T')[0]]
         );
         
+        // Normalize and re-aggregate the geographic data
+        const normalizedGeoMap = geographicRaw.reduce((acc, row) => {
+          const country = normalizeCountry(row.Country);
+          const state = normalizeState(row.State, country);
+          const key = `${country}|${state}`;
+          if (!acc[key]) {
+            acc[key] = { Country: country, State: state, 'Order Count': 0, Revenue: 0 };
+          }
+          acc[key]['Order Count'] += parseInt(row['Order Count']);
+          acc[key].Revenue += parseFloat(row.Revenue);
+          return acc;
+        }, {} as Record<string, { Country: string; State: string; 'Order Count': number; Revenue: number }>);
+        
+        const geographic = Object.values(normalizedGeoMap).sort((a, b) => b.Revenue - a.Revenue);
+        
         if (geographic.length > 0) {
-          const headers = Object.keys(geographic[0]);
+          const headers = ['Country', 'State', 'Order Count', 'Revenue'];
           csv = [
             headers.join(','),
             ...geographic.map(row => 
               headers.map(h => {
-                const v = row[h];
+                const v = row[h as keyof typeof row];
                 const s = String(v ?? '');
                 return s.includes(',') || s.includes('"') || s.includes('\n') 
                   ? `"${s.replace(/"/g, '""')}"` : s;
@@ -245,17 +261,12 @@ export async function GET(request: NextRequest) {
       }
 
       case 'tax': {
-        const tax = await query<Record<string, unknown>>(
+        const taxRaw = await query<{ Country: string | null; 'Order Count': string; Revenue: string; 'Total Tax': string }>(
           `SELECT
             COALESCE(o.shipping_country, c.shipping_country, 'Unknown') as "Country",
             COUNT(DISTINCT o.id) as "Order Count",
             COALESCE(SUM(o.total_gross), 0) as "Revenue",
-            COALESCE(SUM(o.total_tax), 0) as "Total Tax",
-            CASE
-              WHEN COALESCE(SUM(o.total_gross), 0) > 0
-              THEN (COALESCE(SUM(o.total_tax), 0) / COALESCE(SUM(o.total_gross), 0) * 100)
-              ELSE 0
-            END as "Average Tax Rate %"
+            COALESCE(SUM(o.total_tax), 0) as "Total Tax"
           FROM orders o
           LEFT JOIN customers c ON c.id = o.customer_id
           WHERE o.placed_at >= $1::date AND o.placed_at <= $2::date
@@ -264,13 +275,32 @@ export async function GET(request: NextRequest) {
           [from || '2020-01-01', to || new Date().toISOString().split('T')[0]]
         );
         
+        // Normalize and re-aggregate the tax data
+        const normalizedTaxMap = taxRaw.reduce((acc, row) => {
+          const country = normalizeCountry(row.Country);
+          if (!acc[country]) {
+            acc[country] = { Country: country, 'Order Count': 0, Revenue: 0, 'Total Tax': 0 };
+          }
+          acc[country]['Order Count'] += parseInt(row['Order Count']);
+          acc[country].Revenue += parseFloat(row.Revenue);
+          acc[country]['Total Tax'] += parseFloat(row['Total Tax']);
+          return acc;
+        }, {} as Record<string, { Country: string; 'Order Count': number; Revenue: number; 'Total Tax': number }>);
+        
+        const tax = Object.values(normalizedTaxMap)
+          .map(row => ({
+            ...row,
+            'Average Tax Rate %': row.Revenue > 0 ? (row['Total Tax'] / row.Revenue) * 100 : 0,
+          }))
+          .sort((a, b) => b['Total Tax'] - a['Total Tax']);
+        
         if (tax.length > 0) {
-          const headers = Object.keys(tax[0]);
+          const headers = ['Country', 'Order Count', 'Revenue', 'Total Tax', 'Average Tax Rate %'];
           csv = [
             headers.join(','),
             ...tax.map(row => 
               headers.map(h => {
-                const v = row[h];
+                const v = row[h as keyof typeof row];
                 const s = String(v ?? '');
                 return s.includes(',') || s.includes('"') || s.includes('\n') 
                   ? `"${s.replace(/"/g, '""')}"` : s;

@@ -7,6 +7,7 @@
 import { Router } from 'express';
 import { query } from '../../db.js';
 import { searchCustomers, getTopCustomers } from '../../db/customers.js';
+import { normalizeCountry, normalizeState } from '../../utils/geographic.js';
 
 const router = Router();
 
@@ -198,6 +199,19 @@ router.get('/analytics', async (req, res) => {
       [from, to]
     );
     
+    // Normalize and re-aggregate geographic data
+    const normalizedGeoMap = geographic.reduce((acc, g) => {
+      const country = normalizeCountry(g.country);
+      const state = normalizeState(g.state, country);
+      const key = `${country}|${state}`;
+      if (!acc[key]) {
+        acc[key] = { country, state, orderCount: 0, revenue: 0 };
+      }
+      acc[key].orderCount += parseInt(g.order_count || '0');
+      acc[key].revenue += parseFloat(g.revenue || '0');
+      return acc;
+    }, {} as Record<string, { country: string; state: string; orderCount: number; revenue: number }>);
+
     res.json({
       success: true,
       data: {
@@ -208,12 +222,7 @@ router.get('/analytics', async (req, res) => {
           orderCount: parseInt(c.order_count || '0'),
           revenue: parseFloat(c.revenue || '0'),
         })),
-        geographic: geographic.map(g => ({
-          country: g.country,
-          state: g.state,
-          orderCount: parseInt(g.order_count || '0'),
-          revenue: parseFloat(g.revenue || '0'),
-        })),
+        geographic: Object.values(normalizedGeoMap).sort((a, b) => b.revenue - a.revenue),
       },
     });
   } catch (error) {

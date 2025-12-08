@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
 import { z } from 'zod';
+import { normalizeCountry, normalizeState, getCountryDisplayName } from '@/lib/utils/geographic';
 
 const querySchema = z.object({
   from: z.string().optional(),
@@ -95,9 +96,9 @@ export async function GET(request: NextRequest) {
       revenue: string;
     }>(billingSql, billingParams);
 
-    // Group shipping by country
+    // Group shipping by country (normalized)
     const shippingByCountry = shippingGeographic.reduce((acc, row) => {
-      const country = row.country || 'Unknown';
+      const country = normalizeCountry(row.country);
       if (!acc[country]) {
         acc[country] = { orders: 0, revenue: 0 };
       }
@@ -106,9 +107,9 @@ export async function GET(request: NextRequest) {
       return acc;
     }, {} as Record<string, { orders: number; revenue: number }>);
 
-    // Group billing by country
+    // Group billing by country (normalized)
     const billingByCountry = billingGeographic.reduce((acc, row) => {
-      const country = row.country || 'Unknown';
+      const country = normalizeCountry(row.country);
       if (!acc[country]) {
         acc[country] = { orders: 0, revenue: 0 };
       }
@@ -116,34 +117,65 @@ export async function GET(request: NextRequest) {
       acc[country].revenue += parseFloat(row.revenue);
       return acc;
     }, {} as Record<string, { orders: number; revenue: number }>);
+
+    // Aggregate shipping by normalized country+state
+    const shippingByStateNormalized = shippingGeographic.reduce((acc, row) => {
+      const country = normalizeCountry(row.country);
+      const state = normalizeState(row.state, country);
+      const key = `${country}|${state}`;
+      if (!acc[key]) {
+        acc[key] = { country, state, orders: 0, revenue: 0 };
+      }
+      acc[key].orders += parseInt(row.orders);
+      acc[key].revenue += parseFloat(row.revenue);
+      return acc;
+    }, {} as Record<string, { country: string; state: string; orders: number; revenue: number }>);
+
+    // Aggregate billing by normalized country+state
+    const billingByStateNormalized = billingGeographic.reduce((acc, row) => {
+      const country = normalizeCountry(row.country);
+      const state = normalizeState(row.state, country);
+      const key = `${country}|${state}`;
+      if (!acc[key]) {
+        acc[key] = { country, state, orders: 0, revenue: 0 };
+      }
+      acc[key].orders += parseInt(row.orders);
+      acc[key].revenue += parseFloat(row.revenue);
+      return acc;
+    }, {} as Record<string, { country: string; state: string; orders: number; revenue: number }>);
 
     return NextResponse.json({
       success: true,
       data: {
-        shipping: shippingGeographic.map(row => ({
+        shipping: Object.values(shippingByStateNormalized).map(row => ({
           country: row.country,
           state: row.state,
-          orderCount: parseInt(row.orders),
-          revenue: parseFloat(row.revenue),
+          orderCount: row.orders,
+          revenue: row.revenue,
         })),
-        billing: billingGeographic.map(row => ({
+        billing: Object.values(billingByStateNormalized).map(row => ({
           country: row.country,
           state: row.state,
-          orderCount: parseInt(row.orders),
-          revenue: parseFloat(row.revenue),
+          orderCount: row.orders,
+          revenue: row.revenue,
         })),
-        // Legacy format for backward compatibility
-        byCountry: Object.entries(shippingByCountry).map(([country, data]) => ({
-          country,
-          orders: data.orders,
-          revenue: data.revenue,
-        })),
-        byState: shippingGeographic.map(row => ({
-          country: row.country || 'Unknown',
-          state: row.state || 'Unknown',
-          orders: parseInt(row.orders),
-          revenue: parseFloat(row.revenue),
-        })),
+        // Legacy format for backward compatibility - now normalized
+        byCountry: Object.entries(shippingByCountry)
+          .map(([country, data]) => ({
+            country,
+            countryDisplay: getCountryDisplayName(country),
+            orders: data.orders,
+            revenue: data.revenue,
+          }))
+          .sort((a, b) => b.revenue - a.revenue),
+        byState: Object.values(shippingByStateNormalized)
+          .map(row => ({
+            country: row.country,
+            state: row.state,
+            orders: row.orders,
+            revenue: row.revenue,
+          }))
+          .sort((a, b) => b.revenue - a.revenue),
       },
     });
   } catch (error) {

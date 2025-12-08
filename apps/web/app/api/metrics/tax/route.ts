@@ -7,6 +7,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
 import { z } from 'zod';
+import { normalizeCountry, normalizeState } from '@/lib/utils/geographic';
 
 const querySchema = z.object({
   from: z.string(),
@@ -88,35 +89,57 @@ export async function GET(request: NextRequest) {
       [fromDate, toDate]
     );
 
+    // Normalize and re-aggregate byCountry data
+    const normalizedByCountryMap = byCountry.reduce((acc, row) => {
+      const country = normalizeCountry(row.country);
+      if (!acc[country]) {
+        acc[country] = { orderCount: 0, revenue: 0, taxCollected: 0 };
+      }
+      acc[country].orderCount += parseInt(row.order_count || '0');
+      acc[country].revenue += parseFloat(row.revenue || '0');
+      acc[country].taxCollected += parseFloat(row.tax_collected || '0');
+      return acc;
+    }, {} as Record<string, { orderCount: number; revenue: number; taxCollected: number }>);
+
+    // Normalize and re-aggregate byState data
+    const normalizedByStateMap = byState.reduce((acc, row) => {
+      const country = normalizeCountry(row.country);
+      const state = normalizeState(row.state, country);
+      const key = `${country}|${state}`;
+      if (!acc[key]) {
+        acc[key] = { country, state, orderCount: 0, revenue: 0, taxCollected: 0 };
+      }
+      acc[key].orderCount += parseInt(row.order_count || '0');
+      acc[key].revenue += parseFloat(row.revenue || '0');
+      acc[key].taxCollected += parseFloat(row.tax_collected || '0');
+      return acc;
+    }, {} as Record<string, { country: string; state: string; orderCount: number; revenue: number; taxCollected: number }>);
+
     return NextResponse.json({
       success: true,
       data: {
         totalTax,
         totalRevenue,
         averageTaxRate,
-        byCountry: byCountry.map(row => {
-          const revenue = parseFloat(row.revenue || '0');
-          const taxCollected = parseFloat(row.tax_collected || '0');
-          return {
-            country: row.country,
-            orderCount: parseInt(row.order_count || '0'),
-            revenue,
-            taxCollected,
-            taxPercent: revenue > 0 ? (taxCollected / revenue) * 100 : 0,
-          };
-        }),
-        byState: byState.map(row => {
-          const revenue = parseFloat(row.revenue || '0');
-          const taxCollected = parseFloat(row.tax_collected || '0');
-          return {
-            country: row.country,
-            state: row.state,
-            orderCount: parseInt(row.order_count || '0'),
-            revenue,
-            taxCollected,
-            taxPercent: revenue > 0 ? (taxCollected / revenue) * 100 : 0,
-          };
-        }),
+        byCountry: Object.entries(normalizedByCountryMap)
+          .map(([country, data]) => ({
+            country,
+            orderCount: data.orderCount,
+            revenue: data.revenue,
+            taxCollected: data.taxCollected,
+            taxPercent: data.revenue > 0 ? (data.taxCollected / data.revenue) * 100 : 0,
+          }))
+          .sort((a, b) => b.taxCollected - a.taxCollected),
+        byState: Object.values(normalizedByStateMap)
+          .map(data => ({
+            country: data.country,
+            state: data.state,
+            orderCount: data.orderCount,
+            revenue: data.revenue,
+            taxCollected: data.taxCollected,
+            taxPercent: data.revenue > 0 ? (data.taxCollected / data.revenue) * 100 : 0,
+          }))
+          .sort((a, b) => b.taxCollected - a.taxCollected),
       },
     });
   } catch (error) {

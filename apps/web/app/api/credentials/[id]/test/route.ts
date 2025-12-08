@@ -418,6 +418,38 @@ async function testGeminiConnection(apiKey: string): Promise<{ connected: boolea
   }
 }
 
+async function testHetznerConnection(apiToken: string): Promise<{ connected: boolean; error?: string; details?: { serverCount: number } }> {
+  try {
+    const url = 'https://api.hetzner.cloud/v1/servers';
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${apiToken}`,
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      return { 
+        connected: true,
+        details: { serverCount: data.servers?.length || 0 }
+      };
+    } else if (response.status === 401 || response.status === 403) {
+      return { connected: false, error: 'Invalid API token' };
+    } else {
+      const errorData = await response.json().catch(() => ({}));
+      return { connected: false, error: errorData.error?.message || `HTTP ${response.status}` };
+    }
+  } catch (error) {
+    return {
+      connected: false,
+      error: error instanceof Error ? error.message : 'Connection failed',
+    };
+  }
+}
+
 export async function POST(
   request: NextRequest,
   { params }: { params: { id: string } }
@@ -553,6 +585,12 @@ export async function POST(
       case 'gemini': {
         const apiKey = (decrypted.apiKey as string) || '';
         result = await testGeminiConnection(apiKey);
+        break;
+      }
+      
+      case 'hetzner': {
+        const apiToken = (decrypted.apiToken as string) || '';
+        result = await testHetznerConnection(apiToken);
         break;
       }
       

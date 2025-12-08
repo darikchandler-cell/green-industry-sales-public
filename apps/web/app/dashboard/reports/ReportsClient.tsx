@@ -423,22 +423,41 @@ export function ReportsClient() {
               <div>
                 <h4 className="font-semibold mb-3">Status Breakdown</h4>
                 <div className="space-y-2">
-                  {refunds.byStatus.map((status) => (
-                    <div
-                      key={status.status}
-                      className="flex justify-between items-center p-3 rounded-lg border"
-                    >
-                      <div>
-                        <Badge variant="outline" className="mb-1">
-                          {status.status}
-                        </Badge>
-                        <div className="text-sm text-muted-foreground">{status.orders} orders</div>
+                  {refunds.byStatus.map((status) => {
+                    const statusLower = status.status.toLowerCase();
+                    const getStatusStyle = () => {
+                      if (statusLower.includes('paid') || statusLower.includes('completed') || statusLower.includes('complete') || statusLower.includes('success')) {
+                        return { badge: 'bg-emerald-500 text-white border-emerald-500', border: 'border-emerald-500/30 bg-emerald-500/5' };
+                      }
+                      if (statusLower.includes('pending') || statusLower.includes('on-hold') || statusLower.includes('hold')) {
+                        return { badge: 'bg-amber-500 text-white border-amber-500', border: 'border-amber-500/30 bg-amber-500/5' };
+                      }
+                      if (statusLower.includes('processing') || statusLower.includes('shipped') || statusLower.includes('in progress')) {
+                        return { badge: 'bg-blue-500 text-white border-blue-500', border: 'border-blue-500/30 bg-blue-500/5' };
+                      }
+                      if (statusLower.includes('failed') || statusLower.includes('cancelled') || statusLower.includes('canceled') || statusLower.includes('refund')) {
+                        return { badge: 'bg-red-500 text-white border-red-500', border: 'border-red-500/30 bg-red-500/5' };
+                      }
+                      return { badge: '', border: '' };
+                    };
+                    const styles = getStatusStyle();
+                    return (
+                      <div
+                        key={status.status}
+                        className={`flex justify-between items-center p-3 rounded-lg border ${styles.border}`}
+                      >
+                        <div>
+                          <Badge variant="outline" className={`mb-1 ${styles.badge}`}>
+                            {status.status}
+                          </Badge>
+                          <div className="text-sm text-muted-foreground">{status.orders} orders</div>
+                        </div>
+                        <div className="text-right font-semibold">
+                          {formatCurrency(status.revenue)}
+                        </div>
                       </div>
-                      <div className="text-right font-semibold">
-                        {formatCurrency(status.revenue)}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>

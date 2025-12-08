@@ -1,9 +1,6 @@
-// Force dynamic rendering for this route
-export const dynamic = 'force-dynamic';
+import { redirect } from 'next/navigation';
 
-import { AnalyticsClient } from './AnalyticsClient';
-
+// Redirect old analytics page to the new consolidated insights page
 export default function AnalyticsPage() {
-  return <AnalyticsClient />;
+  redirect('/dashboard/insights');
 }
-

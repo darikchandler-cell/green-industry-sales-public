@@ -18,7 +18,7 @@ const querySchema = z.object({
 });
 
 const createSchema = z.object({
-  providerType: z.enum(['woocommerce', 'shopify', 'walmart', 'amazon', 'shippo', 'stripe', 'google-ads', 'openai', 'groq', 'huggingface', 'gemini']),
+  providerType: z.enum(['woocommerce', 'shopify', 'walmart', 'amazon', 'shippo', 'stripe', 'google-ads', 'openai', 'groq', 'huggingface', 'gemini', 'hetzner']),
   name: z.string().min(1),
   code: z.string().min(1),
   credentials: z.record(z.unknown()),

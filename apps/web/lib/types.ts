@@ -44,6 +44,21 @@ export interface ShippoStoreAssociation {
   storePlatform?: string;
 }
 
+// Hetzner Models
+export interface HetznerStoreAssociation {
+  id: number;
+  uuid: string;
+  credentialId: number;
+  storeId: number;
+  createdAt: Date;
+  updatedAt: Date;
+  credentialName?: string;
+  credentialCode?: string;
+  storeName?: string;
+  storeCode?: string;
+  storePlatform?: string;
+}
+
 export interface GoogleAdsSpend {
   id: number;
   uuid: string;
