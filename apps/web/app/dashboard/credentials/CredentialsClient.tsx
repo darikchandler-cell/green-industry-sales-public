@@ -1535,12 +1535,41 @@ export function CredentialsClient() {
 
         return (
           <div key={providerType} className="bg-card border border-border rounded-lg p-6">
-            <div className="flex items-center gap-3 mb-4">
-              <div className={`p-2 rounded-lg ${colorClass} text-white`}>
-                <Icon className="h-5 w-5" />
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg ${colorClass} text-white`}>
+                  <Icon className="h-5 w-5" />
+                </div>
+                <h2 className="text-xl font-semibold capitalize">{providerType.replace('-', ' ')}</h2>
+                <span className="text-sm text-muted-foreground">({creds.length})</span>
               </div>
-              <h2 className="text-xl font-semibold capitalize">{providerType}</h2>
-              <span className="text-sm text-muted-foreground">({creds.length})</span>
+              <button
+                onClick={() => {
+                  // Pre-select this provider type and open create form
+                  const defaultMetadata = providerType === 'amazon' 
+                    ? { region: 'us-east-1', marketplaceIds: ['ATVPDKIKX0DER'] }
+                    : {};
+                  setFormData({
+                    providerType,
+                    name: '',
+                    code: '',
+                    credentials: {},
+                    metadata: defaultMetadata,
+                    isActive: true,
+                  });
+                  setShowCreateForm(true);
+                  // Scroll to form after a brief delay
+                  setTimeout(() => {
+                    if (formRef.current) {
+                      formRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }
+                  }, 100);
+                }}
+                className="p-1.5 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                title={`Add ${providerType.replace('-', ' ')} credential`}
+              >
+                <Plus className="h-4 w-4" />
+              </button>
             </div>
             <div className="space-y-3">
               {creds.map((cred) => {
