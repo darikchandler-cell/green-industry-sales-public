@@ -45,8 +45,8 @@ export interface ComparisonMetrics {
   change: {
     revenue: number;
     revenuePercent: number;
-    grossProfit: number;
-    grossProfitPercent: number;
+    margin: number;  // marginDollars change (includes all costs)
+    marginPercent: number;
     unitsSold: number;
     unitsSoldPercent: number;
     orderCount: number;
@@ -60,8 +60,9 @@ export interface TopSKU {
   revenue: number;
   unitsSold: number;
   grossProfit: number;
-  marginDollars: number;
-  marginPercent: number;
+  // Gross margin = grossProfit + shippingProfit (does NOT include platform fees, payment processing, etc.)
+  grossMarginDollars: number;
+  grossMarginPercent: number;
 }
 
 export interface TopStore {
@@ -219,8 +220,9 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   const netProfitPercent = totalRevenue > 0 ? (netProfit / totalRevenue) * 100 : 0;
   
   // ROI calculations
-  const roi = adSpend > 0 ? ((totalRevenue - adSpend) / adSpend) * 100 : 0;
-  const roas = adSpend > 0 ? totalRevenue / adSpend : 0; // Return on Ad Spend
+  // ROI = (Net Profit / Ad Spend) * 100 - measures actual return on advertising investment
+  const roi = adSpend > 0 ? (netProfit / adSpend) * 100 : 0;
+  const roas = adSpend > 0 ? totalRevenue / adSpend : 0; // Return on Ad Spend (Revenue / Ad Spend)
   
   return {
     revenue,
@@ -294,8 +296,9 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
     const revenue = parseFloat(row.revenue || '0');
     const grossProfit = parseFloat(row.gross_profit || '0');
     const shippingProfit = parseFloat(row.shipping_profit || '0');
-    const marginDollars = grossProfit + shippingProfit;
-    const marginPercent = revenue > 0 ? (marginDollars / revenue) * 100 : 0;
+    // Gross margin = grossProfit + shippingProfit (excludes platform fees, payment processing, etc.)
+    const grossMarginDollars = grossProfit + shippingProfit;
+    const grossMarginPercent = revenue > 0 ? (grossMarginDollars / revenue) * 100 : 0;
     
     return {
       normalizedSku: row.normalized_sku,
@@ -303,8 +306,8 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
       revenue,
       unitsSold: parseInt(row.units_sold || '0'),
       grossProfit,
-      marginDollars,
-      marginPercent,
+      grossMarginDollars,
+      grossMarginPercent,
     };
   });
 }
@@ -359,10 +362,11 @@ export function calculateComparison(
     ? (revenueChange / prior.revenue) * 100 
     : (current.revenue > 0 ? 100 : 0);
   
-  const grossProfitChange = current.grossProfit - prior.grossProfit;
-  const grossProfitPercent = prior.grossProfit > 0
-    ? (grossProfitChange / prior.grossProfit) * 100
-    : (current.grossProfit > 0 ? 100 : 0);
+  // Use marginDollars for comparison (includes all costs: platform fees, payment processing, etc.)
+  const marginChange = current.marginDollars - prior.marginDollars;
+  const marginPercent = prior.marginDollars > 0
+    ? (marginChange / prior.marginDollars) * 100
+    : (current.marginDollars > 0 ? 100 : 0);
   
   const unitsSoldChange = current.unitsSold - prior.unitsSold;
   const unitsSoldPercent = prior.unitsSold > 0
@@ -377,8 +381,8 @@ export function calculateComparison(
   return {
     revenue: revenueChange,
     revenuePercent,
-    grossProfit: grossProfitChange,
-    grossProfitPercent,
+    margin: marginChange,
+    marginPercent,
     unitsSold: unitsSoldChange,
     unitsSoldPercent,
     orderCount: orderCountChange,

@@ -320,11 +320,11 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="height: 110px;">
                             <tr>
                               <td style="text-align: center; padding: 12px 8px; background: #1e293b; border-radius: 8px; border: 1px solid #334155; vertical-align: middle; height: 100%;">
-                                <div style="font-size: 11px; color: #94a3b8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Profit</div>
-                                <div style="font-size: 22px; font-weight: 700; color: ${getChangeColor(comparison.change.grossProfitPercent)}; margin-bottom: 4px; line-height: 1.1; white-space: nowrap;">
-                                  ${getChangeIcon(comparison.change.grossProfitPercent)} ${formatPercent(comparison.change.grossProfitPercent)}
+                                <div style="font-size: 11px; color: #94a3b8; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600;">Margin</div>
+                                <div style="font-size: 22px; font-weight: 700; color: ${getChangeColor(comparison.change.marginPercent)}; margin-bottom: 4px; line-height: 1.1; white-space: nowrap;">
+                                  ${getChangeIcon(comparison.change.marginPercent)} ${formatPercent(comparison.change.marginPercent)}
                                 </div>
-                                <div style="font-size: 11px; color: #cbd5e1; word-break: break-word;">${formatCurrency(comparison.change.grossProfit)}</div>
+                                <div style="font-size: 11px; color: #cbd5e1; word-break: break-word;">${formatCurrency(comparison.change.margin)}</div>
                               </td>
                             </tr>
                           </table>
@@ -378,7 +378,7 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                           <th style="text-align: left; padding: 12px 0; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #334155;">PRODUCT</th>
                           <th style="text-align: right; padding: 12px 0; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #334155;">REVENUE</th>
                           <th style="text-align: right; padding: 12px 0; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #334155;">UNITS</th>
-                          <th style="text-align: right; padding: 12px 0; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #334155;">MARGIN</th>
+                          <th style="text-align: right; padding: 12px 0; font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid #334155;">GROSS MARGIN</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -403,8 +403,8 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                                         <div style="font-size: 13px; color: #94a3b8; word-break: break-word;">${formatNumber(sku.unitsSold)}</div>
                                       </td>
                                       <td width="16.66%" style="text-align: right; vertical-align: top;">
-                                        <div style="font-size: 14px; font-weight: 600; color: #22c55e; word-break: break-word;">${formatCurrency(sku.marginDollars)}</div>
-                                        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">${sku.marginPercent.toFixed(1)}%</div>
+                                        <div style="font-size: 14px; font-weight: 600; color: #22c55e; word-break: break-word;">${formatCurrency(sku.grossMarginDollars)}</div>
+                                        <div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">${sku.grossMarginPercent.toFixed(1)}%</div>
                                       </td>
                                     </tr>
                                     <tr>
@@ -625,13 +625,13 @@ ${customOrdersSummary.totalOrders > 0 ? `
 ${comparison ? `
 Period Comparison:
 - Revenue: ${formatPercent(comparison.change.revenuePercent)} (${formatCurrency(comparison.change.revenue)})
-- Profit: ${formatPercent(comparison.change.grossProfitPercent)} (${formatCurrency(comparison.change.grossProfit)})
+- Margin: ${formatPercent(comparison.change.marginPercent)} (${formatCurrency(comparison.change.margin)})
 - Units: ${formatPercent(comparison.change.unitsSoldPercent)} (${formatNumber(comparison.change.unitsSold)})
 - Orders: ${formatPercent(comparison.change.orderCountPercent)} (${formatNumber(comparison.change.orderCount)})
 ` : ''}
 
 Top SKUs:
-${topSkus.map((sku, i) => `${i + 1}. ${sku.normalizedSku} - ${sku.title || 'N/A'}: ${formatCurrency(sku.revenue)} (${formatNumber(sku.unitsSold)} units) - Margin: ${formatCurrency(sku.marginDollars)} (${sku.marginPercent.toFixed(1)}%)`).join('\n')}
+${topSkus.map((sku, i) => `${i + 1}. ${sku.normalizedSku} - ${sku.title || 'N/A'}: ${formatCurrency(sku.revenue)} (${formatNumber(sku.unitsSold)} units) - Gross Margin: ${formatCurrency(sku.grossMarginDollars)} (${sku.grossMarginPercent.toFixed(1)}%)`).join('\n')}
 
 ${taxReport ? `
 Sales Tax Report:

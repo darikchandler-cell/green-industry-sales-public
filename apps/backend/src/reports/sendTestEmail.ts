@@ -76,8 +76,8 @@ async function sendTestEmail(): Promise<void> {
           revenue: 25000,
           unitsSold: 250,
           grossProfit: 12000,
-          marginDollars: 10000,
-          marginPercent: 40.0,
+          grossMarginDollars: 10000,
+          grossMarginPercent: 40.0,
         },
         {
           normalizedSku: 'SKU-002',
@@ -85,8 +85,8 @@ async function sendTestEmail(): Promise<void> {
           revenue: 20000,
           unitsSold: 400,
           grossProfit: 8000,
-          marginDollars: 7000,
-          marginPercent: 35.0,
+          grossMarginDollars: 7000,
+          grossMarginPercent: 35.0,
         },
         {
           normalizedSku: 'SKU-003',
@@ -94,8 +94,8 @@ async function sendTestEmail(): Promise<void> {
           revenue: 15000,
           unitsSold: 500,
           grossProfit: 6000,
-          marginDollars: 5000,
-          marginPercent: 33.3,
+          grossMarginDollars: 5000,
+          grossMarginPercent: 33.3,
         },
       ],
       topStores: [
@@ -223,8 +223,8 @@ async function sendTestEmail(): Promise<void> {
         change: {
           revenue: 10000,
           revenuePercent: 8.7,
-          grossProfit: 5000,
-          grossProfitPercent: 10.0,
+          margin: 5000,
+          marginPercent: 10.0,
           unitsSold: 100,
           unitsSoldPercent: 8.7,
           orderCount: 25,
