@@ -613,7 +613,8 @@ Key Metrics:
 - Revenue: ${formatCurrency(metrics.revenue)}
 - Margin (with Shipping): ${formatCurrency(metrics.marginDollars)} (${metrics.marginPercent.toFixed(1)}%)
 - Gross Profit: ${formatCurrency(metrics.grossProfit)} (${metrics.grossProfitPercent.toFixed(1)}%)
-- Shipping Profit: ${formatCurrency(metrics.shippingProfit)} (Outbound Cost: ${formatCurrency(metrics.shippingCost)}${metrics.returnCost > 0 ? `, Return Cost: ${formatCurrency(metrics.returnCost)}` : ''})
+- Shipping Profit: ${formatCurrency(metrics.shippingProfit)} (Outbound Cost: ${formatCurrency(metrics.shippingCost)}${metrics.returnCost > 0 ? `, Return Cost: ${formatCurrency(metrics.returnCost)}` : ''})${metrics.infrastructureCosts > 0 ? `
+- Infrastructure Costs: ${formatCurrency(metrics.infrastructureCosts)} (Servers, Cloud)` : ''}
 - Units Sold: ${formatNumber(metrics.unitsSold)}
 - Total Orders: ${formatNumber(metrics.orderCount + metrics.customOrderCount)}
 - Successful Orders: ${formatNumber(metrics.successfulOrders)} (${formatCurrency(metrics.successfulRevenue)})

@@ -21,7 +21,11 @@ export interface SalesMetrics {
   totalShippingCosts: number; // shippingCost + returnCost
   shippingRevenue: number; // Total customer-paid shipping
   shippingProfit: number; // Overpaid shipping (profit)
+  platformFees: number; // 15% platform fees for Amazon/Walmart
+  paymentProcessingFees: number; // Payment processing fees (Stripe, etc.)
+  monthlyOperationalCosts: number; // Monthly operational costs (Shopify, etc.)
   adSpend: number; // Google Ads spend
+  infrastructureCosts: number; // Hetzner and other server costs
   netProfit: number; // Margin - Ad Spend
   netProfitPercent: number; // Net profit as % of revenue
   roi: number; // Return on Investment ((Revenue - Ad Spend) / Ad Spend * 100)
@@ -97,6 +101,8 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     shipping_revenue: string;
     shipping_profit: string;
     platform_fees: string;
+    payment_processing_fees: string;
+    monthly_operational_costs: string;
     units_sold: string;
     order_count: string;
     custom_order_count: string;
@@ -187,14 +193,24 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     const paymentProcessingFees = parseFloat(row?.payment_processing_fees || '0');
     const monthlyOperationalCosts = parseFloat(row?.monthly_operational_costs || '0');
     const adSpend = parseFloat(row?.ad_spend || '0');
+
+    // Get infrastructure costs (Hetzner servers, etc.)
+    const infraResult = await query<{ total_usd: string }>(
+      `SELECT COALESCE(SUM(amount_usd), 0) as total_usd
+       FROM infrastructure_costs
+       WHERE month >= DATE_TRUNC('month', $1::date)
+         AND month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'`,
+      [from, to]
+    );
+    const infrastructureCosts = parseFloat(infraResult[0]?.total_usd || '0');
     
     // Total shipping costs = outbound shipping + return costs
     const totalShippingCosts = shippingCost + returnCost;
     
-    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs
-    // Platform fees (15% for Walmart/Amazon), payment processing fees (2.9% + $0.30 for WooCommerce/Shopify), monthly costs, and return costs reduce margin
+    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs - Infrastructure Costs
+    // Platform fees (15% for Walmart/Amazon), payment processing fees (2.9% + $0.30 for WooCommerce/Shopify), monthly costs, infrastructure costs, and return costs reduce margin
     // Note: Custom orders don't have COGS, so they're pure revenue
-    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees - monthlyOperationalCosts + customOrdersRevenue;
+    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees - monthlyOperationalCosts - infrastructureCosts + customOrdersRevenue;
   const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
   const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
   
@@ -215,6 +231,7 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     platformFees,
     paymentProcessingFees,
     monthlyOperationalCosts,
+    infrastructureCosts,
     marginDollars,
     marginPercent,
     shippingCost,
