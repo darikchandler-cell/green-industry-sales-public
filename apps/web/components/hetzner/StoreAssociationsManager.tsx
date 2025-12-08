@@ -188,9 +188,18 @@ export function StoreAssociationsManager({
     return associations?.filter(a => a.serverId === serverId) || [];
   };
 
-  // Check if a store is assigned to a server
+  // Check if a store is assigned to a specific server
   const isStoreAssigned = (serverId: string, storeId: number): boolean => {
     return getServerAssociations(serverId).some(a => a.storeId === storeId);
+  };
+
+  // Check if a store is assigned to ANY other server (not the current one)
+  const isStoreUsedByOtherServer = (currentServerId: string, storeId: number): { used: boolean; serverName: string | null } => {
+    const otherAssoc = associations?.find(a => a.storeId === storeId && a.serverId !== currentServerId);
+    if (otherAssoc) {
+      return { used: true, serverName: otherAssoc.serverName || `Server ${otherAssoc.serverId}` };
+    }
+    return { used: false, serverName: null };
   };
 
   // Get association ID for a specific server-store pair
@@ -320,35 +329,48 @@ export function StoreAssociationsManager({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           {eligibleStores.map((store) => {
                             const isAssigned = isStoreAssigned(serverId, store.id);
-                            const isProcessing = isMutating;
+                            const usedByOther = isStoreUsedByOtherServer(serverId, store.id);
+                            const isDisabled = isMutating || (usedByOther.used && !isAssigned);
 
                             return (
                               <button
                                 key={store.id}
-                                onClick={() => handleToggleStore(server, store)}
-                                disabled={isProcessing}
+                                onClick={() => !usedByOther.used && handleToggleStore(server, store)}
+                                disabled={isDisabled}
+                                title={usedByOther.used ? `Already assigned to ${usedByOther.serverName}` : undefined}
                                 className={`
                                   flex items-center gap-3 p-3 rounded-lg border text-left transition-all
                                   ${isAssigned
                                     ? 'border-primary bg-primary/10 text-foreground'
+                                    : usedByOther.used
+                                    ? 'border-border bg-muted/30 text-muted-foreground/50 cursor-not-allowed'
                                     : 'border-border hover:border-muted-foreground/50 text-muted-foreground hover:text-foreground'
                                   }
-                                  ${isProcessing ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}
+                                  ${isMutating ? 'opacity-50 cursor-not-allowed' : usedByOther.used ? '' : 'cursor-pointer'}
                                 `}
                               >
                                 <div className={`
                                   w-5 h-5 rounded border flex items-center justify-center flex-shrink-0
                                   ${isAssigned 
                                     ? 'bg-primary border-primary text-primary-foreground' 
+                                    : usedByOther.used
+                                    ? 'border-muted-foreground/20 bg-muted/50'
                                     : 'border-muted-foreground/30'
                                   }
                                 `}>
                                   {isAssigned && <Check className="h-3 w-3" />}
-                                  {isProcessing && <Loader2 className="h-3 w-3 animate-spin" />}
+                                  {isMutating && <Loader2 className="h-3 w-3 animate-spin" />}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                  <div className="font-medium truncate">{store.name}</div>
-                                  <div className="text-xs opacity-70">{store.platform}</div>
+                                  <div className={`font-medium truncate ${usedByOther.used && !isAssigned ? 'line-through' : ''}`}>
+                                    {store.name}
+                                  </div>
+                                  <div className="text-xs opacity-70">
+                                    {usedByOther.used && !isAssigned 
+                                      ? `Used by ${usedByOther.serverName}`
+                                      : store.platform
+                                    }
+                                  </div>
                                 </div>
                               </button>
                             );
