@@ -47,6 +47,7 @@ export function AiChatSidebar({ isOpen, onClose }: AiChatSidebarProps) {
 
       {/* Sidebar */}
       <div
+        data-sidebar
         className={cn(
           'fixed top-0 right-0 h-full z-50',
           'bg-card border-l border-border',
@@ -84,7 +85,7 @@ export function AiChatSidebar({ isOpen, onClose }: AiChatSidebarProps) {
         </div>
 
         {/* Chat Content */}
-        <div className="flex-1 overflow-hidden p-0">
+        <div className="flex-1 overflow-hidden p-0 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border hover:scrollbar-thumb-muted-foreground/50">
           <AiChatClient compact={true} />
         </div>
       </div>

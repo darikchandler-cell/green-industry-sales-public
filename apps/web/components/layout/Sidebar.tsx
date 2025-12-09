@@ -122,8 +122,8 @@ export function Sidebar() {
       {/* Mobile sidebar */}
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-40 bg-black/50" onClick={() => setMobileMenuOpen(false)}>
-          <div className="fixed inset-y-0 left-0 w-64 bg-card border-r border-border shadow-lg flex flex-col" onClick={(e) => e.stopPropagation()}>
-            <nav className="mt-16 px-4 py-6 space-y-2 flex-1 overflow-y-auto">
+          <div className="fixed inset-y-0 left-0 w-64 bg-card border-r border-border shadow-lg flex flex-col" data-sidebar onClick={(e) => e.stopPropagation()}>
+            <nav className="mt-16 px-4 py-6 space-y-2 flex-1 overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border hover:scrollbar-thumb-muted-foreground/50">
               {navigation.map((item) => {
                 const Icon = item.icon;
                 const isActive = pathname === item.href;
@@ -161,6 +161,7 @@ export function Sidebar() {
 
       {/* Desktop sidebar */}
       <aside
+        data-sidebar
         className={cn(
           'hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:border-r lg:border-border lg:bg-card transition-all duration-300',
           isCollapsed ? 'lg:w-16' : 'lg:w-64'
@@ -190,18 +191,18 @@ export function Sidebar() {
             )}
           </Link>
         </div>
-        {/* Collapse/Expand Button - positioned on the border */}
+        {/* Collapse/Expand Button - positioned on the border, below nav items */}
         <button
           onClick={toggleCollapse}
           className={cn(
-            'absolute right-[-12px] top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-card border border-border shadow-md hover:bg-muted transition-colors flex items-center justify-center z-10 hidden lg:flex',
+            'absolute right-[-12px] top-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-card border border-border shadow-md hover:bg-muted transition-colors flex items-center justify-center hidden lg:flex',
             isCollapsed ? 'rotate-180' : ''
           )}
           aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         >
           <ChevronLeft className="h-4 w-4 text-muted-foreground" />
         </button>
-        <div className="flex flex-col flex-grow overflow-y-auto">
+        <div className="flex flex-col flex-grow overflow-y-auto scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border hover:scrollbar-thumb-muted-foreground/50">
           <nav className={cn('flex-1 py-6 space-y-2', isCollapsed ? 'px-2' : 'px-4')}>
             {navigation.map((item) => {
               const Icon = item.icon;

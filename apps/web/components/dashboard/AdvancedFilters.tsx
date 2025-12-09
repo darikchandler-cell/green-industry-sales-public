@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input } from '@/components/ui/input';
+import { DatePicker } from '@/components/ui/date-picker';
 import { X, Filter, ChevronDown, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
@@ -162,19 +162,21 @@ export function AdvancedFilters({
               <div>
                 <label className="text-sm font-medium mb-2 block">Date Range</label>
                 <div className="grid grid-cols-2 gap-2">
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={filters.dateFrom || ''}
-                    onChange={(e) =>
-                      onFiltersChange({ ...filters, dateFrom: e.target.value || undefined })
+                    onChange={(value) =>
+                      onFiltersChange({ ...filters, dateFrom: value || undefined })
                     }
+                    max={filters.dateTo}
+                    placeholder="From"
                   />
-                  <Input
-                    type="date"
+                  <DatePicker
                     value={filters.dateTo || ''}
-                    onChange={(e) =>
-                      onFiltersChange({ ...filters, dateTo: e.target.value || undefined })
+                    onChange={(value) =>
+                      onFiltersChange({ ...filters, dateTo: value || undefined })
                     }
+                    min={filters.dateFrom}
+                    placeholder="To"
                   />
                 </div>
               </div>

@@ -399,7 +399,7 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
               </Button>
             </div>
           </CardHeader>
-          <CardContent className="flex-1 overflow-y-auto p-0">
+          <CardContent className="flex-1 overflow-y-auto p-0 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border hover:scrollbar-thumb-muted-foreground/50">
             {isLoadingConversations ? (
               <div className="p-4 space-y-2">
                 <Skeleton className="h-12 w-full" />
@@ -451,7 +451,7 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
         <Card className="flex-1 flex flex-col overflow-hidden">
         <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
           {/* Messages */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-4">
+          <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border hover:scrollbar-thumb-muted-foreground/50">
             {messages.length === 0 && (
               <div className="text-center py-12">
                 <Bot className="h-12 w-12 mx-auto text-muted-foreground mb-4" />

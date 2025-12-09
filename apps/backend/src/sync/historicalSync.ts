@@ -111,6 +111,40 @@ async function syncShopifyChunk(
 }
 
 /**
+ * Merge duplicate SKU items in an order
+ * Orders can have multiple line items with the same SKU - we merge them to avoid unique constraint violations
+ */
+function mergeDuplicateItems(items: any[]): any[] {
+  const itemMap = new Map<string, any>();
+  
+  for (const item of items) {
+    const key = item.rawSku || 'NO-SKU';
+    
+    if (itemMap.has(key)) {
+      // Merge with existing item
+      const existing = itemMap.get(key);
+      existing.quantity += item.quantity || 0;
+      existing.lineSubtotal = (existing.lineSubtotal || 0) + (item.lineSubtotal || 0);
+      existing.lineTotal = (existing.lineTotal || 0) + (item.lineTotal || 0);
+      // Keep the title from the first item
+    } else {
+      // Add new item (clone to avoid mutating original)
+      itemMap.set(key, { ...item });
+    }
+  }
+  
+  // Recalculate price per unit based on merged totals
+  const mergedItems = Array.from(itemMap.values());
+  for (const item of mergedItems) {
+    if (item.quantity > 0 && item.lineTotal) {
+      item.pricePerUnit = item.lineTotal / item.quantity;
+    }
+  }
+  
+  return mergedItems;
+}
+
+/**
  * Process orders chunk (shared logic)
  */
 async function processOrdersChunk(
@@ -184,10 +218,13 @@ async function processOrdersChunk(
       order.customerPhone = normalizePhone(order.customerPhone) || order.customerPhone;
       
       const orderId = await upsertOrder(order);
-      await replaceOrderItems(orderId, items);
+      
+      // Merge duplicate SKU items to avoid unique constraint violations
+      const mergedItems = mergeDuplicateItems(items);
+      await replaceOrderItems(orderId, mergedItems);
       
       ordersProcessed++;
-      itemsProcessed += items.length;
+      itemsProcessed += mergedItems.length;
       
       if (order.placedAt > latestDate) {
         latestDate = order.placedAt;

@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Input } from '@/components/ui/input';
-import { Select } from '@/components/ui/select';
+import { DatePicker } from '@/components/ui/date-picker';
+import { CustomSelect } from '@/components/ui/custom-select';
 import { format, subDays, subWeeks, subMonths, subQuarters, subYears, startOfMonth, startOfWeek, startOfQuarter, startOfYear, endOfMonth, endOfYear, startOfToday } from 'date-fns';
 
 interface DateRangePickerProps {
@@ -11,22 +11,23 @@ interface DateRangePickerProps {
   onChange: (from: string, to: string) => void;
 }
 
-const presets = [
-  { label: 'Today', type: 'days', value: 0 },
-  { label: 'Yesterday', type: 'yesterday', value: null },
-  { label: 'Last 7 days', type: 'days', value: 7 },
-  { label: 'Last week', type: 'weeks', value: 1 },
-  { label: 'Last 30 days', type: 'days', value: 30 },
-  { label: 'Last month', type: 'months', value: 1 },
-  { label: 'Last 90 days', type: 'days', value: 90 },
-  { label: 'This month', type: 'month', value: null },
-  { label: 'Last quarter', type: 'quarters', value: 1 },
-  { label: 'This quarter', type: 'quarter', value: null },
-  { label: 'Last 6 months', type: 'months', value: 6 },
-  { label: 'Year to date', type: 'ytd', value: null },
-  { label: 'Last year', type: 'years', value: 1 },
-  { label: 'This year', type: 'year', value: null },
-  { label: 'All time', type: 'all-time', value: null },
+const presetOptions = [
+  { value: '', label: 'Custom' },
+  { value: 'days:0', label: 'Today' },
+  { value: 'yesterday', label: 'Yesterday' },
+  { value: 'days:7', label: 'Last 7 days' },
+  { value: 'weeks:1', label: 'Last week' },
+  { value: 'days:30', label: 'Last 30 days' },
+  { value: 'months:1', label: 'Last month' },
+  { value: 'days:90', label: 'Last 90 days' },
+  { value: 'month', label: 'This month' },
+  { value: 'quarters:1', label: 'Last quarter' },
+  { value: 'quarter', label: 'This quarter' },
+  { value: 'months:6', label: 'Last 6 months' },
+  { value: 'ytd', label: 'Year to date' },
+  { value: 'years:1', label: 'Last year' },
+  { value: 'year', label: 'This year' },
+  { value: 'all-time', label: 'All time' },
 ];
 
 export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
@@ -34,6 +35,9 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
 
   const handlePresetChange = (value: string) => {
     setPreset(value);
+    
+    if (!value) return; // Custom selected, don't change dates
+    
     const today = startOfToday();
     let fromDate: Date;
     let toDate: Date = today;
@@ -50,7 +54,6 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
     } else if (value === 'ytd') {
       fromDate = startOfYear(today);
     } else if (value === 'all-time') {
-      // Set to a very early date to capture all historical data
       fromDate = new Date(2000, 0, 1);
     } else if (value.startsWith('days:')) {
       const days = parseInt(value.split(':')[1]);
@@ -65,66 +68,56 @@ export function DateRangePicker({ from, to, onChange }: DateRangePickerProps) {
       const quarters = parseInt(value.split(':')[1]);
       const quarterStart = startOfQuarter(subQuarters(today, quarters));
       fromDate = quarterStart;
-      // End of quarter is 3 months from start
       toDate = endOfMonth(subMonths(quarterStart, 2));
     } else if (value.startsWith('years:')) {
       const years = parseInt(value.split(':')[1]);
       fromDate = startOfYear(subYears(today, years));
       toDate = endOfYear(subYears(today, years));
     } else {
-      return; // Invalid value
+      return;
     }
     
     onChange(format(fromDate, 'yyyy-MM-dd'), format(toDate, 'yyyy-MM-dd'));
+  };
+
+  const handleFromChange = (value: string) => {
+    setPreset(''); // Reset to custom when manually changing
+    onChange(value, to);
+  };
+
+  const handleToChange = (value: string) => {
+    setPreset(''); // Reset to custom when manually changing
+    onChange(from, value);
   };
 
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
       <div className="col-span-1">
         <label className="block text-sm font-medium mb-1">From</label>
-        <Input
-          type="date"
+        <DatePicker
           value={from}
-          onChange={(e) => onChange(e.target.value, to)}
+          onChange={handleFromChange}
+          max={to}
+          placeholder="Start date"
         />
       </div>
       <div className="col-span-1">
         <label className="block text-sm font-medium mb-1">To</label>
-        <Input
-          type="date"
+        <DatePicker
           value={to}
-          onChange={(e) => onChange(from, e.target.value)}
+          onChange={handleToChange}
+          min={from}
+          placeholder="End date"
         />
       </div>
       <div className="col-span-2 sm:col-span-1">
         <label className="block text-sm font-medium mb-1">Presets</label>
-        <Select
+        <CustomSelect
           value={preset}
-          onChange={(e) => handlePresetChange(e.target.value)}
-        >
-          <option value="">Custom</option>
-          {presets.map((p) => {
-            let value = '';
-            if (p.type === 'yesterday' || p.type === 'month' || p.type === 'quarter' || p.type === 'year' || p.type === 'ytd' || p.type === 'all-time') {
-              value = p.type;
-            } else if (p.type === 'days') {
-              value = `days:${p.value}`;
-            } else if (p.type === 'weeks') {
-              value = `weeks:${p.value}`;
-            } else if (p.type === 'months') {
-              value = `months:${p.value}`;
-            } else if (p.type === 'quarters') {
-              value = `quarters:${p.value}`;
-            } else if (p.type === 'years') {
-              value = `years:${p.value}`;
-            }
-            return (
-              <option key={p.label} value={value}>
-                {p.label}
-              </option>
-            );
-          })}
-        </Select>
+          onChange={handlePresetChange}
+          options={presetOptions}
+          placeholder="Select preset"
+        />
       </div>
     </div>
   );
