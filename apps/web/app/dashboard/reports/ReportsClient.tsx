@@ -607,44 +607,50 @@ export function ReportsClient() {
             <div className="space-y-6">
               <div>
                 <h4 className="font-semibold mb-3">By Platform</h4>
-                <div className="overflow-x-auto md:overflow-visible">
-                  <table className="w-full block md:table">
-                    <thead className="hidden md:table-header-group">
+                {/* Mobile Cards */}
+                <div className="md:hidden space-y-3">
+                  {platformComparison.byPlatform.map((platform) => (
+                    <div key={platform.platform} className="border rounded-lg shadow-sm bg-card p-4 space-y-3">
+                      <div className="flex items-center justify-between pb-2 border-b">
+                        <span className="font-semibold">{platform.platform}</span>
+                        <span className="text-xs text-muted-foreground">{platform.stores} stores</span>
+                      </div>
+                      <div className="space-y-1.5 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground text-xs">Orders</span>
+                          <span className="text-xs">{platform.orders}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground text-xs">Avg Order</span>
+                          <span className="text-xs">{formatCurrency(platform.avgOrderValue)}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-end pt-2 border-t">
+                        <span className="font-semibold text-green-600">{formatCurrency(platform.revenue)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
                       <tr className="border-b">
-                        <th className="text-left p-2">Platform</th>
-                        <th className="text-left p-2">Stores</th>
-                        <th className="text-left p-2">Revenue</th>
-                        <th className="text-left p-2">Orders</th>
-                        <th className="text-left p-2">Avg Order Value</th>
+                        <th className="text-left p-2 text-xs font-normal">Platform</th>
+                        <th className="text-left p-2 text-xs font-normal">Stores</th>
+                        <th className="text-left p-2 text-xs font-normal">Revenue</th>
+                        <th className="text-left p-2 text-xs font-normal">Orders</th>
+                        <th className="text-left p-2 text-xs font-normal">Avg Order Value</th>
                       </tr>
                     </thead>
-                    <tbody className="block md:table-row-group space-y-4 md:space-y-0">
+                    <tbody>
                       {platformComparison.byPlatform.map((platform) => (
-                        <tr key={platform.platform} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent hover:bg-muted/50 transition-colors">
-                          <td className="p-2 font-medium text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Platform</span>
-                            <span className="text-right md:text-left">{platform.platform}</span>
-                          </td>
-                          <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Stores</span>
-                            <span className="text-right md:text-left">{platform.stores}</span>
-                          </td>
-                          <td className="p-2 text-left font-semibold text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
-                            <span className="text-right md:text-left">
-                              {formatCurrency(platform.revenue)}
-                            </span>
-                          </td>
-                          <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Orders</span>
-                            <span className="text-right md:text-left">{platform.orders}</span>
-                          </td>
-                          <td className="p-2 text-left text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Avg Order Value</span>
-                            <span className="text-right md:text-left">
-                              {formatCurrency(platform.avgOrderValue)}
-                            </span>
-                          </td>
+                        <tr key={platform.platform} className="border-b hover:bg-muted/50 transition-colors">
+                          <td className="p-2 font-medium text-xs">{platform.platform}</td>
+                          <td className="p-2 text-xs">{platform.stores}</td>
+                          <td className="p-2 text-xs font-semibold">{formatCurrency(platform.revenue)}</td>
+                          <td className="p-2 text-xs">{platform.orders}</td>
+                          <td className="p-2 text-xs">{formatCurrency(platform.avgOrderValue)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -654,60 +660,65 @@ export function ReportsClient() {
 
               <div>
                 <h4 className="font-semibold mb-3">By Store (Top 10)</h4>
-                <div className="overflow-x-auto md:overflow-visible">
-                  <table className="w-full block md:table">
-                    <thead className="hidden md:table-header-group">
+                {/* Mobile Cards */}
+                <div className="md:hidden space-y-3">
+                  {platformComparison.byStore.slice(0, 10).map((store) => (
+                    <div key={store.storeId} className="border rounded-lg shadow-sm bg-card p-4 space-y-3">
+                      <div className="flex items-center justify-between pb-2 border-b">
+                        <span className="font-semibold truncate max-w-[180px]">{store.storeName}</span>
+                        <Badge variant="outline">{store.platform}</Badge>
+                      </div>
+                      <div className="space-y-1.5 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground text-xs">Profit</span>
+                          <span className="text-xs text-emerald-600">{formatCurrency(store.grossProfit)}</span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground text-xs">AOV</span>
+                          <span className="text-xs">{formatCurrency(store.avgOrderValue)}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between pt-2 border-t">
+                        <Badge
+                          variant={store.marginPercent >= 30 ? 'default' : 'outline'}
+                          className={store.marginPercent >= 30 ? 'bg-emerald-500' : ''}
+                        >
+                          {store.marginPercent.toFixed(1)}%
+                        </Badge>
+                        <span className="font-semibold text-green-600">{formatCurrency(store.revenue)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                {/* Desktop Table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full">
+                    <thead>
                       <tr className="border-b">
-                        <th className="text-left p-2">Store</th>
-                        <th className="text-left p-2">Platform</th>
-                        <th className="text-left p-2">Revenue</th>
-                        <th className="text-left p-2">Profit</th>
-                        <th className="text-left p-2">Margin %</th>
-                        <th className="text-left p-2">AOV</th>
+                        <th className="text-left p-2 text-xs font-normal">Store</th>
+                        <th className="text-left p-2 text-xs font-normal">Platform</th>
+                        <th className="text-left p-2 text-xs font-normal">Revenue</th>
+                        <th className="text-left p-2 text-xs font-normal">Profit</th>
+                        <th className="text-left p-2 text-xs font-normal">Margin %</th>
+                        <th className="text-left p-2 text-xs font-normal">AOV</th>
                       </tr>
                     </thead>
-                    <tbody className="block md:table-row-group space-y-4 md:space-y-0">
+                    <tbody>
                       {platformComparison.byStore.slice(0, 10).map((store) => (
-                        <tr key={store.storeId} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent hover:bg-muted/50 transition-colors">
-                          <td className="p-2 font-medium text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Store</span>
-                            <span className="text-right md:text-left">{store.storeName}</span>
+                        <tr key={store.storeId} className="border-b hover:bg-muted/50 transition-colors">
+                          <td className="p-2 font-medium text-xs">{store.storeName}</td>
+                          <td className="p-2"><Badge variant="outline">{store.platform}</Badge></td>
+                          <td className="p-2 text-xs font-semibold">{formatCurrency(store.revenue)}</td>
+                          <td className="p-2 text-xs text-emerald-600">{formatCurrency(store.grossProfit)}</td>
+                          <td className="p-2">
+                            <Badge
+                              variant={store.marginPercent >= 30 ? 'default' : 'outline'}
+                              className={store.marginPercent >= 30 ? 'bg-emerald-500' : ''}
+                            >
+                              {store.marginPercent.toFixed(1)}%
+                            </Badge>
                           </td>
-                          <td className="p-2 block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Platform</span>
-                            <div className="text-right md:text-left">
-                              <Badge variant="outline">{store.platform}</Badge>
-                            </div>
-                          </td>
-                          <td className="p-2 text-left font-semibold text-foreground block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
-                            <span className="text-right md:text-left">
-                              {formatCurrency(store.revenue)}
-                            </span>
-                          </td>
-                          <td className="p-2 text-left text-emerald-600 block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Profit</span>
-                            <span className="text-right md:text-left">
-                              {formatCurrency(store.grossProfit)}
-                            </span>
-                          </td>
-                          <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">Margin %</span>
-                            <div className="text-right md:text-left">
-                              <Badge
-                                variant={store.marginPercent >= 30 ? 'default' : 'outline'}
-                                className={store.marginPercent >= 30 ? 'bg-emerald-500' : ''}
-                              >
-                                {store.marginPercent.toFixed(1)}%
-                              </Badge>
-                            </div>
-                          </td>
-                          <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                            <span className="md:hidden font-normal text-muted-foreground">AOV</span>
-                            <span className="text-right md:text-left">
-                              {formatCurrency(store.avgOrderValue)}
-                            </span>
-                          </td>
+                          <td className="p-2 text-xs">{formatCurrency(store.avgOrderValue)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -841,47 +852,60 @@ export function ReportsClient() {
             <Skeleton className="h-32 w-full" />
           ) : brandSales && brandSales.length > 0 ? (
             <div className="space-y-4">
-              <div className="overflow-x-auto md:overflow-visible">
-                <table className="w-full block md:table">
-                  <thead className="hidden md:table-header-group">
+              {/* Mobile Cards */}
+              <div className="md:hidden space-y-3">
+                {brandSales.map((brand) => (
+                  <div key={brand.brand} className="border rounded-lg shadow-sm bg-card p-4 space-y-3">
+                    <div className="flex items-center justify-between pb-2 border-b">
+                      <span className="font-semibold">{brand.brand}</span>
+                      <span className={`text-xs font-medium ${brand.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                        {brand.marginPercent.toFixed(1)}% margin
+                      </span>
+                    </div>
+                    <div className="space-y-1.5 text-sm">
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground text-xs">Units Sold</span>
+                        <span className="text-xs">{brand.unitsSold.toLocaleString()}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground text-xs">Orders</span>
+                        <span className="text-xs">{brand.orderCount}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground text-xs">Profit</span>
+                        <span className="text-xs text-emerald-600">{formatCurrency(brand.grossProfit)}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-end pt-2 border-t">
+                      <span className="font-semibold text-green-600">{formatCurrency(brand.revenue)}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full">
+                  <thead>
                     <tr className="border-b">
-                      <th className="text-left p-2">Brand</th>
-                      <th className="text-left p-2">Revenue</th>
-                      <th className="text-left p-2">Units Sold</th>
-                      <th className="text-left p-2">Gross Profit</th>
-                      <th className="text-left p-2">Margin</th>
-                      <th className="text-left p-2">Orders</th>
+                      <th className="text-left p-2 text-xs font-normal">Brand</th>
+                      <th className="text-left p-2 text-xs font-normal">Revenue</th>
+                      <th className="text-left p-2 text-xs font-normal">Units Sold</th>
+                      <th className="text-left p-2 text-xs font-normal">Gross Profit</th>
+                      <th className="text-left p-2 text-xs font-normal">Margin</th>
+                      <th className="text-left p-2 text-xs font-normal">Orders</th>
                     </tr>
                   </thead>
-                  <tbody className="block md:table-row-group space-y-4 md:space-y-0">
+                  <tbody>
                     {brandSales.map((brand) => (
-                      <tr key={brand.brand} className="block md:table-row border md:border-b rounded-lg md:rounded-none p-4 md:p-0 mb-4 md:mb-0 shadow-sm md:shadow-none bg-card md:bg-transparent border-b">
-                        <td className="p-2 font-medium block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                          <span className="md:hidden font-normal text-muted-foreground">Brand</span>
-                          <span className="text-right md:text-left">{brand.brand}</span>
+                      <tr key={brand.brand} className="border-b hover:bg-muted/50 transition-colors">
+                        <td className="p-2 font-medium text-xs">{brand.brand}</td>
+                        <td className="p-2 text-xs">{formatCurrency(brand.revenue)}</td>
+                        <td className="p-2 text-xs">{brand.unitsSold.toLocaleString()}</td>
+                        <td className="p-2 text-xs">{formatCurrency(brand.grossProfit)}</td>
+                        <td className={`p-2 text-xs ${brand.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
+                          {brand.marginPercent.toFixed(1)}%
                         </td>
-                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                          <span className="md:hidden font-normal text-muted-foreground">Revenue</span>
-                          <span className="text-right md:text-left">{formatCurrency(brand.revenue)}</span>
-                        </td>
-                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                          <span className="md:hidden font-normal text-muted-foreground">Units Sold</span>
-                          <span className="text-right md:text-left">{brand.unitsSold.toLocaleString()}</span>
-                        </td>
-                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                          <span className="md:hidden font-normal text-muted-foreground">Gross Profit</span>
-                          <span className="text-right md:text-left">{formatCurrency(brand.grossProfit)}</span>
-                        </td>
-                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                          <span className="md:hidden font-normal text-muted-foreground">Margin</span>
-                          <span className={`text-right md:text-left ${brand.marginPercent >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-                            {brand.marginPercent.toFixed(1)}%
-                          </span>
-                        </td>
-                        <td className="p-2 text-left block md:table-cell flex justify-between md:block items-center border-b md:border-none pb-2 md:pb-2 mb-2 md:mb-0 last:border-0 last:mb-0 last:pb-0">
-                          <span className="md:hidden font-normal text-muted-foreground">Orders</span>
-                          <span className="text-right md:text-left">{brand.orderCount}</span>
-                        </td>
+                        <td className="p-2 text-xs">{brand.orderCount}</td>
                       </tr>
                     ))}
                   </tbody>

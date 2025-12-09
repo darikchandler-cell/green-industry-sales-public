@@ -576,10 +576,93 @@ export function CustomersClient() {
             </div>
           ) : (
             <>
-              {/* Mobile: stacked cards, Desktop: table */}
-              <div className="md:overflow-visible">
-                <table className="w-full block md:table border-separate border-spacing-0">
-                  <thead className="hidden md:table-header-group">
+              {/* Mobile Cards - Clean card layout for small screens */}
+              <div className="md:hidden space-y-3">
+                {data?.items.map((customer) => {
+                  const name = customer.firstName || customer.lastName
+                    ? toTitleCase(`${customer.firstName || ''} ${customer.lastName || ''}`.trim())
+                    : '—';
+                  const city = customer.shippingCity || customer.billingCity
+                    ? toTitleCase(customer.shippingCity || customer.billingCity || '')
+                    : '—';
+                  const state = customer.shippingState || customer.billingState || '—';
+                  const country = customer.shippingCountry || customer.billingCountry || null;
+                  const countryCode = getCountryCode(country);
+                  const flag = countryCode ? getCountryFlag(countryCode) : '';
+                  return (
+                    <div key={customer.id} className="border rounded-lg shadow-sm bg-card p-4 space-y-3">
+                      {/* Header with name and platforms */}
+                      <div className="flex items-start justify-between gap-2 pb-2 border-b">
+                        <div className="min-w-0 flex-1">
+                          <Link
+                            href={`/dashboard/customers/${customer.id}`}
+                            className="text-primary hover:underline font-semibold text-base block truncate"
+                          >
+                            {name}
+                          </Link>
+                          {customer.company && (
+                            <span className="text-xs text-muted-foreground">{customer.company}</span>
+                          )}
+                        </div>
+                        {(customer as any).platforms && (customer as any).platforms.length > 0 && (
+                          <div className="flex gap-1 flex-shrink-0">
+                            {(customer as any).platforms.map((platform: string) => {
+                              const getPlatformStyle = (p: string) => {
+                                switch (p.toLowerCase()) {
+                                  case 'woocommerce': return { label: 'WOO', color: 'bg-purple-600 text-white' };
+                                  case 'shopify': return { label: 'SHOP', color: 'bg-green-600 text-white' };
+                                  case 'walmart': return { label: 'WMT', color: 'bg-blue-600 text-white' };
+                                  case 'amazon': return { label: 'AMZ', color: 'bg-orange-600 text-white' };
+                                  default: return { label: p.slice(0, 3).toUpperCase(), color: 'bg-gray-500 text-white' };
+                                }
+                              };
+                              const { label, color } = getPlatformStyle(platform);
+                              return (
+                                <span key={platform} className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${color}`}>
+                                  {label}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      {/* Contact info */}
+                      <div className="space-y-1.5 text-sm">
+                        {customer.email && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground text-xs">Email</span>
+                            <a href={`mailto:${customer.email}`} className="text-primary hover:underline text-xs truncate max-w-[200px]">
+                              {customer.email}
+                            </a>
+                          </div>
+                        )}
+                        {customer.phone && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-muted-foreground text-xs">Phone</span>
+                            <span className="text-xs">{formatPhoneNumber(customer.phone)}</span>
+                          </div>
+                        )}
+                      </div>
+                      {/* Location and stats footer */}
+                      <div className="flex items-center justify-between text-xs pt-2 border-t">
+                        <div className="flex items-center gap-2 text-muted-foreground">
+                          {countryCode && <span className="text-base">{flag}</span>}
+                          <span>{[city !== '—' ? city : null, state !== '—' ? state : null, countryCode].filter(Boolean).join(', ') || '—'}</span>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-muted-foreground">{customer.totalOrders} orders</span>
+                          <span className="font-semibold text-green-600">{formatCurrency(customer.totalRevenue)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table - hidden on small screens */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full">
+                  <thead>
                     <tr className="border-b">
                       <th 
                         className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
@@ -655,12 +738,12 @@ export function CustomersClient() {
                       </th>
                     </tr>
                   </thead>
-                  <tbody className="block md:table-row-group space-y-3 md:space-y-0">
+                  <tbody>
                     {data?.items.map((customer) => {
                       const name = customer.firstName || customer.lastName
                         ? toTitleCase(`${customer.firstName || ''} ${customer.lastName || ''}`.trim())
                         : '—';
-                      const city = customer.shippingCity || customer.billingCity 
+                      const city = customer.shippingCity || customer.billingCity
                         ? toTitleCase(customer.shippingCity || customer.billingCity || '')
                         : '—';
                       const state = customer.shippingState || customer.billingState || '—';
@@ -668,120 +751,51 @@ export function CustomersClient() {
                       const countryCode = getCountryCode(country);
                       const flag = countryCode ? getCountryFlag(countryCode) : '';
                       return (
-                        <tr key={customer.id} className="block md:table-row border rounded-lg md:rounded-none md:border-b md:border-t-0 md:border-x-0 shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors p-4 md:p-0">
-                          {/* Name - Full width header on mobile */}
-                          <td className="block md:table-cell pb-3 md:pb-0 md:px-1.5 md:py-1.5 text-sm md:text-xs text-foreground font-normal border-b md:border-none">
-                            <div className="flex flex-col md:py-1 md:min-h-[3rem] md:justify-center">
-                              <div className="flex items-center justify-between md:justify-start gap-2">
-                                <Link
-                                  href={`/dashboard/customers/${customer.id}`}
-                                  className="text-primary hover:underline font-semibold md:font-normal text-base md:text-xs"
-                                >
-                                  <CopyableText value={name !== '—' ? name : null} className="flex-row-reverse md:flex-row">
-                                    {name}
-                                  </CopyableText>
-                                </Link>
-                                {/* Platform badges - visible on mobile only */}
-                                {(customer as any).platforms && (customer as any).platforms.length > 0 && (
-                                  <div className="flex gap-1 md:hidden">
-                                    {(customer as any).platforms.map((platform: string) => {
-                                      const getPlatformStyle = (p: string) => {
-                                        switch (p.toLowerCase()) {
-                                          case 'woocommerce':
-                                            return { label: 'WOO', color: 'bg-purple-600 text-white' };
-                                          case 'shopify':
-                                            return { label: 'SHOP', color: 'bg-green-600 text-white' };
-                                          case 'walmart':
-                                            return { label: 'WMT', color: 'bg-blue-600 text-white' };
-                                          case 'amazon':
-                                            return { label: 'AMZ', color: 'bg-orange-600 text-white' };
-                                          default:
-                                            return { label: p.slice(0, 3).toUpperCase(), color: 'bg-gray-500 text-white' };
-                                        }
-                                      };
-                                      const { label, color } = getPlatformStyle(platform);
-                                      return (
-                                        <span 
-                                          key={platform}
-                                          className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${color}`}
-                                        >
-                                          {label}
-                                        </span>
-                                      );
-                                    })}
-                                  </div>
-                                )}
-                              </div>
+                        <tr key={customer.id} className="border-b hover:bg-muted/50 transition-colors">
+                          <td className="px-1.5 py-1.5 text-xs">
+                            <div className="py-1 min-h-[3rem] flex flex-col justify-center">
+                              <Link
+                                href={`/dashboard/customers/${customer.id}`}
+                                className="text-primary hover:underline"
+                              >
+                                <CopyableText value={name !== '—' ? name : null}>
+                                  {name}
+                                </CopyableText>
+                              </Link>
                               {customer.company && (
-                                <span className="text-xs text-muted-foreground mt-0.5">
-                                  {customer.company}
-                                </span>
+                                <span className="text-xs text-muted-foreground mt-0.5">{customer.company}</span>
                               )}
                             </div>
                           </td>
-                          {/* Email */}
-                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
-                            <span className="font-medium text-muted-foreground md:hidden">Email</span>
-                            <div className="text-right md:text-left truncate max-w-[200px] md:max-w-none">
-                              {customer.email ? (
-                                <a href={`mailto:${customer.email}`} className="text-primary hover:underline">
-                                  <CopyableText value={customer.email}>
-                                    {customer.email}
-                                  </CopyableText>
-                                </a>
-                              ) : (
-                                <span>—</span>
-                              )}
-                            </div>
+                          <td className="px-1.5 py-1.5 text-xs">
+                            {customer.email ? (
+                              <a href={`mailto:${customer.email}`} className="text-primary hover:underline">
+                                <CopyableText value={customer.email}>{customer.email}</CopyableText>
+                              </a>
+                            ) : '—'}
                           </td>
-                          {/* Phone */}
-                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
-                            <span className="font-medium text-muted-foreground md:hidden">Phone</span>
-                            <div className="text-right md:text-left">
-                              <CopyableText value={customer.phone || null}>
-                                {customer.phone ? formatPhoneNumber(customer.phone) : '—'}
-                              </CopyableText>
-                            </div>
+                          <td className="px-1.5 py-1.5 text-xs">
+                            <CopyableText value={customer.phone || null}>
+                              {customer.phone ? formatPhoneNumber(customer.phone) : '—'}
+                            </CopyableText>
                           </td>
-                          {/* City */}
-                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
-                            <span className="font-medium text-muted-foreground md:hidden">City</span>
-                            <div className="text-right md:text-left">{city}</div>
+                          <td className="px-1.5 py-1.5 text-xs">{city}</td>
+                          <td className="px-1.5 py-1.5 text-xs">{state}</td>
+                          <td className="px-1.5 py-1.5 text-xs">
+                            {countryCode ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-lg">{flag}</span>
+                                <CopyableText value={countryCode}>
+                                  <span className="text-xs font-mono">{countryCode}</span>
+                                </CopyableText>
+                              </div>
+                            ) : '—'}
                           </td>
-                          {/* State */}
-                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
-                            <span className="font-medium text-muted-foreground md:hidden">State</span>
-                            <div className="text-right md:text-left">{state}</div>
-                          </td>
-                          {/* Country */}
-                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
-                            <span className="font-medium text-muted-foreground md:hidden">Country</span>
-                            <div className="text-right md:text-left">
-                              {countryCode ? (
-                                <div className="flex items-center gap-1.5 justify-end md:justify-start flex-row-reverse md:flex-row">
-                                  <span className="text-lg">{flag}</span>
-                                  <CopyableText value={countryCode}>
-                                    <span className="text-xs font-mono">{countryCode}</span>
-                                  </CopyableText>
-                                </div>
-                              ) : (
-                                '—'
-                              )}
-                            </div>
-                          </td>
-                          {/* Orders */}
-                          <td className="flex md:table-cell justify-between items-center py-1.5 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal">
-                            <span className="font-medium text-muted-foreground md:hidden">Orders</span>
-                            <div className="text-right md:text-left">{customer.totalOrders}</div>
-                          </td>
-                          {/* LTV */}
-                          <td className="flex md:table-cell justify-between items-center pt-2 md:pt-0 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-t md:border-none mt-2 md:mt-0">
-                            <span className="font-medium text-muted-foreground md:hidden">LTV</span>
-                            <div className="text-right md:text-left font-semibold md:font-normal text-green-600 md:text-foreground">
-                              <CopyableText value={customer.totalRevenue} copyRawValue>
-                                {formatCurrency(customer.totalRevenue)}
-                              </CopyableText>
-                            </div>
+                          <td className="px-1.5 py-1.5 text-xs">{customer.totalOrders}</td>
+                          <td className="px-1.5 py-1.5 text-xs">
+                            <CopyableText value={customer.totalRevenue} copyRawValue>
+                              {formatCurrency(customer.totalRevenue)}
+                            </CopyableText>
                           </td>
                         </tr>
                       );

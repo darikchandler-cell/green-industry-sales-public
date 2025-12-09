@@ -509,9 +509,72 @@ export function OrdersClient() {
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto md:overflow-visible">
-                <table className="w-full block md:table">
-                  <thead className="hidden md:table-header-group">
+              {/* Mobile Cards - Clean card layout for small screens */}
+              <div className="md:hidden space-y-3">
+                {data.items.map((order) => {
+                  const platformInfo = getPlatformInfo(order.platform);
+                  const statusColor = getStatusColor(order.status || 'unknown');
+                  const externalUrl = getExternalOrderUrl(order);
+                  
+                  return (
+                    <div key={order.id} className="border rounded-lg shadow-sm bg-card p-4 space-y-3">
+                      {/* Header with order number and platform */}
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b">
+                        <Link
+                          href={`/dashboard/orders/${order.id}`}
+                          className="text-primary hover:underline font-semibold text-base font-mono"
+                        >
+                          {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                        </Link>
+                        <div className="flex items-center gap-2">
+                          <Badge className={`${platformInfo.color} border font-normal text-xs`}>
+                            {platformInfo.label}
+                          </Badge>
+                          <Badge className={`${statusColor} border text-xs font-normal`}>
+                            {getStatusLabel(order.status || 'unknown')}
+                          </Badge>
+                        </div>
+                      </div>
+                      {/* Customer and date */}
+                      <div className="space-y-1.5 text-sm">
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground text-xs">Customer</span>
+                          <span className="text-xs truncate max-w-[200px]">
+                            {order.customerName || order.customerEmail || '—'}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground text-xs">Date</span>
+                          <span className="text-xs">{format(new Date(order.placedAt), 'MMM dd, yyyy')}</span>
+                        </div>
+                      </div>
+                      {/* Total and margin footer */}
+                      <div className="flex items-center justify-between text-xs pt-2 border-t">
+                        <div className="flex items-center gap-2">
+                          {order.marginPercent !== undefined ? (
+                            <Badge
+                              variant={order.marginPercent >= 30 ? 'default' : order.marginPercent >= 0 ? 'outline' : 'destructive'}
+                              className={`text-xs font-normal ${order.marginPercent >= 30 ? 'bg-emerald-500' : ''}`}
+                            >
+                              {order.marginPercent.toFixed(1)}% margin
+                            </Badge>
+                          ) : (
+                            <span className="text-muted-foreground">No margin data</span>
+                          )}
+                        </div>
+                        <span className="font-semibold text-green-600 text-sm">
+                          {formatCurrency(order.totalGross)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table - hidden on small screens */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full">
+                  <thead>
                     <tr className="border-b">
                       <th 
                         className="text-left px-1.5 py-1.5 text-xs font-normal cursor-pointer hover:bg-muted/50 transition-colors select-none"
@@ -573,83 +636,60 @@ export function OrdersClient() {
                       <th className="text-center px-1.5 py-1.5 w-12"></th>
                     </tr>
                   </thead>
-                  <tbody className="block md:table-row-group">
+                  <tbody>
                     {data.items.map((order) => {
                       const platformInfo = getPlatformInfo(order.platform);
                       const statusColor = getStatusColor(order.status || 'unknown');
                       const externalUrl = getExternalOrderUrl(order);
                       
                       return (
-                        <tr key={order.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:border-b md:border-none shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
-                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs font-mono text-foreground font-normal border-b md:border-none flex justify-between items-center">
-                            <span className="font-medium text-muted-foreground md:hidden">Order #</span>
-                            <div className="text-right md:text-left">
-                              <CopyableText value={order.orderNumber || order.externalOrderId || `#${order.id}`}>
-                                <Link
-                                  href={`/dashboard/orders/${order.id}`}
-                                  className="text-primary hover:underline"
-                                >
-                                  {order.orderNumber || order.externalOrderId || `#${order.id}`}
-                                </Link>
-                              </CopyableText>
-                            </div>
-                          </td>
-                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center">
-                            <span className="font-medium text-muted-foreground text-xs md:hidden">Source</span>
-                            <div className="text-right md:text-left">
-                              <Badge 
-                                className={`${platformInfo.color} border font-normal min-w-[48px] text-center text-xs`}
+                        <tr key={order.id} className="border-b hover:bg-muted/50 transition-colors">
+                          <td className="px-1.5 py-1.5 text-xs font-mono">
+                            <CopyableText value={order.orderNumber || order.externalOrderId || `#${order.id}`}>
+                              <Link
+                                href={`/dashboard/orders/${order.id}`}
+                                className="text-primary hover:underline"
                               >
-                                {platformInfo.label}
+                                {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                              </Link>
+                            </CopyableText>
+                          </td>
+                          <td className="px-1.5 py-1.5">
+                            <Badge className={`${platformInfo.color} border font-normal min-w-[48px] text-center text-xs`}>
+                              {platformInfo.label}
+                            </Badge>
+                          </td>
+                          <td className="px-1.5 py-1.5 text-xs">
+                            <CopyableText value={order.customerName || order.customerEmail || null}>
+                              {order.customerName || order.customerEmail || '—'}
+                            </CopyableText>
+                          </td>
+                          <td className="px-1.5 py-1.5 text-xs">
+                            {format(new Date(order.placedAt), 'MMM dd, yyyy')}
+                          </td>
+                          <td className="px-1.5 py-1.5">
+                            <Badge className={`${statusColor} border text-xs font-normal`}>
+                              {getStatusLabel(order.status || 'unknown')}
+                            </Badge>
+                          </td>
+                          <td className="px-1.5 py-1.5 text-xs text-right">
+                            <CopyableText value={order.totalGross} copyRawValue>
+                              {formatCurrency(order.totalGross)}
+                            </CopyableText>
+                          </td>
+                          <td className="px-1.5 py-1.5 text-right">
+                            {order.marginPercent !== undefined ? (
+                              <Badge
+                                variant={order.marginPercent >= 30 ? 'default' : order.marginPercent >= 0 ? 'outline' : 'destructive'}
+                                className={`text-xs font-normal ${order.marginPercent >= 30 ? 'bg-emerald-500' : ''}`}
+                              >
+                                {order.marginPercent.toFixed(1)}%
                               </Badge>
-                            </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">—</span>
+                            )}
                           </td>
-                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
-                            <span className="font-medium text-muted-foreground md:hidden">Customer</span>
-                            <div className="text-right md:text-left">
-                              <CopyableText value={order.customerName || order.customerEmail || null}>
-                                {order.customerName || order.customerEmail || '—'}
-                              </CopyableText>
-                            </div>
-                          </td>
-                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
-                            <span className="font-medium text-muted-foreground md:hidden">Date</span>
-                            <div className="text-right md:text-left">
-                              {format(new Date(order.placedAt), 'MMM dd, yyyy')}
-                            </div>
-                          </td>
-                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 border-b md:border-none flex justify-between items-center">
-                            <span className="font-medium text-muted-foreground text-xs md:hidden">Status</span>
-                            <div className="text-right md:text-left">
-                              <Badge className={`${statusColor} border text-xs font-normal`}>
-                                {getStatusLabel(order.status || 'unknown')}
-                              </Badge>
-                            </div>
-                          </td>
-                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-left text-xs text-foreground font-normal border-b md:border-none flex justify-between items-center">
-                            <span className="font-medium text-muted-foreground md:hidden">Total</span>
-                            <div className="text-right">
-                              <CopyableText value={order.totalGross} copyRawValue>
-                                {formatCurrency(order.totalGross)}
-                              </CopyableText>
-                            </div>
-                          </td>
-                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-left border-b md:border-none flex justify-between items-center">
-                            <span className="font-medium text-muted-foreground text-xs md:hidden">Margin %</span>
-                            <div className="text-right">
-                              {order.marginPercent !== undefined ? (
-                                <Badge
-                                  variant={order.marginPercent >= 30 ? 'default' : order.marginPercent >= 0 ? 'outline' : 'destructive'}
-                                  className={`text-xs font-normal ${order.marginPercent >= 30 ? 'bg-emerald-500' : ''}`}
-                                >
-                                  {order.marginPercent.toFixed(1)}%
-                                </Badge>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">—</span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="md:table-cell px-4 py-1 md:px-1.5 md:py-1.5 text-center flex justify-end items-center">
+                          <td className="px-1.5 py-1.5 text-center">
                             <DropdownMenu
                               trigger={
                                 <Button
@@ -671,7 +711,6 @@ export function OrdersClient() {
                               </DropdownMenuItem>
                               <DropdownMenuItem
                                 onClick={() => {
-                                  // Scroll to items section on order detail page
                                   window.open(`/dashboard/orders/${order.id}#items`, '_blank');
                                 }}
                               >
