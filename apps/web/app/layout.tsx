@@ -36,7 +36,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning className="dark">
-      <body className={`${notoSans.variable} ${outfit.variable} font-sans bg-background text-foreground transition-colors`}>
+      <body className={`${notoSans.variable} ${outfit.variable} font-sans bg-background text-foreground transition-colors`} suppressHydrationWarning>
         <ThemeProvider>
           <Providers>{children}</Providers>
           <Toaster />

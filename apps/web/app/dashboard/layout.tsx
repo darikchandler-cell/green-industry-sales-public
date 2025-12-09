@@ -1,10 +1,16 @@
 'use client';
 
-import { Sidebar } from '@/components/layout/Sidebar';
+import dynamic from 'next/dynamic';
 import { Header } from '@/components/layout/Header';
 import { FloatingAiChat } from '@/components/layout/FloatingAiChat';
 import { SidebarProvider, useSidebar } from '@/components/layout/SidebarContext';
 import { cn } from '@/lib/utils';
+
+// Dynamically import Sidebar with SSR disabled to prevent hydration mismatch
+// caused by browser extensions/tools adding attributes like data-cursor-ref
+const Sidebar = dynamic(() => import('@/components/layout/Sidebar').then(mod => ({ default: mod.Sidebar })), {
+  ssr: false,
+});
 
 function DashboardContent({ children }: { children: React.ReactNode }) {
   const { isCollapsed } = useSidebar();
