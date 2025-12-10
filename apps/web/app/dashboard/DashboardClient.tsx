@@ -11,11 +11,12 @@ import { ProfitabilityChart } from '@/components/dashboard/ProfitabilityChart';
 import { PlatformComparisonChart } from '@/components/dashboard/PlatformComparisonChart';
 import { ExpenseBreakdownChart } from '@/components/dashboard/ExpenseBreakdownChart';
 import { ExecutiveInsights } from '@/components/dashboard/ExecutiveInsights';
+import { AISummaryPanel } from '@/components/dashboard/AISummaryPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, subDays, startOfToday, subWeeks, subMonths, subYears } from 'date-fns';
-import { TrendingUp, TrendingDown, DollarSign, Package, ShoppingCart, Percent, Truck, Receipt, Target, Megaphone, Building, BarChart3, AlertTriangle, ExternalLink } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Package, ShoppingCart, Percent, Truck, Receipt, Target, Megaphone, Building, BarChart3, AlertTriangle, ExternalLink, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import type { APIResponse } from '@/lib/types';
@@ -263,6 +264,18 @@ export function DashboardClient() {
   const [dateFrom, setDateFrom] = useState(defaultFrom);
   const [dateTo, setDateTo] = useState(defaultTo);
   const [pollingEnabled, setPollingEnabled] = useState(true);
+  
+  // AI Summary state
+  const [showAISummary, setShowAISummary] = useState(false);
+  const [aiSummaryLoading, setAISummaryLoading] = useState(false);
+  const [aiSummaryError, setAISummaryError] = useState<string | null>(null);
+  const [aiSummaryData, setAISummaryData] = useState<{
+    period: { from: string; to: string };
+    whatHappened: string;
+    keyChanges: string;
+    opportunities: string;
+    recommendations: string;
+  } | null>(null);
 
   // Calculate comparison period (previous period)
   const fromDate = new Date(dateFrom);
@@ -377,6 +390,39 @@ export function DashboardClient() {
     ],
   });
 
+  // Fetch AI Summary
+  const fetchAISummary = async () => {
+    setAISummaryLoading(true);
+    setAISummaryError(null);
+    try {
+      const response = await fetch(`/api/ai/summary?from=${dateFrom}&to=${dateTo}`);
+      const result = await response.json();
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to generate summary');
+      }
+      setAISummaryData(result.data);
+    } catch (error) {
+      setAISummaryError(error instanceof Error ? error.message : 'Failed to generate summary');
+    } finally {
+      setAISummaryLoading(false);
+    }
+  };
+
+  const handleAISummaryClick = () => {
+    if (!showAISummary) {
+      setShowAISummary(true);
+      fetchAISummary();
+    } else {
+      setShowAISummary(false);
+    }
+  };
+
+  const handleAISummaryClose = () => {
+    setShowAISummary(false);
+    setAISummaryData(null);
+    setAISummaryError(null);
+  };
+
   // Calculate executive insights
   const revenueGrowth = comparison?.changes?.revenue?.percent;
   const profitGrowth = comparison?.changes?.grossProfit?.percent;
@@ -450,11 +496,23 @@ export function DashboardClient() {
             Business Intelligence<span className="hidden sm:inline"> Dashboard</span>
           </h2>
         </div>
-        <PollingToggle
-          enabled={pollingEnabled}
-          onToggle={setPollingEnabled}
-          interval={60}
-        />
+        <div className="flex items-center gap-2">
+          <Button
+            variant={showAISummary ? 'default' : 'outline'}
+            size="sm"
+            onClick={handleAISummaryClick}
+            className={`gap-2 ${showAISummary ? 'bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 border-0' : ''}`}
+            disabled={aiSummaryLoading}
+          >
+            <Sparkles className={`h-4 w-4 ${aiSummaryLoading ? 'animate-pulse' : ''}`} />
+            <span className="hidden sm:inline">AI Summary</span>
+          </Button>
+          <PollingToggle
+            enabled={pollingEnabled}
+            onToggle={setPollingEnabled}
+            interval={60}
+          />
+        </div>
       </div>
 
       <DateRangePicker
@@ -465,6 +523,17 @@ export function DashboardClient() {
           setDateTo(to);
         }}
       />
+
+      {/* AI Summary Panel */}
+      {showAISummary && (
+        <AISummaryPanel
+          data={aiSummaryData}
+          loading={aiSummaryLoading}
+          error={aiSummaryError}
+          onClose={handleAISummaryClose}
+          onRetry={fetchAISummary}
+        />
+      )}
 
       {/* Error Messages */}
       {(summaryError || profitabilityError || trendsError) && (
