@@ -577,7 +577,7 @@ export function CustomersClient() {
           ) : (
             <>
               {/* Mobile Cards - Clean card layout for small screens */}
-              <div className="md:hidden space-y-3">
+              <div className="lg:hidden space-y-3">
                 {data?.items.map((customer) => {
                   const name = customer.firstName || customer.lastName
                     ? toTitleCase(`${customer.firstName || ''} ${customer.lastName || ''}`.trim())
@@ -631,15 +631,19 @@ export function CustomersClient() {
                         {customer.email && (
                           <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs">Email</span>
-                            <a href={`mailto:${customer.email}`} className="text-primary hover:underline text-xs truncate max-w-[200px]">
-                              {customer.email}
-                            </a>
+                            <CopyableText value={customer.email} className="text-xs">
+                              <a href={`mailto:${customer.email}`} className="text-foreground hover:underline truncate max-w-[180px]">
+                                {customer.email}
+                              </a>
+                            </CopyableText>
                           </div>
                         )}
                         {customer.phone && (
                           <div className="flex items-center justify-between">
                             <span className="text-muted-foreground text-xs">Phone</span>
-                            <span className="text-xs">{formatPhoneNumber(customer.phone)}</span>
+                            <CopyableText value={customer.phone} className="text-xs">
+                              {formatPhoneNumber(customer.phone)}
+                            </CopyableText>
                           </div>
                         )}
                       </div>
@@ -660,7 +664,7 @@ export function CustomersClient() {
               </div>
 
               {/* Desktop Table - hidden on small screens */}
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b">
@@ -769,7 +773,7 @@ export function CustomersClient() {
                           </td>
                           <td className="px-1.5 py-1.5 text-xs">
                             {customer.email ? (
-                              <a href={`mailto:${customer.email}`} className="text-primary hover:underline">
+                              <a href={`mailto:${customer.email}`} className="text-foreground hover:underline">
                                 <CopyableText value={customer.email}>{customer.email}</CopyableText>
                               </a>
                             ) : '—'}

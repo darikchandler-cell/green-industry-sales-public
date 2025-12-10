@@ -78,7 +78,7 @@ export function CopyableText({ value, children, className, copyRawValue = false 
     >
       <button
         onClick={handleCopy}
-        className="w-4 h-4 flex-shrink-0 inline-flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+        className="w-4 h-4 flex-shrink-0 inline-flex items-center justify-center opacity-100 lg:opacity-0 lg:group-hover:opacity-100 transition-opacity"
         aria-label="Copy to clipboard"
         type="button"
       >
