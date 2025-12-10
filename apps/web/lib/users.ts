@@ -16,6 +16,18 @@ export interface User {
   createdAt: Date;
   updatedAt: Date;
   lastLoginAt: Date | null;
+  organizationId: number | null;
+  role: string;
+}
+
+export interface Organization {
+  id: number;
+  uuid: string;
+  name: string;
+  slug: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export async function createUser(
@@ -56,7 +68,8 @@ export async function getUserByEmail(email: string): Promise<User | null> {
     `SELECT
       id, email, password_hash as "passwordHash", name,
       is_active as "isActive", created_at as "createdAt",
-      updated_at as "updatedAt", last_login_at as "lastLoginAt"
+      updated_at as "updatedAt", last_login_at as "lastLoginAt",
+      organization_id as "organizationId", role
     FROM users
     WHERE email = $1 AND is_active = TRUE`,
     [email.toLowerCase()]
@@ -68,8 +81,21 @@ export async function getUserById(id: number): Promise<User | null> {
     `SELECT
       id, email, password_hash as "passwordHash", name,
       is_active as "isActive", created_at as "createdAt",
-      updated_at as "updatedAt", last_login_at as "lastLoginAt"
+      updated_at as "updatedAt", last_login_at as "lastLoginAt",
+      organization_id as "organizationId", role
     FROM users
+    WHERE id = $1 AND is_active = TRUE`,
+    [id]
+  );
+}
+
+export async function getOrganizationById(id: number): Promise<Organization | null> {
+  return queryOne<Organization>(
+    `SELECT
+      id, uuid, name, slug,
+      is_active as "isActive", created_at as "createdAt",
+      updated_at as "updatedAt"
+    FROM organizations
     WHERE id = $1 AND is_active = TRUE`,
     [id]
   );
@@ -92,7 +118,7 @@ export async function updateLastLogin(userId: number): Promise<void> {
 /**
  * Get or create user from Google OAuth
  * If user exists by email, returns existing user
- * If not, creates new user (for allowed domains/emails)
+ * If not, creates new user and assigns to organization
  */
 export async function getOrCreateGoogleUser(
   email: string,
@@ -106,7 +132,8 @@ export async function getOrCreateGoogleUser(
     `SELECT
       id, email, password_hash as "passwordHash", name,
       is_active as "isActive", created_at as "createdAt",
-      updated_at as "updatedAt", last_login_at as "lastLoginAt"
+      updated_at as "updatedAt", last_login_at as "lastLoginAt",
+      organization_id as "organizationId", role
     FROM users
     WHERE email = $1`,
     [normalizedEmail]
@@ -118,16 +145,53 @@ export async function getOrCreateGoogleUser(
     return user;
   }
   
+  // Check for pending invitation
+  const invitation = await queryOne<{ organizationId: number; role: string }>(
+    `SELECT organization_id as "organizationId", role
+     FROM organization_invitations
+     WHERE email = $1 AND accepted_at IS NULL AND expires_at > NOW()
+     ORDER BY created_at DESC LIMIT 1`,
+    [normalizedEmail]
+  );
+  
+  let organizationId: number | null = null;
+  let role = 'member';
+  
+  if (invitation) {
+    // User was invited - join that organization
+    organizationId = invitation.organizationId;
+    role = invitation.role;
+    
+    // Mark invitation as accepted
+    await query(
+      `UPDATE organization_invitations SET accepted_at = NOW() WHERE email = $1 AND accepted_at IS NULL`,
+      [normalizedEmail]
+    );
+  } else {
+    // No invitation - create new organization for this user
+    const orgName = name ? `${name}'s Organization` : `${normalizedEmail.split('@')[0]}'s Organization`;
+    const orgSlug = `org-${crypto.randomUUID().slice(0, 8)}`;
+    
+    const orgResult = await query<{ id: number }>(
+      `INSERT INTO organizations (name, slug) VALUES ($1, $2) RETURNING id`,
+      [orgName, orgSlug]
+    );
+    
+    if (orgResult[0]) {
+      organizationId = orgResult[0].id;
+      role = 'owner'; // Creator is the owner
+    }
+  }
+  
   // Auto-create user for Google OAuth
-  // Using a random password hash since they'll use Google to sign in
   const randomPassword = crypto.randomUUID() + crypto.randomUUID();
   const passwordHash = await bcrypt.hash(randomPassword, 10);
   
   const result = await query<{ id: number }>(
-    `INSERT INTO users (email, password_hash, name)
-     VALUES ($1, $2, $3)
+    `INSERT INTO users (email, password_hash, name, organization_id, role)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING id`,
-    [normalizedEmail, passwordHash, name || normalizedEmail]
+    [normalizedEmail, passwordHash, name || normalizedEmail, organizationId, role]
   );
   
   if (!result[0]) {
@@ -139,7 +203,8 @@ export async function getOrCreateGoogleUser(
     `SELECT
       id, email, password_hash as "passwordHash", name,
       is_active as "isActive", created_at as "createdAt",
-      updated_at as "updatedAt", last_login_at as "lastLoginAt"
+      updated_at as "updatedAt", last_login_at as "lastLoginAt",
+      organization_id as "organizationId", role
     FROM users
     WHERE id = $1`,
     [result[0].id]

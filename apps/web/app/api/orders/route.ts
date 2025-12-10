@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne, ensureDatabaseConnection, testConnection } from '@/lib/db';
-import { protectAPI } from '../middleware';
+import { protectAPI, getSessionWithOrg } from '../middleware';
 import { logger } from '@/lib/logger';
 import { z } from 'zod';
 import type { Order, OrderItem, OrderWithItems, PaginatedResponse } from '@/lib/types';
@@ -41,6 +41,16 @@ export async function GET(request: NextRequest) {
   const requestStartTime = Date.now();
   
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     // Validate connection string exists (but don't test connection - let queries handle errors)
     const connectionString = process.env.NEON_DATABASE_URL || process.env.DATABASE_URL;
     if (!connectionString) {
@@ -88,12 +98,12 @@ export async function GET(request: NextRequest) {
         o.net_margin as "netMargin"
       FROM orders o
       LEFT JOIN order_items oi ON oi.order_id = o.id
-      LEFT JOIN stores s ON s.id = o.store_id
-      WHERE 1=1
+      INNER JOIN stores s ON s.id = o.store_id
+      WHERE s.organization_id = $1
     `;
 
-    const queryParams: unknown[] = [];
-    let paramIndex = 1;
+    const queryParams: unknown[] = [organizationId];
+    let paramIndex = 2;
 
     if (params.orderId) {
       sql += ` AND o.id = $${paramIndex}`;

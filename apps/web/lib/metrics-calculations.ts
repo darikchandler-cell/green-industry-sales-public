@@ -3,6 +3,7 @@
  * 
  * Single source of truth for all metric calculations across all APIs.
  * Ensures consistency and accuracy across Summary, Profitability, Comparison, and other APIs.
+ * All queries are filtered by organization_id for multi-tenant data isolation.
  */
 
 import { query } from './db';
@@ -34,20 +35,29 @@ export interface ExpenseMetrics {
  * Calculate revenue for a date range
  * Uses consistent method: SUM(oi.line_total) from order_items
  * Includes custom orders revenue
+ * Filtered by organization_id for multi-tenant isolation
  */
 export async function calculateRevenue(
   fromDate: Date,
-  toDate: Date
+  toDate: Date,
+  organizationId?: number | null
 ): Promise<RevenueMetrics> {
+  // Build org filter
+  const orgFilter = organizationId ? 'AND s.organization_id = $3' : '';
+  const params: unknown[] = [fromDate, toDate];
+  if (organizationId) params.push(organizationId);
+
   // Regular orders revenue - use line_total from order_items (consistent across all APIs)
   const regularResult = await query<{ revenue: string }>(
     `SELECT
       COALESCE(SUM(oi.line_total), 0) as revenue
     FROM orders o
     INNER JOIN order_items oi ON oi.order_id = o.id
+    INNER JOIN stores s ON s.id = o.store_id
     WHERE o.placed_at >= $1 AND o.placed_at <= $2
-      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-    [fromDate, toDate]
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      ${orgFilter}`,
+    params
   );
 
   // Custom orders revenue (optional table)
@@ -56,8 +66,9 @@ export async function calculateRevenue(
     const customResult = await query<{ revenue: string }>(
       `SELECT COALESCE(SUM(total_customer_paid), 0) as revenue
        FROM custom_orders
-       WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'`,
-      [fromDate, toDate]
+       WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
+       ${organizationId ? 'AND organization_id = $3' : ''}`,
+      params
     );
     customRevenue = parseFloat(customResult[0]?.revenue || '0');
   } catch (error) {
@@ -78,11 +89,17 @@ export async function calculateRevenue(
 /**
  * Calculate COGS and Gross Profit for a date range
  * Uses get_lowest_cogs_from_history() function for consistency
+ * Filtered by organization_id for multi-tenant isolation
  */
 export async function calculateCOGSAndGrossProfit(
   fromDate: Date,
-  toDate: Date
+  toDate: Date,
+  organizationId?: number | null
 ): Promise<COGSMetrics> {
+  const orgFilter = organizationId ? 'AND s.organization_id = $3' : '';
+  const params: unknown[] = [fromDate, toDate];
+  if (organizationId) params.push(organizationId);
+
   const result = await query<{
     revenue: string;
     cogs: string;
@@ -98,9 +115,11 @@ export async function calculateCOGSAndGrossProfit(
       ), 0) as gross_profit
     FROM orders o
     INNER JOIN order_items oi ON oi.order_id = o.id
+    INNER JOIN stores s ON s.id = o.store_id
     WHERE o.placed_at >= $1 AND o.placed_at <= $2
-      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-    [fromDate, toDate]
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      ${orgFilter}`,
+    params
   );
 
   const row = result[0] || { revenue: '0', cogs: '0', gross_profit: '0' };
@@ -124,42 +143,52 @@ export async function calculateCOGSAndGrossProfit(
 
 /**
  * Calculate all expenses for a date range
+ * Filtered by organization_id for multi-tenant isolation
  */
 export async function calculateExpenses(
   fromDate: Date,
-  toDate: Date
+  toDate: Date,
+  organizationId?: number | null
 ): Promise<ExpenseMetrics> {
-  // Shipping costs
+  const orgFilter = organizationId ? 'AND s.organization_id = $3' : '';
+  const params: unknown[] = [fromDate, toDate];
+  if (organizationId) params.push(organizationId);
+
+  // Shipping costs (with org filter)
   const shippingResult = await query<{
     shipping_cost: string;
     shipping_revenue: string;
     shipping_profit: string;
   }>(
     `SELECT
-      COALESCE(SUM(COALESCE(shipping_cost_actual, 0)), 0) as shipping_cost,
-      COALESCE(SUM(COALESCE(total_shipping, 0)), 0) as shipping_revenue,
-      COALESCE(SUM(COALESCE(shipping_profit, 0)), 0) as shipping_profit
-    FROM orders
-    WHERE placed_at >= $1 AND placed_at <= $2
-      AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-    [fromDate, toDate]
+      COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,
+      COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,
+      COALESCE(SUM(COALESCE(o.shipping_profit, 0)), 0) as shipping_profit
+    FROM orders o
+    INNER JOIN stores s ON s.id = o.store_id
+    WHERE o.placed_at >= $1 AND o.placed_at <= $2
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      ${orgFilter}`,
+    params
   );
 
-  // Tax and discount
+  // Tax and discount (with org filter)
   const taxDiscountResult = await query<{
     tax: string;
     discount: string;
   }>(
     `SELECT
-      COALESCE(SUM(COALESCE(total_tax, 0)), 0) as tax,
-      COALESCE(SUM(COALESCE(total_discount, 0)), 0) as discount
-    FROM orders
-    WHERE placed_at >= $1 AND placed_at <= $2
-      AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-    [fromDate, toDate]
+      COALESCE(SUM(COALESCE(o.total_tax, 0)), 0) as tax,
+      COALESCE(SUM(COALESCE(o.total_discount, 0)), 0) as discount
+    FROM orders o
+    INNER JOIN stores s ON s.id = o.store_id
+    WHERE o.placed_at >= $1 AND o.placed_at <= $2
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      ${orgFilter}`,
+    params
   );
 
-  // Platform fees (15% for Walmart/Amazon)
+  // Platform fees (15% for Walmart/Amazon) - already joins stores
   const platformFeesResult = await query<{ platform_fees: string }>(
     `SELECT
       COALESCE(SUM(
@@ -172,29 +201,34 @@ export async function calculateExpenses(
     JOIN order_items oi ON oi.order_id = o.id
     JOIN stores s ON s.id = o.store_id
     WHERE o.placed_at >= $1 AND o.placed_at <= $2
-      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-    [fromDate, toDate]
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      ${orgFilter}`,
+    params
   );
 
-  // Payment processing fees
+  // Payment processing fees (with org filter)
   const paymentFeesResult = await query<{ payment_processing_fees: string }>(
     `SELECT
-      COALESCE(SUM(COALESCE(payment_processing_fee, 0)), 0) as payment_processing_fees
-    FROM orders
-    WHERE placed_at >= $1 AND placed_at <= $2
-      AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-    [fromDate, toDate]
+      COALESCE(SUM(COALESCE(o.payment_processing_fee, 0)), 0) as payment_processing_fees
+    FROM orders o
+    INNER JOIN stores s ON s.id = o.store_id
+    WHERE o.placed_at >= $1 AND o.placed_at <= $2
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      ${orgFilter}`,
+    params
   );
 
-  // Monthly operational costs
+  // Monthly operational costs (with org filter via store)
   let monthlyOperationalCosts = 0;
   try {
     const monthlyCostsResult = await query<{ monthly_operational_costs: string }>(
-      `SELECT COALESCE(SUM(amount), 0) as monthly_operational_costs
-       FROM monthly_operational_costs
-       WHERE month >= DATE_TRUNC('month', $1::date) 
-         AND month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'`,
-      [fromDate, toDate]
+      `SELECT COALESCE(SUM(moc.amount), 0) as monthly_operational_costs
+       FROM monthly_operational_costs moc
+       INNER JOIN stores s ON s.id = moc.store_id
+       WHERE moc.month >= DATE_TRUNC('month', $1::date) 
+         AND moc.month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'
+         ${orgFilter}`,
+      params
     );
     monthlyOperationalCosts = parseFloat(monthlyCostsResult[0]?.monthly_operational_costs || '0');
   } catch (error) {
@@ -202,15 +236,17 @@ export async function calculateExpenses(
     console.warn('Monthly operational costs table not available:', error);
   }
 
-  // Return costs
+  // Return costs (with org filter)
   let returnCost = 0;
   try {
     const returnCostResult = await query<{ return_cost: string }>(
-      `SELECT COALESCE(SUM(COALESCE(return_cost, 0)), 0) as return_cost
-       FROM orders
-       WHERE placed_at >= $1 AND placed_at <= $2
-         AND status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-      [fromDate, toDate]
+      `SELECT COALESCE(SUM(COALESCE(o.return_cost, 0)), 0) as return_cost
+       FROM orders o
+       INNER JOIN stores s ON s.id = o.store_id
+       WHERE o.placed_at >= $1 AND o.placed_at <= $2
+         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+         ${orgFilter}`,
+      params
     );
     returnCost = parseFloat(returnCostResult[0]?.return_cost || '0');
   } catch (error) {
@@ -265,17 +301,25 @@ export function calculateNetProfit(margin: number, adSpend: number): number {
 
 /**
  * Get ad spend for a date range (optional)
+ * Filtered by organization_id for multi-tenant isolation
  */
 export async function getAdSpend(
   fromDate: Date,
-  toDate: Date
+  toDate: Date,
+  organizationId?: number | null
 ): Promise<number> {
   try {
+    const orgFilter = organizationId ? 'AND s.organization_id = $3' : '';
+    const params: unknown[] = [fromDate, toDate];
+    if (organizationId) params.push(organizationId);
+
     const adSpendResult = await query<{ ad_spend: string }>(
-      `SELECT COALESCE(SUM(spend), 0) as ad_spend
-       FROM google_ads_spend
-       WHERE date >= $1::date AND date <= $2::date`,
-      [fromDate, toDate]
+      `SELECT COALESCE(SUM(gas.spend), 0) as ad_spend
+       FROM google_ads_spend gas
+       INNER JOIN stores s ON s.id = gas.store_id
+       WHERE gas.date >= $1::date AND gas.date <= $2::date
+       ${orgFilter}`,
+      params
     );
     return parseFloat(adSpendResult[0]?.ad_spend || '0');
   } catch (error) {
@@ -287,19 +331,27 @@ export async function getAdSpend(
 
 /**
  * Get order count for a date range
+ * Filtered by organization_id for multi-tenant isolation
  */
 export async function getOrderCount(
   fromDate: Date,
-  toDate: Date
+  toDate: Date,
+  organizationId?: number | null
 ): Promise<{ regularOrders: number; customOrders: number; totalOrders: number }> {
+  const orgFilter = organizationId ? 'AND s.organization_id = $3' : '';
+  const params: unknown[] = [fromDate, toDate];
+  if (organizationId) params.push(organizationId);
+
   // Regular orders
   const regularResult = await query<{ orders: string }>(
     `SELECT COUNT(DISTINCT o.id) as orders
      FROM orders o
      INNER JOIN order_items oi ON oi.order_id = o.id
+     INNER JOIN stores s ON s.id = o.store_id
      WHERE o.placed_at >= $1 AND o.placed_at <= $2
-       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-    [fromDate, toDate]
+       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+       ${orgFilter}`,
+    params
   );
 
   // Custom orders
@@ -308,8 +360,9 @@ export async function getOrderCount(
     const customResult = await query<{ orders: string }>(
       `SELECT COUNT(*) as orders
        FROM custom_orders
-       WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'`,
-      [fromDate, toDate]
+       WHERE placed_at >= $1 AND placed_at <= $2 AND status = 'paid'
+       ${organizationId ? 'AND organization_id = $3' : ''}`,
+      params
     );
     customOrders = parseInt(customResult[0]?.orders || '0', 10);
   } catch (error) {
@@ -328,18 +381,26 @@ export async function getOrderCount(
 
 /**
  * Get units sold for a date range
+ * Filtered by organization_id for multi-tenant isolation
  */
 export async function getUnitsSold(
   fromDate: Date,
-  toDate: Date
+  toDate: Date,
+  organizationId?: number | null
 ): Promise<number> {
+  const orgFilter = organizationId ? 'AND s.organization_id = $3' : '';
+  const params: unknown[] = [fromDate, toDate];
+  if (organizationId) params.push(organizationId);
+
   const result = await query<{ units: string }>(
     `SELECT COALESCE(SUM(oi.quantity), 0) as units
      FROM orders o
      INNER JOIN order_items oi ON oi.order_id = o.id
+     INNER JOIN stores s ON s.id = o.store_id
      WHERE o.placed_at >= $1 AND o.placed_at <= $2
-       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-    [fromDate, toDate]
+       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+       ${orgFilter}`,
+    params
   );
 
   return parseInt(result[0]?.units || '0', 10);

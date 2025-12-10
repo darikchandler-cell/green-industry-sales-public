@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { protectAPI } from '../../middleware';
+import { protectAPI, getSessionWithOrg } from '../../middleware';
 import { z } from 'zod';
 
 const querySchema = z.object({
@@ -36,12 +36,22 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
     
     let dateFilter = '';
-    const queryParams: unknown[] = [];
-    let paramIndex = 1;
+    const queryParams: unknown[] = [organizationId];
+    let paramIndex = 2;
     
     if (params.from && params.to) {
       const fromDate = new Date(params.from);
@@ -52,17 +62,19 @@ export async function GET(request: NextRequest) {
       paramIndex += 2;
     }
     
-    // Get count and sum of negative margin orders
+    // Get count and sum of negative margin orders (filtered by organization)
     const statsResult = await query<{
       count: string;
       total_negative_margin: string;
     }>(
       `SELECT 
         COUNT(*) as count,
-        COALESCE(SUM(net_margin), 0) as total_negative_margin
+        COALESCE(SUM(o.net_margin), 0) as total_negative_margin
       FROM orders o
+      INNER JOIN stores s ON s.id = o.store_id
       WHERE o.net_margin < 0
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        AND s.organization_id = $1
         ${dateFilter}`,
       queryParams
     );
@@ -70,7 +82,7 @@ export async function GET(request: NextRequest) {
     const count = parseInt(statsResult[0]?.count || '0', 10);
     const totalNegativeMargin = parseFloat(statsResult[0]?.total_negative_margin || '0');
 
-    // Get list of negative margin orders (limited to most recent 10)
+    // Get list of negative margin orders (limited to most recent 10, filtered by organization)
     const ordersResult = await query<{
       id: number;
       order_number: string | null;
@@ -90,6 +102,7 @@ export async function GET(request: NextRequest) {
       JOIN stores s ON s.id = o.store_id
       WHERE o.net_margin < 0
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        AND s.organization_id = $1
         ${dateFilter}
       ORDER BY o.net_margin ASC
       LIMIT 10`,

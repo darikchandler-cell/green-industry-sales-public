@@ -2,13 +2,26 @@
  * API Route Protection Middleware
  * 
  * Protects all API routes except auth routes
- * Includes rate limiting
+ * Includes rate limiting and organization context
  */
 
 import { auth } from '@/lib/auth';
 import { rateLimit } from '@/lib/rate-limit';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+
+/**
+ * Extended session type with organization info
+ */
+export interface SessionWithOrg {
+  user: {
+    id: string;
+    email: string;
+    name: string;
+    organizationId: number | null;
+    role: string;
+  };
+}
 
 /**
  * Rate limit configuration per route type
@@ -30,6 +43,25 @@ const RATE_LIMITS = {
     maxRequests: 10, // 10 requests per minute
   },
 };
+
+/**
+ * Get authenticated session with organization context
+ * Returns null if not authenticated or no organization
+ */
+export async function getSessionWithOrg(): Promise<SessionWithOrg | null> {
+  const session = await auth();
+  if (!session?.user) return null;
+  
+  return {
+    user: {
+      id: (session.user as any).id,
+      email: session.user.email || '',
+      name: session.user.name || '',
+      organizationId: (session.user as any).organizationId || null,
+      role: (session.user as any).role || 'member',
+    },
+  };
+}
 
 export async function protectAPI(request: NextRequest): Promise<NextResponse | null> {
   const { pathname } = request.nextUrl;

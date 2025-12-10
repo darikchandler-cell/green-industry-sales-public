@@ -510,7 +510,7 @@ export function OrdersClient() {
           ) : (
             <>
               {/* Mobile Cards - Clean card layout for small screens */}
-              <div className="md:hidden space-y-3">
+              <div className="lg:hidden space-y-3">
                 {data.items.map((order) => {
                   const platformInfo = getPlatformInfo(order.platform);
                   const statusColor = getStatusColor(order.status || 'unknown');
@@ -572,7 +572,7 @@ export function OrdersClient() {
               </div>
 
               {/* Desktop Table - hidden on small screens */}
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b">

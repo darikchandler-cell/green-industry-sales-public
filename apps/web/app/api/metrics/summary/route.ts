@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { protectAPI } from '../../middleware';
+import { protectAPI, getSessionWithOrg } from '../../middleware';
 import { z } from 'zod';
 import {
   calculateRevenue,
@@ -38,6 +38,16 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
@@ -52,15 +62,15 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Use standardized calculation functions for consistency
+    // Use standardized calculation functions for consistency (with org filtering)
     const [revenueMetrics, cogsMetrics, orderCount, unitsSold] = await Promise.all([
-      calculateRevenue(fromDate, toDate),
-      calculateCOGSAndGrossProfit(fromDate, toDate),
-      getOrderCount(fromDate, toDate),
-      getUnitsSold(fromDate, toDate),
+      calculateRevenue(fromDate, toDate, organizationId),
+      calculateCOGSAndGrossProfit(fromDate, toDate, organizationId),
+      getOrderCount(fromDate, toDate, organizationId),
+      getUnitsSold(fromDate, toDate, organizationId),
     ]);
 
-    // Get additional order-level metrics (tax, shipping, discount)
+    // Get additional order-level metrics (tax, shipping, discount) - with org filter
     const orderMetrics = await query<{
       tax: string;
       shipping: string;
@@ -73,9 +83,11 @@ export async function GET(request: NextRequest) {
         COALESCE(SUM(o.total_discount), 0) as discount,
         COALESCE(SUM(o.shipping_profit), 0) as shipping_profit
       FROM orders o
+      INNER JOIN stores s ON s.id = o.store_id
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
-        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
-      [fromDate, toDate]
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        AND s.organization_id = $3`,
+      [fromDate, toDate, organizationId]
     );
 
     const orderMeta = orderMetrics[0] || { tax: '0', shipping: '0', discount: '0', shipping_profit: '0' };

@@ -617,12 +617,6 @@ export function CredentialsClient() {
     return acc;
   }, {} as Record<string, Credential[]>) || {};
 
-  // Debug logging
-  if (credentials) {
-    console.log('Total credentials:', credentials.length);
-    console.log('Grouped by provider:', Object.keys(groupedCredentials));
-    console.log('Grouped credentials:', groupedCredentials);
-  }
 
   const handleEdit = (credential: Credential) => {
     // Set editing ID, which will trigger the query to fetch full credential data

@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
-import { protectAPI } from '../middleware';
+import { protectAPI, getSessionWithOrg } from '../middleware';
 import { logger } from '@/lib/logger';
 import { z } from 'zod';
 import type { Customer, PaginatedResponse } from '@/lib/types';
@@ -55,6 +55,16 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
@@ -113,11 +123,11 @@ export async function GET(request: NextRequest) {
         JOIN stores s ON s.id = o.store_id
         WHERE o.customer_id = c.id
       ) cp ON true
-      WHERE 1=1
+      WHERE c.organization_id = $1
     `;
 
-    const queryParams: unknown[] = [];
-    let paramIndex = 1;
+    const queryParams: unknown[] = [organizationId];
+    let paramIndex = 2;
 
     if (params.email) {
       sql += ` AND c.email ILIKE $${paramIndex}`;

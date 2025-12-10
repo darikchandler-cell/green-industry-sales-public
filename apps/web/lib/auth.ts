@@ -7,7 +7,7 @@
 import NextAuth from 'next-auth';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
-import { getUserByEmail, getUserById, verifyPassword, updateLastLogin, getOrCreateGoogleUser } from './users';
+import { getUserByEmail, getUserById, verifyPassword, updateLastLogin, getOrCreateGoogleUser, getOrganizationById } from './users';
 import { initDatabase } from './db';
 import { logger } from './logger';
 
@@ -47,7 +47,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
       authorization: {
         params: {
-          prompt: 'consent',
+          prompt: 'select_account', // Always show account chooser
           access_type: 'offline',
           response_type: 'code',
         },
@@ -164,8 +164,27 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         token.id = user.id;
         token.email = user.email;
         token.name = user.name;
+        // Fetch organization info for new sign-ins
+        try {
+          if (process.env.NEON_DATABASE_URL) {
+            initDatabase(process.env.NEON_DATABASE_URL);
+            const userId = parseInt(user.id as string);
+            if (!isNaN(userId)) {
+              const dbUser = await getUserById(userId);
+              if (dbUser) {
+                token.organizationId = dbUser.organizationId;
+                token.role = dbUser.role;
+              }
+            }
+          }
+        } catch (error) {
+          logger.error('Error fetching organization info', error instanceof Error ? error : undefined, { 
+            context: 'auth',
+            userId: user.id,
+          });
+        }
       } else if (token.id) {
-        // Always refresh user data from database to get latest email (look up by ID, not email)
+        // Always refresh user data from database to get latest info
         try {
           if (!process.env.NEON_DATABASE_URL) {
             return token;
@@ -177,6 +196,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             if (dbUser) {
               token.email = dbUser.email;
               token.name = dbUser.name || dbUser.email;
+              token.organizationId = dbUser.organizationId;
+              token.role = dbUser.role;
             }
           }
         } catch (error) {
@@ -193,6 +214,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         (session.user as any).id = token.id as string;
         session.user.email = token.email as string;
         session.user.name = token.name as string;
+        (session.user as any).organizationId = token.organizationId as number | null;
+        (session.user as any).role = token.role as string;
       }
       return session;
     },

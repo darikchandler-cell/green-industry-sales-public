@@ -6,11 +6,10 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
-import { protectAPI } from '../middleware';
+import { protectAPI, getSessionWithOrg } from '../middleware';
 import { encryptCredentials, decryptCredentials } from '@/lib/encryption';
 import { clearAICredentialsCache } from '@/lib/ai/credentials-loader';
 import { z } from 'zod';
-import { auth } from '@/lib/auth';
 
 const querySchema = z.object({
   providerType: z.string().optional(),
@@ -40,6 +39,15 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
@@ -48,11 +56,11 @@ export async function GET(request: NextRequest) {
         id, uuid, provider_type as "providerType", name, code, is_active as "isActive",
         metadata, created_at as "createdAt", updated_at as "updatedAt", created_by as "createdBy"
       FROM credentials
-      WHERE 1=1
+      WHERE organization_id = $1
     `;
 
-    const queryParams: unknown[] = [];
-    let paramIndex = 1;
+    const queryParams: unknown[] = [session.user.organizationId];
+    let paramIndex = 2;
 
     if (params.providerType) {
       sql += ` AND provider_type = $${paramIndex}`;
@@ -98,13 +106,22 @@ export async function POST(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const data = createSchema.parse(body);
 
-    // Check if code already exists for this provider
+    // Check if code already exists for this provider within the organization
     const existing = await queryOne<{ id: number }>(
-      `SELECT id FROM credentials WHERE provider_type = $1 AND code = $2`,
-      [data.providerType, data.code]
+      `SELECT id FROM credentials WHERE provider_type = $1 AND code = $2 AND organization_id = $3`,
+      [data.providerType, data.code, session.user.organizationId]
     );
 
     if (existing) {
@@ -114,15 +131,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check for duplicate credentials (same baseUrl for WooCommerce, same shop for Shopify)
+    // Check for duplicate credentials within organization (same baseUrl for WooCommerce, same shop for Shopify)
     if (data.providerType === 'woocommerce' && data.credentials?.baseUrl) {
       const baseUrl = (data.credentials.baseUrl as string).toLowerCase().trim().replace(/\/$/, '');
       const duplicate = await queryOne<{ id: number; code: string }>(
         `SELECT id, code FROM credentials 
          WHERE provider_type = 'woocommerce' 
            AND LOWER(TRIM(metadata->>'baseUrl')) = $1
-           AND metadata->>'baseUrl' IS NOT NULL`,
-        [baseUrl]
+           AND metadata->>'baseUrl' IS NOT NULL
+           AND organization_id = $2`,
+        [baseUrl, session.user.organizationId]
       );
       if (duplicate) {
         return NextResponse.json(
@@ -136,8 +154,9 @@ export async function POST(request: NextRequest) {
         `SELECT id, code FROM credentials 
          WHERE provider_type = 'shopify' 
            AND LOWER(TRIM(REPLACE(metadata->>'shop', '.myshopify.com', ''))) = $1
-           AND metadata->>'shop' IS NOT NULL`,
-        [shop]
+           AND metadata->>'shop' IS NOT NULL
+           AND organization_id = $2`,
+        [shop, session.user.organizationId]
       );
       if (duplicate) {
         return NextResponse.json(
@@ -175,15 +194,11 @@ export async function POST(request: NextRequest) {
     // Encrypt credentials
     const encryptedData = await encryptCredentials(credentialsToEncrypt);
 
-    // Get user email for audit
-    const session = await auth();
-    const userEmail = session?.user?.email || null;
-
-    // Insert
+    // Insert with organization_id
     const result = await queryOne<{ id: number; uuid: string }>(
       `INSERT INTO credentials (
-        provider_type, name, code, encrypted_data, metadata, is_active, created_by
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+        provider_type, name, code, encrypted_data, metadata, is_active, created_by, organization_id
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
       RETURNING id, uuid`,
       [
         data.providerType,
@@ -192,7 +207,8 @@ export async function POST(request: NextRequest) {
         encryptedData,
         data.metadata ? JSON.stringify(data.metadata) : null,
         data.isActive,
-        userEmail,
+        session.user.email,
+        session.user.organizationId,
       ]
     );
 

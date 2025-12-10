@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { protectAPI } from '../../middleware';
+import { protectAPI, getSessionWithOrg } from '../../middleware';
 import { z } from 'zod';
 import {
   calculateRevenue,
@@ -39,6 +39,16 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
@@ -46,12 +56,12 @@ export async function GET(request: NextRequest) {
     const toDate = new Date(params.to);
     toDate.setUTCHours(23, 59, 59, 999);
 
-    // Use standardized calculation functions for consistency
+    // Use standardized calculation functions for consistency (with org filtering)
     const [revenueMetrics, cogsMetrics, expenses, adSpend] = await Promise.all([
-      calculateRevenue(fromDate, toDate),
-      calculateCOGSAndGrossProfit(fromDate, toDate),
-      calculateExpenses(fromDate, toDate),
-      getAdSpend(fromDate, toDate),
+      calculateRevenue(fromDate, toDate, organizationId),
+      calculateCOGSAndGrossProfit(fromDate, toDate, organizationId),
+      calculateExpenses(fromDate, toDate, organizationId),
+      getAdSpend(fromDate, toDate, organizationId),
     ]);
 
     // Calculate values using standardized functions

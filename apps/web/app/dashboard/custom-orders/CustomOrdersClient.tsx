@@ -113,7 +113,7 @@ export function CustomOrdersClient() {
           ) : (
             <>
               {/* Mobile Cards */}
-              <div className="md:hidden space-y-3">
+              <div className="lg:hidden space-y-3">
                 {data?.items.map((order) => (
                   <div key={order.id} className="border rounded-lg shadow-sm bg-card p-4 space-y-3">
                     {/* Header with type and status */}
@@ -145,7 +145,7 @@ export function CustomOrdersClient() {
               </div>
 
               {/* Desktop Table */}
-              <div className="hidden md:block overflow-x-auto">
+              <div className="hidden lg:block overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b">

@@ -200,9 +200,67 @@ export function SkuAliasesClient() {
             <Skeleton className="h-32 w-full" />
           ) : data && data.items.length > 0 ? (
             <>
-              <div className="overflow-x-auto md:overflow-visible">
-                <table className="w-full block md:table">
-                  <thead className="hidden md:table-header-group">
+              {/* Mobile Cards */}
+              <div className="lg:hidden space-y-3">
+                {data.items.map((alias) => (
+                  <div key={alias.id} className="border rounded-lg shadow-sm bg-card p-4 space-y-3">
+                    {/* Header with SKUs */}
+                    <div className="flex items-start justify-between gap-2 pb-2 border-b">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground text-xs">Raw:</span>
+                          <CopyableText value={alias.rawSku}>
+                            <span className="font-mono text-sm font-medium">{alias.rawSku}</span>
+                          </CopyableText>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-muted-foreground text-xs">→</span>
+                          <Link
+                            href={`/dashboard/skus/${encodeURIComponent(alias.normalizedSku)}`}
+                            className="font-mono text-sm text-primary hover:underline"
+                          >
+                            <CopyableText value={alias.normalizedSku}>
+                              {alias.normalizedSku}
+                            </CopyableText>
+                          </Link>
+                        </div>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setDeleteConfirm({
+                            open: true,
+                            aliasId: alias.id,
+                          });
+                        }}
+                        disabled={deleteMutation.isPending}
+                        className="flex-shrink-0"
+                      >
+                        <Trash2 className="h-4 w-4 text-red-500" />
+                      </Button>
+                    </div>
+                    {/* Details */}
+                    <div className="space-y-1.5 text-sm">
+                      {alias.title && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground text-xs">Title</span>
+                          <span className="text-xs truncate max-w-[200px]">{alias.title}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between">
+                        <span className="text-muted-foreground text-xs">Created</span>
+                        <span className="text-xs">{new Date(alias.createdAt).toLocaleDateString()}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden lg:block overflow-x-auto">
+                <table className="w-full">
+                  <thead>
                     <tr className="border-b">
                       <th className="text-left p-2 text-xs font-normal">Raw SKU</th>
                       <th className="text-left p-2 text-xs font-normal">Normalized SKU</th>
@@ -211,45 +269,33 @@ export function SkuAliasesClient() {
                       <th className="text-left p-2 text-xs font-normal">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="block md:table-row-group">
+                  <tbody>
                     {data.items.map((alias) => (
-                      <tr key={alias.id} className="block md:table-row mb-4 md:mb-0 border rounded-lg md:rounded-none md:border-b md:border-t-0 md:border-x-0 shadow-sm md:shadow-none bg-card hover:bg-muted/50 transition-colors">
-                        <td className="md:table-cell px-4 py-2 md:p-2 font-mono text-sm text-foreground border-b md:border-none flex justify-between items-center">
-                          <span className="font-medium text-muted-foreground text-xs md:hidden">Raw SKU</span>
-                          <div className="text-right md:text-left">
-                            <CopyableText value={alias.rawSku}>
-                              {alias.rawSku}
+                      <tr key={alias.id} className="border-b hover:bg-muted/50 transition-colors">
+                        <td className="p-2 font-mono text-sm">
+                          <CopyableText value={alias.rawSku}>
+                            {alias.rawSku}
+                          </CopyableText>
+                        </td>
+                        <td className="p-2">
+                          <Link
+                            href={`/dashboard/skus/${encodeURIComponent(alias.normalizedSku)}`}
+                            className="font-mono text-sm text-primary hover:underline"
+                          >
+                            <CopyableText value={alias.normalizedSku}>
+                              {alias.normalizedSku}
                             </CopyableText>
-                          </div>
+                          </Link>
                         </td>
-                        <td className="md:table-cell px-4 py-2 md:p-2 border-b md:border-none flex justify-between items-center">
-                          <span className="font-medium text-muted-foreground text-xs md:hidden">Normalized</span>
-                          <div className="text-right md:text-left">
-                            <Link
-                              href={`/dashboard/skus/${encodeURIComponent(alias.normalizedSku)}`}
-                              className="font-mono text-sm text-primary hover:underline"
-                            >
-                              <CopyableText value={alias.normalizedSku}>
-                                {alias.normalizedSku}
-                              </CopyableText>
-                            </Link>
-                          </div>
+                        <td className="p-2 text-sm">
+                          <CopyableText value={alias.title || null}>
+                            {alias.title || '—'}
+                          </CopyableText>
                         </td>
-                        <td className="md:table-cell px-4 py-2 md:p-2 text-foreground text-sm border-b md:border-none flex justify-between items-center">
-                          <span className="font-medium text-muted-foreground text-xs md:hidden">Title</span>
-                          <div className="text-right md:text-left max-w-[200px] md:max-w-none truncate">
-                            <CopyableText value={alias.title || null}>
-                              {alias.title || '—'}
-                            </CopyableText>
-                          </div>
+                        <td className="p-2 text-sm text-muted-foreground">
+                          {new Date(alias.createdAt).toLocaleDateString()}
                         </td>
-                        <td className="md:table-cell px-4 py-2 md:p-2 text-sm text-muted-foreground border-b md:border-none flex justify-between items-center">
-                          <span className="font-medium text-muted-foreground text-xs md:hidden">Created</span>
-                          <div className="text-right md:text-left">
-                            {new Date(alias.createdAt).toLocaleDateString()}
-                          </div>
-                        </td>
-                        <td className="md:table-cell px-4 py-2 md:p-2 flex justify-end md:justify-start items-center">
+                        <td className="p-2">
                           <Button
                             variant="ghost"
                             size="sm"

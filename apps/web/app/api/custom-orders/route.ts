@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
-import { protectAPI } from '../middleware';
+import { protectAPI, getSessionWithOrg } from '../middleware';
 import { z } from 'zod';
 import type { CustomOrder, PaginatedResponse } from '@/lib/types';
 
@@ -26,6 +26,16 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
@@ -51,11 +61,11 @@ export async function GET(request: NextRequest) {
         shipping_postcode as "shippingPostcode", metadata,
         created_at as "createdAt", updated_at as "updatedAt"
       FROM custom_orders
-      WHERE 1=1
+      WHERE organization_id = $1
     `;
 
-    const queryParams: unknown[] = [];
-    let paramIndex = 1;
+    const queryParams: unknown[] = [organizationId];
+    let paramIndex = 2;
 
     if (params.from) {
       sql += ` AND placed_at >= $${paramIndex}`;

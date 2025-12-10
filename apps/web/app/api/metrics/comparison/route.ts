@@ -7,7 +7,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { protectAPI } from '../../middleware';
+import { protectAPI, getSessionWithOrg } from '../../middleware';
 import { z } from 'zod';
 import {
   calculateRevenue,
@@ -23,13 +23,13 @@ const querySchema = z.object({
   compareTo: z.string(),
 });
 
-async function getMetrics(from: Date, to: Date) {
-  // Use standardized calculation functions for consistency
+async function getMetrics(from: Date, to: Date, organizationId?: number | null) {
+  // Use standardized calculation functions for consistency (with org filtering)
   const [revenueMetrics, cogsMetrics, orderCount, unitsSold] = await Promise.all([
-    calculateRevenue(from, to),
-    calculateCOGSAndGrossProfit(from, to),
-    getOrderCount(from, to),
-    getUnitsSold(from, to),
+    calculateRevenue(from, to, organizationId),
+    calculateCOGSAndGrossProfit(from, to, organizationId),
+    getOrderCount(from, to, organizationId),
+    getUnitsSold(from, to, organizationId),
   ]);
 
   // Calculate gross profit: regular gross profit + custom revenue (custom orders have no COGS, so 100% margin)
@@ -48,6 +48,16 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
@@ -60,8 +70,8 @@ export async function GET(request: NextRequest) {
     compareToDate.setUTCHours(23, 59, 59, 999);
 
     const [current, prior] = await Promise.all([
-      getMetrics(fromDate, toDate),
-      getMetrics(compareFromDate, compareToDate),
+      getMetrics(fromDate, toDate, organizationId),
+      getMetrics(compareFromDate, compareToDate, organizationId),
     ]);
 
     const calculateChange = (current: number, prior: number) => {

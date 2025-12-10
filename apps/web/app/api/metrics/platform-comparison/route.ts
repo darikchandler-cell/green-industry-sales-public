@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { protectAPI } from '../../middleware';
+import { protectAPI, getSessionWithOrg } from '../../middleware';
 import { z } from 'zod';
 
 const querySchema = z.object({
@@ -18,6 +18,16 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
@@ -67,10 +77,10 @@ export async function GET(request: NextRequest) {
       LEFT JOIN orders o ON o.store_id = s.id AND o.placed_at >= $1 AND o.placed_at <= $2
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
       LEFT JOIN order_items oi ON oi.order_id = o.id
-      WHERE s.is_active = TRUE
+      WHERE s.is_active = TRUE AND s.organization_id = $3
       GROUP BY s.platform
       ORDER BY revenue DESC`,
-      [fromDate, toDate]
+      [fromDate, toDate, organizationId]
     );
 
     // Store-level comparison with profitability (including platform fees and expenses)
@@ -119,10 +129,10 @@ export async function GET(request: NextRequest) {
       LEFT JOIN orders o ON o.store_id = s.id AND o.placed_at >= $1 AND o.placed_at <= $2
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
       LEFT JOIN order_items oi ON oi.order_id = o.id
-      WHERE s.is_active = TRUE
+      WHERE s.is_active = TRUE AND s.organization_id = $3
       GROUP BY s.id, s.code, s.name, s.platform
       ORDER BY revenue DESC`,
-      [fromDate, toDate]
+      [fromDate, toDate, organizationId]
     );
 
     return NextResponse.json({

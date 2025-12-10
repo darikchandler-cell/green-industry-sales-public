@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
-import { protectAPI } from '../../middleware';
+import { protectAPI, getSessionWithOrg } from '../../middleware';
 import { z } from 'zod';
 
 const querySchema = z.object({
@@ -18,20 +18,33 @@ export async function GET(request: NextRequest) {
   if (authResponse) return authResponse;
 
   try {
+    // Get session with organization
+    const session = await getSessionWithOrg();
+    if (!session?.user?.organizationId) {
+      return NextResponse.json(
+        { success: false, error: 'No organization found for user' },
+        { status: 403 }
+      );
+    }
+    const organizationId = session.user.organizationId;
+
     const searchParams = request.nextUrl.searchParams;
     const params = querySchema.parse(Object.fromEntries(searchParams));
 
-    let dateFilter = '';
-    const queryParams: unknown[] = [];
+    const queryParams: unknown[] = [organizationId];
+    let dateFilter = 'WHERE s.organization_id = $1';
+    let paramIndex = 2;
+    
     if (params.from && params.to) {
       const fromDate = new Date(params.from);
       const toDate = new Date(params.to);
       toDate.setHours(23, 59, 59, 999);
-      dateFilter = 'WHERE o.placed_at >= $1 AND o.placed_at <= $2';
+      dateFilter += ` AND o.placed_at >= $${paramIndex} AND o.placed_at <= $${paramIndex + 1}`;
       queryParams.push(fromDate, toDate);
+      paramIndex += 2;
     }
 
-    // Customer retention metrics
+    // Customer retention metrics (filtered by organization)
     // Count customers who have orders in the date range
     const retention = await query<{
       total_customers: string;
@@ -52,12 +65,20 @@ export async function GET(request: NextRequest) {
           0
         ) as avg_days_between_orders
       FROM customers c
-      ${dateFilter ? `INNER JOIN orders o ON o.customer_id = c.id AND o.placed_at >= $1 AND o.placed_at <= $2 AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')` : ''}
-      WHERE c.total_orders > 0`,
+      INNER JOIN orders o ON o.customer_id = c.id
+      INNER JOIN stores s ON s.id = o.store_id
+      ${dateFilter}
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        AND c.total_orders > 0`,
       queryParams
     );
 
-    // Cohort analysis - customers by acquisition month
+    // Cohort analysis - customers by acquisition month (filtered by organization)
+    const cohortParams: unknown[] = [organizationId];
+    if (params.from && params.to) {
+      cohortParams.push(new Date(params.from), new Date(params.to));
+    }
+    
     const cohorts = await query<{
       cohort_month: string;
       customers: string;
@@ -71,13 +92,14 @@ export async function GET(request: NextRequest) {
         COALESCE(AVG(c.total_revenue), 0) as avg_ltv
       FROM customers c
       WHERE c.first_order_date IS NOT NULL
+        AND c.organization_id = $1
         ${params.from && params.to
-          ? `AND c.first_order_date >= $1 AND c.first_order_date <= $2`
+          ? `AND c.first_order_date >= $2 AND c.first_order_date <= $3`
           : ''}
       GROUP BY cohort_month
       ORDER BY cohort_month DESC
       LIMIT 12`,
-      params.from && params.to ? [new Date(params.from), new Date(params.to)] : []
+      cohortParams
     );
 
     const row = retention[0] || {};
