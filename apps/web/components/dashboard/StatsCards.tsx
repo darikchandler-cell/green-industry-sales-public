@@ -2,9 +2,20 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { DollarSign, TrendingUp, Package, ShoppingCart, Users, Percent, ArrowUpDown, Receipt, TrendingDown, AlertTriangle, ExternalLink } from 'lucide-react';
+import { DollarSign, TrendingUp, Package, ShoppingCart, Users, Percent, ArrowUpDown, Receipt, TrendingDown, AlertTriangle, ExternalLink, ArrowUp, ArrowDown } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
+
+interface YoYTrends {
+  revenue?: number;
+  profit?: number;
+  netProfit?: number;
+  unitsSold?: number;
+  orders?: number;
+  avgOrderValue?: number;
+  marginPercent?: number;
+  customerCount?: number;
+}
 
 interface StatsCardsProps {
   revenue?: number;
@@ -21,6 +32,36 @@ interface StatsCardsProps {
     totalNegativeMargin: number;
   };
   loading?: boolean;
+  yoyTrends?: YoYTrends;
+}
+
+// Trend indicator component showing YoY comparison
+function TrendIndicator({ value, inverse = false }: { value?: number; inverse?: boolean }) {
+  if (value === undefined || value === null || isNaN(value)) return null;
+  
+  // For inverse metrics (like return rate), down is good
+  const isPositive = inverse ? value < 0 : value > 0;
+  const isNeutral = Math.abs(value) < 0.1;
+  
+  if (isNeutral) return null;
+  
+  const Icon = value > 0 ? ArrowUp : ArrowDown;
+  const colorClass = isPositive 
+    ? 'text-emerald-500' 
+    : 'text-rose-500';
+  const bgClass = isPositive 
+    ? 'bg-emerald-500/10' 
+    : 'bg-rose-500/10';
+  
+  return (
+    <div 
+      className={`flex items-center gap-0.5 text-[10px] font-semibold ${colorClass} ${bgClass} px-1.5 py-0.5 rounded-full`}
+      title="Compared to same period last year"
+    >
+      <Icon className="h-2.5 w-2.5" strokeWidth={3} />
+      <span>{Math.abs(value).toFixed(1)}%</span>
+    </div>
+  );
 }
 
 export function StatsCards({ 
@@ -34,7 +75,8 @@ export function StatsCards({
   customerCount,
   returnRate,
   negativeMargins,
-  loading 
+  loading,
+  yoyTrends,
 }: StatsCardsProps) {
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('en-US', {
@@ -68,6 +110,7 @@ export function StatsCards({
       gradient: 'from-emerald-500 to-teal-600',
       bgGradient: 'from-emerald-500/10 to-teal-600/10',
       iconColor: 'text-emerald-600 dark:text-emerald-400',
+      trendKey: 'revenue' as const,
     },
     {
       title: 'Gross Profit',
@@ -77,6 +120,7 @@ export function StatsCards({
       gradient: 'from-green-500 to-emerald-600',
       bgGradient: 'from-green-500/10 to-emerald-600/10',
       iconColor: 'text-green-600 dark:text-green-400',
+      trendKey: 'profit' as const,
     },
     {
       title: 'Net Profit',
@@ -86,6 +130,7 @@ export function StatsCards({
       gradient: 'from-blue-500 to-cyan-600',
       bgGradient: 'from-blue-500/10 to-cyan-600/10',
       iconColor: 'text-blue-600 dark:text-blue-400',
+      trendKey: 'netProfit' as const,
     },
     {
       title: 'Units Sold',
@@ -95,6 +140,7 @@ export function StatsCards({
       gradient: 'from-teal-500 to-cyan-600',
       bgGradient: 'from-teal-500/10 to-cyan-600/10',
       iconColor: 'text-teal-600 dark:text-teal-400',
+      trendKey: 'unitsSold' as const,
     },
     {
       title: 'Total Orders',
@@ -104,6 +150,7 @@ export function StatsCards({
       gradient: 'from-lime-500 to-green-600',
       bgGradient: 'from-lime-500/10 to-green-600/10',
       iconColor: 'text-lime-600 dark:text-lime-400',
+      trendKey: 'orders' as const,
     },
     {
       title: 'Avg Order Value',
@@ -113,6 +160,7 @@ export function StatsCards({
       gradient: 'from-blue-500 to-indigo-600',
       bgGradient: 'from-blue-500/10 to-indigo-600/10',
       iconColor: 'text-blue-600 dark:text-blue-400',
+      trendKey: 'avgOrderValue' as const,
     },
     {
       title: 'Margin %',
@@ -122,6 +170,7 @@ export function StatsCards({
       gradient: 'from-purple-500 to-pink-600',
       bgGradient: 'from-purple-500/10 to-pink-600/10',
       iconColor: 'text-purple-600 dark:text-purple-400',
+      trendKey: 'marginPercent' as const,
     },
     {
       title: 'Customers',
@@ -131,6 +180,7 @@ export function StatsCards({
       gradient: 'from-cyan-500 to-blue-600',
       bgGradient: 'from-cyan-500/10 to-blue-600/10',
       iconColor: 'text-cyan-600 dark:text-cyan-400',
+      trendKey: 'customerCount' as const,
     },
     {
       title: 'Return Rate',
@@ -140,6 +190,8 @@ export function StatsCards({
       gradient: 'from-orange-500 to-red-600',
       bgGradient: 'from-orange-500/10 to-red-600/10',
       iconColor: 'text-orange-600 dark:text-orange-400',
+      trendKey: null, // Return rate doesn't have YoY comparison
+      inverse: true, // Lower is better
     },
   ];
 
@@ -185,8 +237,16 @@ export function StatsCards({
               {showSkeleton ? (
                 <Skeleton className="h-8 w-24" />
               ) : (
-                <div className={`text-[27px] font-bold bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`}>
-                  {stat.value}
+                <div className="flex items-center gap-2">
+                  <div className={`text-[27px] font-bold bg-gradient-to-br ${stat.gradient} bg-clip-text text-transparent`}>
+                    {stat.value}
+                  </div>
+                  {stat.trendKey && yoyTrends && (
+                    <TrendIndicator 
+                      value={yoyTrends[stat.trendKey]} 
+                      inverse={'inverse' in stat && stat.inverse}
+                    />
+                  )}
                 </div>
               )}
             </CardContent>

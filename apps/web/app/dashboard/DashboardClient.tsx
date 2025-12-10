@@ -16,7 +16,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, subDays, startOfToday, subWeeks, subMonths, subYears } from 'date-fns';
-import { TrendingUp, TrendingDown, DollarSign, Package, ShoppingCart, Percent, Truck, Receipt, Target, Megaphone, Building, BarChart3, AlertTriangle, ExternalLink, Sparkles } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Package, ShoppingCart, Percent, Truck, Receipt, Target, Megaphone, Building, BarChart3, AlertTriangle, ExternalLink, Sparkles, ArrowUp, ArrowDown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import type { APIResponse } from '@/lib/types';
@@ -256,6 +256,30 @@ const formatNumber = (value: number) => {
   return new Intl.NumberFormat('en-US').format(value);
 };
 
+// YoY Trend Indicator component
+function TrendIndicator({ value, inverse = false }: { value?: number; inverse?: boolean }) {
+  if (value === undefined || value === null || isNaN(value)) return null;
+  
+  const isPositive = inverse ? value < 0 : value > 0;
+  const isNeutral = Math.abs(value) < 0.1;
+  
+  if (isNeutral) return null;
+  
+  const Icon = value > 0 ? ArrowUp : ArrowDown;
+  const colorClass = isPositive ? 'text-emerald-500' : 'text-rose-500';
+  const bgClass = isPositive ? 'bg-emerald-500/10' : 'bg-rose-500/10';
+  
+  return (
+    <div 
+      className={`flex items-center gap-0.5 text-[10px] font-semibold ${colorClass} ${bgClass} px-1.5 py-0.5 rounded-full`}
+      title="vs. same period last year"
+    >
+      <Icon className="h-2.5 w-2.5" strokeWidth={3} />
+      <span>{Math.abs(value).toFixed(1)}%</span>
+    </div>
+  );
+}
+
 export function DashboardClient() {
   const today = startOfToday();
   const defaultFrom = format(subDays(today, 30), 'yyyy-MM-dd');
@@ -291,6 +315,12 @@ export function DashboardClient() {
   const compareFromDate = isValidDateRange ? subDays(compareToDate, daysDiff - 1) : subDays(compareToDate, daysDiff);
   const compareFrom = format(compareFromDate, 'yyyy-MM-dd');
   const compareTo = format(compareToDate, 'yyyy-MM-dd');
+
+  // Year-over-year comparison dates (same date range from last year)
+  const yoyFromDate = isValidDateRange ? subYears(fromDate, 1) : subYears(today, 1);
+  const yoyToDate = isValidDateRange ? subYears(toDate, 1) : subYears(today, 1);
+  const yoyFrom = format(yoyFromDate, 'yyyy-MM-dd');
+  const yoyTo = format(yoyToDate, 'yyyy-MM-dd');
 
   // Always fetch fresh data from database (no caching to ensure accuracy)
   const { data: summary, isLoading: summaryLoading, error: summaryError } = useQuery({
@@ -369,6 +399,37 @@ export function DashboardClient() {
     enabled: isValidDateRange && !!compareFrom && !!compareTo && daysDiff > 0,
     staleTime: 0, // Always consider data stale
     gcTime: 0,    // Don't cache data
+    retry: 1,
+    retryDelay: 1000,
+  });
+
+  // Year-over-year data for trend indicators
+  const { data: yoySummary } = useQuery({
+    queryKey: ['summary-yoy', yoyFrom, yoyTo],
+    queryFn: () => fetchSummary(yoyFrom, yoyTo),
+    enabled: isValidDateRange && !!yoyFrom && !!yoyTo,
+    staleTime: 0,
+    gcTime: 0,
+    retry: 1,
+    retryDelay: 1000,
+  });
+
+  const { data: yoyProfitability } = useQuery({
+    queryKey: ['profitability-yoy', yoyFrom, yoyTo],
+    queryFn: () => fetchProfitability(yoyFrom, yoyTo),
+    enabled: isValidDateRange && !!yoyFrom && !!yoyTo,
+    staleTime: 0,
+    gcTime: 0,
+    retry: 1,
+    retryDelay: 1000,
+  });
+
+  const { data: yoyCustomerRetention } = useQuery({
+    queryKey: ['customer-retention-yoy', yoyFrom, yoyTo],
+    queryFn: () => fetchCustomerRetention(yoyFrom, yoyTo),
+    enabled: isValidDateRange && !!yoyFrom && !!yoyTo,
+    staleTime: 0,
+    gcTime: 0,
     retry: 1,
     retryDelay: 1000,
   });
@@ -455,6 +516,45 @@ export function DashboardClient() {
   
   const customerAcquisitionCost = profitability && customerRetention && customerRetention.metrics.newCustomers > 0 ?
     profitability.adSpend / customerRetention.metrics.newCustomers : undefined;
+
+  // Calculate year-over-year trends (percentage change)
+  const calcYoYChange = (current?: number, prior?: number): number | undefined => {
+    if (current === undefined || prior === undefined) return undefined;
+    if (prior === 0) return current > 0 ? 100 : 0;
+    return ((current - prior) / Math.abs(prior)) * 100;
+  };
+
+  const currentRevenue = profitability?.totalRevenue || summary?.revenue;
+  const priorRevenue = yoyProfitability?.totalRevenue || yoySummary?.revenue;
+  
+  const currentProfit = profitability?.grossProfit || summary?.grossProfit;
+  const priorProfit = yoyProfitability?.grossProfit || yoySummary?.grossProfit;
+  
+  const yoyRevenuePerOrder = yoyProfitability && yoySummary && yoySummary.orders > 0 
+    ? yoyProfitability.totalRevenue / yoySummary.orders 
+    : undefined;
+
+  const yoyTrends = {
+    revenue: calcYoYChange(currentRevenue, priorRevenue),
+    profit: calcYoYChange(currentProfit, priorProfit),
+    netProfit: calcYoYChange(profitability?.netProfit, yoyProfitability?.netProfit),
+    unitsSold: calcYoYChange(summary?.unitsSold, yoySummary?.unitsSold),
+    orders: calcYoYChange(summary?.orders, yoySummary?.orders),
+    avgOrderValue: calcYoYChange(revenuePerOrder, yoyRevenuePerOrder),
+    marginPercent: calcYoYChange(profitability?.marginPercent, yoyProfitability?.marginPercent),
+    customerCount: calcYoYChange(customerRetention?.metrics.totalCustomers, yoyCustomerRetention?.metrics.totalCustomers),
+    // Extended metrics for other dashboard cards
+    grossMarginPercent: calcYoYChange(profitability?.grossProfitPercent, yoyProfitability?.grossProfitPercent),
+    netMarginPercent: calcYoYChange(profitability?.marginPercent, yoyProfitability?.marginPercent),
+    cogs: calcYoYChange(profitability?.cogs, yoyProfitability?.cogs),
+    shippingProfit: calcYoYChange(profitability?.shippingProfit, yoyProfitability?.shippingProfit),
+    shippingProfitPercent: calcYoYChange(profitability?.shippingProfitPercent, yoyProfitability?.shippingProfitPercent),
+    adSpend: calcYoYChange(profitability?.adSpend, yoyProfitability?.adSpend),
+    platformFees: calcYoYChange(profitability?.platformFees, yoyProfitability?.platformFees),
+    roi: calcYoYChange(profitability?.roi, yoyProfitability?.roi),
+    roas: calcYoYChange(profitability?.roas, yoyProfitability?.roas),
+    netProfitPercent: calcYoYChange(profitability?.netProfitPercent, yoyProfitability?.netProfitPercent),
+  };
 
   // Collect all errors
   const allErrors = [
@@ -592,6 +692,7 @@ export function DashboardClient() {
         returnRate={returnRate}
         negativeMargins={negativeMargins || undefined}
         loading={summaryLoading || profitabilityLoading}
+        yoyTrends={yoyTrends}
       />
 
       {/* Profitability Deep Dive */}
@@ -605,8 +706,11 @@ export function DashboardClient() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
-                {(profitability.grossProfitPercent ?? 0).toFixed(1)}%
+              <div className="flex items-center gap-2">
+                <div className="text-2xl font-bold bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
+                  {(profitability.grossProfitPercent ?? 0).toFixed(1)}%
+                </div>
+                <TrendIndicator value={yoyTrends.grossMarginPercent} />
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {formatCurrency(profitability.grossProfit)} profit
@@ -622,8 +726,11 @@ export function DashboardClient() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
-                {(profitability.marginPercent ?? 0).toFixed(1)}%
+              <div className="flex items-center gap-2">
+                <div className="text-2xl font-bold bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
+                  {(profitability.marginPercent ?? 0).toFixed(1)}%
+                </div>
+                <TrendIndicator value={yoyTrends.netMarginPercent} />
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {formatCurrency(profitability.marginDollars)} after shipping
@@ -639,8 +746,11 @@ export function DashboardClient() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent">
-                {formatCurrency(profitability.cogs)}
+              <div className="flex items-center gap-2">
+                <div className="text-2xl font-bold bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent">
+                  {formatCurrency(profitability.cogs)}
+                </div>
+                <TrendIndicator value={yoyTrends.cogs} inverse />
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 Cost of goods sold
@@ -656,8 +766,11 @@ export function DashboardClient() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">
-                {formatCurrency(profitability.shippingProfit)}
+              <div className="flex items-center gap-2">
+                <div className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">
+                  {formatCurrency(profitability.shippingProfit)}
+                </div>
+                <TrendIndicator value={yoyTrends.shippingProfit} />
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {(profitability.shippingProfitPercent ?? 0).toFixed(1)}% margin
@@ -678,8 +791,11 @@ export function DashboardClient() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className={`text-2xl font-bold ${profitability.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                {formatCurrency(profitability.netProfit)}
+              <div className="flex items-center gap-2">
+                <div className={`text-2xl font-bold ${profitability.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                  {formatCurrency(profitability.netProfit)}
+                </div>
+                <TrendIndicator value={yoyTrends.netProfit} />
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {(profitability.netProfitPercent ?? 0).toFixed(1)}% of revenue (after all expenses)
@@ -695,8 +811,11 @@ export function DashboardClient() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold bg-gradient-to-r from-blue-500 to-indigo-500 bg-clip-text text-transparent">
-                {formatCurrency(profitability.adSpend)}
+              <div className="flex items-center gap-2">
+                <div className="text-2xl font-bold bg-gradient-to-r from-blue-500 to-indigo-500 bg-clip-text text-transparent">
+                  {formatCurrency(profitability.adSpend)}
+                </div>
+                <TrendIndicator value={yoyTrends.adSpend} />
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 {profitability.adSpend > 0 ? 'Google Ads spend' : 'No ad spend recorded'}
@@ -712,8 +831,11 @@ export function DashboardClient() {
               </div>
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
-                {formatCurrency(profitability.platformFees)}
+              <div className="flex items-center gap-2">
+                <div className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
+                  {formatCurrency(profitability.platformFees)}
+                </div>
+                <TrendIndicator value={yoyTrends.platformFees} inverse />
               </div>
               <div className="text-xs text-muted-foreground mt-1">
                 Walmart/Amazon fees (15%)
@@ -731,17 +853,27 @@ export function DashboardClient() {
             <CardContent>
               {profitability.adSpend > 0 ? (
                 <>
-                  <div className="text-2xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">
-                    {(profitability.roas ?? 0).toFixed(2)}x ROAS
+                  <div className="flex items-center gap-2">
+                    <div className="text-2xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">
+                      {(profitability.roas ?? 0).toFixed(2)}x ROAS
+                    </div>
+                    <TrendIndicator value={yoyTrends.roas} />
                   </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    {(profitability.roi ?? 0).toFixed(1)}% ROI
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                    <span>{(profitability.roi ?? 0).toFixed(1)}% ROI</span>
+                    <TrendIndicator value={yoyTrends.roi} />
                   </div>
                 </>
               ) : (
                 <>
-                  <div className="text-2xl font-bold text-muted-foreground">
-                    N/A
+                  <div className="flex items-center gap-2">
+                    <div className="text-2xl font-bold text-muted-foreground">
+                      N/A
+                    </div>
+                    {/* Show trend if last year had ad spend */}
+                    {yoyProfitability?.adSpend && yoyProfitability.adSpend > 0 && (
+                      <TrendIndicator value={-100} />
+                    )}
                   </div>
                   <div className="text-xs text-muted-foreground mt-1">
                     No ad spend to calculate ROI
