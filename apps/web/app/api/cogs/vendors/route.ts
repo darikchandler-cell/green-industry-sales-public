@@ -6,7 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
-import { VENDORS } from '../route';
+import { VENDORS } from '../constants';
 
 export async function GET(request: NextRequest) {
   const authResponse = await protectAPI(request);

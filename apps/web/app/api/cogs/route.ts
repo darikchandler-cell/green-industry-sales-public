@@ -9,18 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { query, queryOne } from '@/lib/db';
 import { protectAPI } from '../middleware';
 import { z } from 'zod';
-
-// Known vendors list
-const VENDORS = [
-  'Ewing',
-  'SiteOne',
-  'Imperial',
-  'HomeDepot',
-  'EverydropMeters',
-  'Trade',
-  'HorizonDistributors',
-  'SetCOGS',
-] as const;
+import { VENDORS } from './constants';
 
 const getSchema = z.object({
   limit: z.string().transform(Number).default('50'),
