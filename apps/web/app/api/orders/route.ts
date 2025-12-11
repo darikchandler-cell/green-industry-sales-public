@@ -35,7 +35,7 @@ const querySchema = z.object({
 });
 
 // Helper to normalize custom orders to OrderWithItems format
-function normalizeCustomOrder(customOrder: CustomOrder): OrderWithItems {
+function normalizeCustomOrder(customOrder: CustomOrder): OrderWithItems & { isCustomOrder: boolean; orderType: string; description: string | null } {
   const orderNumber = customOrder.stripePaymentIntentId || 
                       customOrder.stripeInvoiceId || 
                       customOrder.stripePaylinkId ||
@@ -57,6 +57,9 @@ function normalizeCustomOrder(customOrder: CustomOrder): OrderWithItems {
     totalDiscount: 0,
     shippingCostActual: 0,
     shippingProfit: 0,
+    returnCost: null, // Custom orders don't have return costs
+    trackingNumber: null, // Custom orders don't have tracking
+    shippoCredentialId: null, // Custom orders don't use Shippo
     customerEmail: customOrder.customerEmail,
     customerName: customOrder.customerName,
     shippingCountry: customOrder.shippingCountry,
@@ -65,7 +68,7 @@ function normalizeCustomOrder(customOrder: CustomOrder): OrderWithItems {
     shippingPostcode: customOrder.shippingPostcode,
     createdAt: customOrder.createdAt,
     updatedRowAt: customOrder.updatedAt,
-    platform: 'stripe', // Mark as stripe/custom
+    platform: null, // Custom orders don't have a platform (stripe is not a valid platform type)
     totalCogs: 0,
     platformFee: 0,
     netMargin: customOrder.totalCustomerPaid, // Full amount is margin for custom orders
@@ -74,7 +77,7 @@ function normalizeCustomOrder(customOrder: CustomOrder): OrderWithItems {
     isCustomOrder: true, // Flag to identify custom orders in the UI
     orderType: customOrder.orderType, // 'paylink' or 'invoice'
     description: customOrder.description,
-  } as OrderWithItems & { isCustomOrder: boolean; orderType: string; description: string | null };
+  };
 }
 
 // Helper function to fetch custom orders

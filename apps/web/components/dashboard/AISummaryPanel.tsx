@@ -66,7 +66,7 @@ export function AISummaryPanel({ data, loading, error, onClose, onRetry }: AISum
             </div>
             AI Business Summary
           </CardTitle>
-          <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+          <Button variant="ghost" size="sm" onClick={onClose} className="h-8 w-8 p-0">
             <X className="h-4 w-4" />
           </Button>
         </CardHeader>
@@ -93,7 +93,7 @@ export function AISummaryPanel({ data, loading, error, onClose, onRetry }: AISum
             <AlertCircle className="h-5 w-5" />
             Summary Generation Failed
           </CardTitle>
-          <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+          <Button variant="ghost" size="sm" onClick={onClose} className="h-8 w-8 p-0">
             <X className="h-4 w-4" />
           </Button>
         </CardHeader>
@@ -126,7 +126,7 @@ export function AISummaryPanel({ data, loading, error, onClose, onRetry }: AISum
             {data.period.from} to {data.period.to}
           </span>
         </CardTitle>
-        <Button variant="ghost" size="icon" onClick={onClose} className="h-8 w-8">
+        <Button variant="ghost" size="sm" onClick={onClose} className="h-8 w-8 p-0">
           <X className="h-4 w-4" />
         </Button>
       </CardHeader>

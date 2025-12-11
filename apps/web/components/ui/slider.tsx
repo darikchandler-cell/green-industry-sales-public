@@ -92,7 +92,7 @@ const Slider = React.forwardRef<HTMLInputElement, SliderProps>(
 Slider.displayName = 'Slider';
 
 // Range slider with two thumbs
-export interface RangeSliderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange'> {
+export interface RangeSliderProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onChange' | 'defaultValue'> {
   value?: [number, number];
   defaultValue?: [number, number];
   min?: number;
