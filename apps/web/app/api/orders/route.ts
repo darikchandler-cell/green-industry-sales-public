@@ -8,7 +8,7 @@ import { query, queryOne, ensureDatabaseConnection, testConnection } from '@/lib
 import { protectAPI, getSessionWithOrg } from '../middleware';
 import { logger } from '@/lib/logger';
 import { z } from 'zod';
-import type { Order, OrderItem, OrderWithItems, PaginatedResponse } from '@/lib/types';
+import type { Order, OrderItem, OrderWithItems, CustomOrder, PaginatedResponse } from '@/lib/types';
 
 // Ensure this route uses Node.js runtime (not Edge) for Neon compatibility
 export const runtime = 'nodejs';
@@ -29,9 +29,227 @@ const querySchema = z.object({
   platforms: z.string().optional(), // Comma-separated list
   customerEmail: z.string().optional(),
   marginFilter: z.enum(['negative', 'positive', 'zero']).optional(), // Filter by margin
+  orderSource: z.enum(['platform', 'custom', 'all']).optional(), // Filter by order source
   limit: z.string().transform(Number).default('100'),
   offset: z.string().transform(Number).default('0'),
 });
+
+// Helper to normalize custom orders to OrderWithItems format
+function normalizeCustomOrder(customOrder: CustomOrder): OrderWithItems {
+  const orderNumber = customOrder.stripePaymentIntentId || 
+                      customOrder.stripeInvoiceId || 
+                      customOrder.stripePaylinkId ||
+                      `custom-${customOrder.id}`;
+  
+  return {
+    id: customOrder.id,
+    storeId: 0, // Custom orders don't have a store
+    customerId: customOrder.customerId,
+    externalOrderId: customOrder.stripePaymentIntentId || customOrder.stripeInvoiceId || '',
+    orderNumber,
+    status: customOrder.status,
+    placedAt: customOrder.placedAt,
+    updatedAt: customOrder.updatedAt,
+    currency: customOrder.currency,
+    totalGross: customOrder.totalCustomerPaid,
+    totalTax: 0,
+    totalShipping: 0,
+    totalDiscount: 0,
+    shippingCostActual: 0,
+    shippingProfit: 0,
+    customerEmail: customOrder.customerEmail,
+    customerName: customOrder.customerName,
+    shippingCountry: customOrder.shippingCountry,
+    shippingState: customOrder.shippingState,
+    shippingCity: customOrder.shippingCity,
+    shippingPostcode: customOrder.shippingPostcode,
+    createdAt: customOrder.createdAt,
+    updatedRowAt: customOrder.updatedAt,
+    platform: 'stripe', // Mark as stripe/custom
+    totalCogs: 0,
+    platformFee: 0,
+    netMargin: customOrder.totalCustomerPaid, // Full amount is margin for custom orders
+    marginPercent: 100, // 100% margin for custom orders (no COGS)
+    items: [],
+    isCustomOrder: true, // Flag to identify custom orders in the UI
+    orderType: customOrder.orderType, // 'paylink' or 'invoice'
+    description: customOrder.description,
+  } as OrderWithItems & { isCustomOrder: boolean; orderType: string; description: string | null };
+}
+
+// Helper function to fetch custom orders
+async function handleCustomOrders(
+  organizationId: number,
+  params: {
+    from?: string;
+    to?: string;
+    statuses?: string;
+    customerEmail?: string;
+    limit: number;
+    offset: number;
+  },
+  requestStartTime: number
+) {
+  let customSql = `
+    SELECT
+      id, customer_id as "customerId",
+      stripe_payment_intent_id as "stripePaymentIntentId",
+      stripe_invoice_id as "stripeInvoiceId",
+      stripe_payment_link_id as "stripePaylinkId",
+      order_type as "orderType", status, placed_at as "placedAt",
+      paid_at as "paidAt", currency, total_customer_paid as "totalCustomerPaid",
+      total_custom_paid as "totalCustomPaid", description,
+      customer_email as "customerEmail", customer_name as "customerName",
+      customer_phone as "customerPhone", shipping_country as "shippingCountry",
+      shipping_state as "shippingState", shipping_city as "shippingCity",
+      shipping_postcode as "shippingPostcode", metadata,
+      created_at as "createdAt", updated_at as "updatedAt"
+    FROM custom_orders
+    WHERE organization_id = $1
+  `;
+
+  const customQueryParams: unknown[] = [organizationId];
+  let customParamIndex = 2;
+
+  if (params.from) {
+    customSql += ` AND placed_at >= $${customParamIndex}`;
+    customQueryParams.push(new Date(params.from));
+    customParamIndex++;
+  }
+
+  if (params.to) {
+    const toDate = new Date(params.to);
+    toDate.setHours(23, 59, 59, 999);
+    customSql += ` AND placed_at <= $${customParamIndex}`;
+    customQueryParams.push(toDate);
+    customParamIndex++;
+  }
+
+  // Handle statuses filter for custom orders
+  if (params.statuses) {
+    const statusList = params.statuses.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    if (statusList.length > 0) {
+      customSql += ` AND LOWER(status) = ANY($${customParamIndex})`;
+      customQueryParams.push(statusList);
+      customParamIndex++;
+    }
+  }
+
+  if (params.customerEmail) {
+    customSql += ` AND customer_email ILIKE $${customParamIndex}`;
+    customQueryParams.push(`%${params.customerEmail}%`);
+    customParamIndex++;
+  }
+
+  // Get count
+  const countSql = `SELECT COUNT(*) as count FROM (${customSql}) as subquery`;
+  const countResult = await queryOne<{ count: string }>(countSql, customQueryParams);
+  const total = parseInt(countResult?.count || '0');
+
+  // Get orders with pagination
+  customSql += ` ORDER BY placed_at DESC LIMIT $${customParamIndex} OFFSET $${customParamIndex + 1}`;
+  customQueryParams.push(params.limit, params.offset);
+
+  const customOrders = await query<CustomOrder>(customSql, customQueryParams);
+  
+  // Normalize to OrderWithItems format
+  const normalizedOrders = customOrders.map(normalizeCustomOrder);
+
+  const totalDuration = Date.now() - requestStartTime;
+
+  logger.info('Custom Orders API request completed', {
+    context: 'api.orders.custom',
+    totalDuration: `${totalDuration}ms`,
+    orderCount: normalizedOrders.length,
+    total,
+  });
+
+  return NextResponse.json({
+    success: true,
+    data: {
+      items: normalizedOrders,
+      total,
+      limit: params.limit,
+      offset: params.offset,
+    } as PaginatedResponse<OrderWithItems>,
+  });
+}
+
+// Helper to fetch custom orders for 'all' mode (returns just the items)
+async function fetchCustomOrdersForCombined(
+  organizationId: number,
+  params: {
+    from?: string;
+    to?: string;
+    statuses?: string;
+    customerEmail?: string;
+  }
+): Promise<{ items: OrderWithItems[]; count: number }> {
+  let customSql = `
+    SELECT
+      id, customer_id as "customerId",
+      stripe_payment_intent_id as "stripePaymentIntentId",
+      stripe_invoice_id as "stripeInvoiceId",
+      stripe_payment_link_id as "stripePaylinkId",
+      order_type as "orderType", status, placed_at as "placedAt",
+      paid_at as "paidAt", currency, total_customer_paid as "totalCustomerPaid",
+      total_custom_paid as "totalCustomPaid", description,
+      customer_email as "customerEmail", customer_name as "customerName",
+      customer_phone as "customerPhone", shipping_country as "shippingCountry",
+      shipping_state as "shippingState", shipping_city as "shippingCity",
+      shipping_postcode as "shippingPostcode", metadata,
+      created_at as "createdAt", updated_at as "updatedAt"
+    FROM custom_orders
+    WHERE organization_id = $1
+  `;
+
+  const customQueryParams: unknown[] = [organizationId];
+  let customParamIndex = 2;
+
+  if (params.from) {
+    customSql += ` AND placed_at >= $${customParamIndex}`;
+    customQueryParams.push(new Date(params.from));
+    customParamIndex++;
+  }
+
+  if (params.to) {
+    const toDate = new Date(params.to);
+    toDate.setHours(23, 59, 59, 999);
+    customSql += ` AND placed_at <= $${customParamIndex}`;
+    customQueryParams.push(toDate);
+    customParamIndex++;
+  }
+
+  if (params.statuses) {
+    const statusList = params.statuses.split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
+    if (statusList.length > 0) {
+      customSql += ` AND LOWER(status) = ANY($${customParamIndex})`;
+      customQueryParams.push(statusList);
+      customParamIndex++;
+    }
+  }
+
+  if (params.customerEmail) {
+    customSql += ` AND customer_email ILIKE $${customParamIndex}`;
+    customQueryParams.push(`%${params.customerEmail}%`);
+    customParamIndex++;
+  }
+
+  // Get count
+  const countSql = `SELECT COUNT(*) as count FROM (${customSql}) as subquery`;
+  const countResult = await queryOne<{ count: string }>(countSql, customQueryParams);
+  const count = parseInt(countResult?.count || '0');
+
+  // Get all custom orders (no pagination - we'll combine and paginate later)
+  customSql += ` ORDER BY placed_at DESC`;
+
+  const customOrders = await query<CustomOrder>(customSql, customQueryParams);
+  
+  return {
+    items: customOrders.map(normalizeCustomOrder),
+    count,
+  };
+}
 
 export async function GET(request: NextRequest) {
   // Protect API route
@@ -79,6 +297,14 @@ export async function GET(request: NextRequest) {
         { status: 400 }
       );
     }
+
+    // Handle custom orders only
+    if (params.orderSource === 'custom') {
+      return await handleCustomOrders(organizationId, params, requestStartTime);
+    }
+
+    // For 'all', we'll handle combined results at the end
+    const includeCustomOrders = params.orderSource === 'all';
 
     let sql = `
       SELECT DISTINCT
@@ -305,14 +531,43 @@ export async function GET(request: NextRequest) {
         netMargin,
         marginPercent,
         items: itemsByOrderId.get(order.id) || [],
+        isCustomOrder: false, // Mark as platform order
       };
     });
+
+    // If including custom orders, fetch and combine them
+    let finalOrders = ordersWithItems;
+    let finalTotal = total;
+
+    if (includeCustomOrders) {
+      const customOrdersResult = await fetchCustomOrdersForCombined(organizationId, {
+        from: params.from,
+        to: params.to,
+        statuses: params.statuses,
+        customerEmail: params.customerEmail,
+      });
+
+      // Combine all orders and sort by placedAt descending
+      const allOrders = [...ordersWithItems, ...customOrdersResult.items];
+      allOrders.sort((a, b) => new Date(b.placedAt).getTime() - new Date(a.placedAt).getTime());
+
+      // Apply pagination to combined results
+      finalOrders = allOrders.slice(params.offset, params.offset + params.limit);
+      finalTotal = total + customOrdersResult.count;
+
+      logger.info('Combined orders with custom orders', {
+        context: 'api.orders.combined',
+        platformOrders: ordersWithItems.length,
+        customOrders: customOrdersResult.items.length,
+        totalCombined: finalTotal,
+      });
+    }
 
     const totalDuration = Date.now() - requestStartTime;
     
     const response: PaginatedResponse<OrderWithItems> = {
-      items: ordersWithItems,
-      total,
+      items: finalOrders,
+      total: finalTotal,
       limit: params.limit,
       offset: params.offset,
     };
@@ -320,10 +575,11 @@ export async function GET(request: NextRequest) {
     logger.info('Orders API request completed', {
       context: 'api.orders',
       totalDuration: `${totalDuration}ms`,
-      orderCount: ordersWithItems.length,
-      total,
+      orderCount: finalOrders.length,
+      total: finalTotal,
       limit: params.limit,
       offset: params.offset,
+      includeCustomOrders,
     });
 
     return NextResponse.json({

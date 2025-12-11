@@ -22,6 +22,7 @@ async function fetchOrders(params: {
   statuses?: string[];
   platforms?: string[];
   marginFilter?: 'negative' | 'positive' | 'zero';
+  orderSource?: 'platform' | 'custom' | 'all';
   limit?: number;
   offset?: number;
 }): Promise<PaginatedResponse<OrderWithItems>> {
@@ -36,6 +37,9 @@ async function fetchOrders(params: {
   }
   if (params.marginFilter) {
     queryParams.set('marginFilter', params.marginFilter);
+  }
+  if (params.orderSource) {
+    queryParams.set('orderSource', params.orderSource);
   }
   queryParams.set('limit', (params.limit || 50).toString());
   queryParams.set('offset', (params.offset || 0).toString());
@@ -111,15 +115,27 @@ export function OrdersClient() {
   const [sorts, setSorts] = useState<Array<{ column: SortColumn; direction: SortDirection }>>([]);
   const limit = 50;
 
-  // Read marginFilter from URL params on mount
+  // Read URL params on mount (marginFilter and orderSource)
   useEffect(() => {
     const urlMarginFilter = searchParams.get('marginFilter');
+    const urlOrderSource = searchParams.get('orderSource');
+    
+    let newFilters: FilterState = { status: ['paid'] };
+    
     if (urlMarginFilter === 'negative' || urlMarginFilter === 'positive' || urlMarginFilter === 'zero') {
       // Clear date filters when filtering by margin (show all-time negative margin orders)
       setDateFrom(undefined);
       setDateTo(undefined);
       // Also clear status filter to show all statuses and set margin filter
-      setFilters({ status: [], margin: urlMarginFilter });
+      newFilters = { status: [], margin: urlMarginFilter };
+    }
+    
+    if (urlOrderSource === 'custom' || urlOrderSource === 'platform') {
+      newFilters = { ...newFilters, orderSource: urlOrderSource };
+    }
+    
+    if (urlMarginFilter || urlOrderSource) {
+      setFilters(newFilters);
     }
   }, [searchParams]);
 
@@ -197,13 +213,14 @@ export function OrdersClient() {
   const availablePlatforms = ['woocommerce', 'shopify', 'amazon', 'walmart', 'stripe'];
 
   const { data: rawData, isLoading, error, refetch } = useQuery({
-    queryKey: ['orders', page, dateFrom, dateTo, filters.status, filters.platform, filters.margin],
+    queryKey: ['orders', page, dateFrom, dateTo, filters.status, filters.platform, filters.margin, filters.orderSource],
     queryFn: () => fetchOrders({
       from: filters.dateFrom || dateFrom,
       to: filters.dateTo || dateTo,
       statuses: filters.status,
       platforms: filters.platform,
       marginFilter: filters.margin,
+      orderSource: filters.orderSource,
       limit,
       offset: page * limit,
     }),
@@ -267,7 +284,11 @@ export function OrdersClient() {
   };
 
   // Get platform label and color
-  const getPlatformInfo = (platform: string | null | undefined) => {
+  const getPlatformInfo = (platform: string | null | undefined, isCustomOrder?: boolean) => {
+    // Handle custom orders (Stripe)
+    if (isCustomOrder || platform?.toLowerCase() === 'stripe') {
+      return { label: 'STRIPE', color: 'bg-indigo-600 text-white border-indigo-700' };
+    }
     switch (platform?.toLowerCase()) {
       case 'woocommerce':
         return { label: 'WOO', color: 'bg-purple-600 text-white border-purple-700' };
@@ -463,6 +484,7 @@ export function OrdersClient() {
             availableStatuses={displayStatuses}
             availablePlatforms={availablePlatforms}
             showDateRange={false} // DateRangePicker handles dates
+            showOrderSource={true} // Enable order source filter
           />
         </div>
         {filters.margin === 'negative' && (
@@ -512,7 +534,8 @@ export function OrdersClient() {
               {/* Mobile Cards - Clean card layout for small screens */}
               <div className="lg:hidden space-y-3">
                 {data.items.map((order) => {
-                  const platformInfo = getPlatformInfo(order.platform);
+                  const isCustomOrder = (order as any).isCustomOrder === true;
+                  const platformInfo = getPlatformInfo(order.platform, isCustomOrder);
                   const statusColor = getStatusColor(order.status || 'unknown');
                   const externalUrl = getExternalOrderUrl(order);
                   
@@ -520,12 +543,14 @@ export function OrdersClient() {
                     <div key={order.id} className="border rounded-lg shadow-sm bg-card p-4 space-y-3">
                       {/* Header with order number and platform */}
                       <div className="flex items-center justify-between gap-2 pb-2 border-b">
-                        <Link
-                          href={`/dashboard/orders/${order.id}`}
-                          className="text-primary hover:underline font-semibold text-base font-mono"
-                        >
-                          {order.orderNumber || order.externalOrderId || `#${order.id}`}
-                        </Link>
+                        <CopyableText value={order.orderNumber || order.externalOrderId || order.id} mobileIconRight>
+                          <Link
+                            href={`/dashboard/orders/${order.id}`}
+                            className="text-primary hover:underline font-semibold text-base font-mono"
+                          >
+                            {order.orderNumber || order.externalOrderId || `#${order.id}`}
+                          </Link>
+                        </CopyableText>
                         <div className="flex items-center gap-2">
                           <Badge className={`${platformInfo.color} border font-normal text-xs`}>
                             {platformInfo.label}
@@ -638,7 +663,8 @@ export function OrdersClient() {
                   </thead>
                   <tbody>
                     {data.items.map((order) => {
-                      const platformInfo = getPlatformInfo(order.platform);
+                      const isCustomOrder = (order as any).isCustomOrder === true;
+                      const platformInfo = getPlatformInfo(order.platform, isCustomOrder);
                       const statusColor = getStatusColor(order.status || 'unknown');
                       const externalUrl = getExternalOrderUrl(order);
                       

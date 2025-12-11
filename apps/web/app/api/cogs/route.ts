@@ -2,6 +2,7 @@
  * COGS Pricing API Route
  * GET /api/cogs - Get all SKU pricing with search/pagination
  * POST /api/cogs - Create new SKU pricing (auto-normalizes SKU)
+ * DELETE /api/cogs?sku=XXX - Delete ALL pricing for a SKU
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -210,6 +211,73 @@ export async function POST(request: NextRequest) {
       {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to create COGS pricing',
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const authResponse = await protectAPI(request);
+  if (authResponse) return authResponse;
+
+  try {
+    const searchParams = request.nextUrl.searchParams;
+    const sku = searchParams.get('sku');
+
+    if (!sku) {
+      return NextResponse.json(
+        { success: false, error: 'SKU parameter is required' },
+        { status: 400 }
+      );
+    }
+
+    // Normalize the SKU
+    const normalizedSku = normalizeSku(sku);
+    if (!normalizedSku) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid SKU after normalization' },
+        { status: 400 }
+      );
+    }
+
+    // Check if SKU exists in pricing table
+    const existingPricing = await query<{ id: number }>(
+      `SELECT id FROM sku_pricing WHERE normalized_sku = $1`,
+      [normalizedSku]
+    );
+
+    if (existingPricing.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'No pricing records found for this SKU' },
+        { status: 404 }
+      );
+    }
+
+    // Hard delete all pricing records for this SKU
+    const result = await query<{ count: string }>(
+      `WITH deleted AS (
+        DELETE FROM sku_pricing WHERE normalized_sku = $1 RETURNING id
+      ) SELECT COUNT(*) as count FROM deleted`,
+      [normalizedSku]
+    );
+
+    const deletedCount = parseInt(result[0]?.count || '0');
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        normalizedSku,
+        deletedCount,
+        message: `Deleted ${deletedCount} pricing record(s) for SKU ${normalizedSku}`,
+      },
+    });
+  } catch (error) {
+    console.error('Error deleting COGS pricing:', error);
+    return NextResponse.json(
+      {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to delete COGS pricing',
       },
       { status: 500 }
     );

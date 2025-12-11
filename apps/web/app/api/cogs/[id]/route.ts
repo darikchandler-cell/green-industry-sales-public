@@ -2,6 +2,7 @@
  * COGS Pricing Item API Route
  * GET /api/cogs/[id] - Get single pricing record
  * PUT /api/cogs/[id] - Update pricing (creates new version)
+ * DELETE /api/cogs/[id] - Hard delete a pricing record
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -188,6 +189,61 @@ export async function PUT(
       {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to update COGS pricing',
+      },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const authResponse = await protectAPI(request);
+  if (authResponse) return authResponse;
+
+  try {
+    const { id } = await params;
+    const pricingId = parseInt(id);
+
+    if (isNaN(pricingId)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid pricing ID' },
+        { status: 400 }
+      );
+    }
+
+    // Check if record exists
+    const existing = await queryOne<{ id: number; normalized_sku: string; vendor: string }>(
+      `SELECT id, normalized_sku, vendor FROM sku_pricing WHERE id = $1`,
+      [pricingId]
+    );
+
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, error: 'Pricing record not found' },
+        { status: 404 }
+      );
+    }
+
+    // Hard delete the pricing record
+    await query(`DELETE FROM sku_pricing WHERE id = $1`, [pricingId]);
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        id: pricingId,
+        normalizedSku: existing.normalized_sku,
+        vendor: existing.vendor,
+        message: 'Pricing record deleted successfully',
+      },
+    });
+  } catch (error) {
+    console.error('Error deleting COGS pricing:', error);
+    return NextResponse.json(
+      {
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to delete COGS pricing',
       },
       { status: 500 }
     );

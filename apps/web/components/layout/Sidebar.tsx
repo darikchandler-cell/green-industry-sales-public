@@ -8,15 +8,11 @@ import { Tooltip } from '@/components/ui/tooltip';
 import {
   LayoutDashboard,
   ShoppingCart,
-  CreditCard,
   Users,
-  BarChart3,
-  FileText,
   MessageSquare,
   Settings,
   Menu,
   X,
-  Key,
   Activity,
   ChevronLeft,
   ChevronRight,
@@ -41,7 +37,6 @@ import {
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Orders', href: '/dashboard/orders', icon: ShoppingCart },
-  { name: 'Custom Orders', href: '/dashboard/custom-orders', icon: CreditCard },
   { name: 'Customers', href: '/dashboard/customers', icon: Users },
   { name: 'COGS', href: '/dashboard/cogs', icon: DollarSign },
   { name: 'Insights', href: '/dashboard/insights', icon: LineChart },

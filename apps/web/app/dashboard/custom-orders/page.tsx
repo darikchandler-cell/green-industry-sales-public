@@ -1,9 +1,6 @@
-// Force dynamic rendering for this route
-export const dynamic = 'force-dynamic';
+import { redirect } from 'next/navigation';
 
-import { CustomOrdersClient } from './CustomOrdersClient';
-
+// Redirect to orders page with custom orders filter
 export default function CustomOrdersPage() {
-  return <CustomOrdersClient />;
+  redirect('/dashboard/orders?orderSource=custom');
 }
-

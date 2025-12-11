@@ -10,9 +10,10 @@ interface CopyableTextProps {
   children: React.ReactNode;
   className?: string;
   copyRawValue?: boolean; // If true, copy the raw numeric value instead of formatted display
+  mobileIconRight?: boolean; // If true, show copy icon on right side on mobile
 }
 
-export function CopyableText({ value, children, className, copyRawValue = false }: CopyableTextProps) {
+export function CopyableText({ value, children, className, copyRawValue = false, mobileIconRight = false }: CopyableTextProps) {
   const [copied, setCopied] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
@@ -71,6 +72,7 @@ export function CopyableText({ value, children, className, copyRawValue = false 
     <span
       className={cn(
         'relative inline-flex items-center gap-1 group',
+        mobileIconRight && 'flex-row-reverse lg:flex-row',
         className
       )}
       onMouseEnter={() => setIsHovered(true)}

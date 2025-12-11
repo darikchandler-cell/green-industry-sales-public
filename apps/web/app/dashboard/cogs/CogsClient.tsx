@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Check,
   X,
+  Trash2,
 } from 'lucide-react';
 import type { APIResponse } from '@/lib/types';
 import { CopyableText } from '@/components/ui/copyable-text';
@@ -110,19 +111,47 @@ async function updatePricing(
   return result.data;
 }
 
+async function deleteSku(normalizedSku: string): Promise<{ deletedCount: number }> {
+  const response = await fetch(`/api/cogs?sku=${encodeURIComponent(normalizedSku)}`, {
+    method: 'DELETE',
+  });
+  const result = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to delete SKU');
+  }
+  return result.data;
+}
+
+async function deletePricing(id: number): Promise<{ id: number }> {
+  const response = await fetch(`/api/cogs/${id}`, {
+    method: 'DELETE',
+  });
+  const result = await response.json();
+  if (!result.success || !result.data) {
+    throw new Error(result.error || 'Failed to delete pricing');
+  }
+  return result.data;
+}
+
 // SKU Card Component
 function SkuCard({
   sku,
   vendors,
   onAddVendor,
   onUpdatePrice,
+  onDelete,
+  onDeletePricing,
   isUpdating,
+  isDeleting,
 }: {
   sku: GroupedSku;
   vendors: string[];
   onAddVendor: (normalizedSku: string, vendor: string, price: number) => void;
   onUpdatePrice: (id: number, price: number) => void;
+  onDelete: (normalizedSku: string) => void;
+  onDeletePricing: (id: number) => void;
   isUpdating: boolean;
+  isDeleting: boolean;
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -130,6 +159,7 @@ function SkuCard({
   const [showAddVendor, setShowAddVendor] = useState(false);
   const [newVendor, setNewVendor] = useState('');
   const [newPrice, setNewPrice] = useState('');
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   const existingVendors = new Set(sku.vendors.map((v) => v.vendor));
   const availableVendors = vendors.filter((v) => !existingVendors.has(v));
@@ -153,8 +183,56 @@ function SkuCard({
     }
   };
 
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setShowDeleteConfirm(true);
+  };
+
+  const handleConfirmDelete = () => {
+    onDelete(sku.normalizedSku);
+    setShowDeleteConfirm(false);
+  };
+
   return (
     <Card className="overflow-hidden">
+      {/* Delete confirmation dialog */}
+      {showDeleteConfirm && (
+        <div className="px-4 py-3 bg-red-50 dark:bg-red-950/20 border-b border-red-200 dark:border-red-900/50">
+          <div className="flex items-center justify-between">
+            <div className="text-sm">
+              <span className="font-medium text-red-800 dark:text-red-200">
+                Delete SKU {sku.normalizedSku}?
+              </span>
+              <span className="text-red-600 dark:text-red-400 ml-2">
+                This will remove {sku.vendorCount} pricing record{sku.vendorCount !== 1 ? 's' : ''}.
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="destructive"
+                onClick={handleConfirmDelete}
+                disabled={isDeleting}
+              >
+                {isDeleting ? (
+                  <Loader2 className="h-3 w-3 animate-spin mr-1" />
+                ) : (
+                  <Trash2 className="h-3 w-3 mr-1" />
+                )}
+                Delete
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setShowDeleteConfirm(false)}
+              >
+                Cancel
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <button
         onClick={() => setIsExpanded(!isExpanded)}
         className="w-full px-4 py-3 flex items-center justify-between hover:bg-muted/50 transition-colors text-left"
@@ -183,6 +261,14 @@ function SkuCard({
           <Badge className="bg-green-500/10 text-green-600 border-green-500/20 font-mono">
             ${Number(sku.lowestPrice).toFixed(2)}
           </Badge>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={handleDeleteClick}
+            className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
         </div>
       </button>
 
@@ -247,17 +333,28 @@ function SkuCard({
                       </Button>
                     </>
                   ) : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => {
-                        setEditingId(vp.id);
-                        setEditPrice(vp.cogsPrice.toString());
-                      }}
-                      className="h-7 w-7 p-0"
-                    >
-                      <Edit2 className="h-3 w-3" />
-                    </Button>
+                    <>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setEditingId(vp.id);
+                          setEditPrice(vp.cogsPrice.toString());
+                        }}
+                        className="h-7 w-7 p-0"
+                      >
+                        <Edit2 className="h-3 w-3" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => onDeletePricing(vp.id)}
+                        disabled={isDeleting}
+                        className="h-7 w-7 p-0 text-muted-foreground hover:text-red-500"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </Button>
+                    </>
                   )}
                 </div>
               </div>
@@ -373,6 +470,28 @@ export function CogsClient() {
       queryClient.invalidateQueries({ queryKey: ['cogsPricingGrouped'] });
     },
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: deleteSku,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cogsPricingGrouped'] });
+    },
+  });
+
+  const deletePricingMutation = useMutation({
+    mutationFn: deletePricing,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['cogsPricingGrouped'] });
+    },
+  });
+
+  const handleDeleteSku = (normalizedSku: string) => {
+    deleteMutation.mutate(normalizedSku);
+  };
+
+  const handleDeletePricing = (id: number) => {
+    deletePricingMutation.mutate(id);
+  };
 
   const handleAddNew = () => {
     const price = parseFloat(newPrice);
@@ -540,9 +659,12 @@ export function CogsClient() {
                     vendors={vendors}
                     onAddVendor={handleAddVendorToSku}
                     onUpdatePrice={handleUpdatePrice}
+                    onDelete={handleDeleteSku}
+                    onDeletePricing={handleDeletePricing}
                     isUpdating={
                       createMutation.isPending || updateMutation.isPending
                     }
+                    isDeleting={deleteMutation.isPending || deletePricingMutation.isPending}
                   />
                 ))}
               </div>
@@ -551,6 +673,20 @@ export function CogsClient() {
                   {updateMutation.error instanceof Error
                     ? updateMutation.error.message
                     : 'Failed to update pricing'}
+                </p>
+              )}
+              {deleteMutation.isError && (
+                <p className="text-red-500 text-sm mt-2">
+                  {deleteMutation.error instanceof Error
+                    ? deleteMutation.error.message
+                    : 'Failed to delete SKU'}
+                </p>
+              )}
+              {deletePricingMutation.isError && (
+                <p className="text-red-500 text-sm mt-2">
+                  {deletePricingMutation.error instanceof Error
+                    ? deletePricingMutation.error.message
+                    : 'Failed to delete pricing'}
                 </p>
               )}
               <div className="flex items-center justify-between mt-4">

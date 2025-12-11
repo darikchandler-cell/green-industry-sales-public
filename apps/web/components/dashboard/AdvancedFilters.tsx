@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { DatePicker } from '@/components/ui/date-picker';
-import { X, Filter, ChevronDown, AlertTriangle } from 'lucide-react';
+import { X, Filter, ChevronDown, AlertTriangle, ShoppingCart, CreditCard, Layers } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 
 export interface FilterState {
@@ -13,6 +13,7 @@ export interface FilterState {
   dateFrom?: string;
   dateTo?: string;
   margin?: 'negative' | 'positive' | 'zero';
+  orderSource?: 'platform' | 'custom' | 'all';
 }
 
 interface AdvancedFiltersProps {
@@ -21,6 +22,7 @@ interface AdvancedFiltersProps {
   availableStatuses?: string[];
   availablePlatforms?: string[];
   showDateRange?: boolean;
+  showOrderSource?: boolean;
 }
 
 export function AdvancedFilters({
@@ -29,6 +31,7 @@ export function AdvancedFilters({
   availableStatuses = [],
   availablePlatforms = [],
   showDateRange = true,
+  showOrderSource = false,
 }: AdvancedFiltersProps) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -48,6 +51,11 @@ export function AdvancedFilters({
     onFiltersChange({ ...filters, platform: newPlatform.length > 0 ? newPlatform : undefined });
   };
 
+  const handleOrderSourceChange = (source: 'platform' | 'custom' | 'all') => {
+    // 'all' is the default, so we store undefined for it
+    onFiltersChange({ ...filters, orderSource: source === 'all' ? undefined : source });
+  };
+
   const clearFilters = () => {
     onFiltersChange({});
   };
@@ -57,7 +65,8 @@ export function AdvancedFilters({
     (filters.platform?.length || 0) +
     (filters.dateFrom ? 1 : 0) +
     (filters.dateTo ? 1 : 0) +
-    (filters.margin ? 1 : 0);
+    (filters.margin ? 1 : 0) +
+    (filters.orderSource ? 1 : 0);
 
   return (
     <div className="space-y-2">
@@ -88,6 +97,42 @@ export function AdvancedFilters({
       {isOpen && (
         <Card>
           <CardContent className="pt-4 space-y-4">
+            {/* Order Source Filter */}
+            {showOrderSource && (
+              <div>
+                <label className="text-sm font-medium mb-2 block">Order Source</label>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant={!filters.orderSource ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => handleOrderSourceChange('all')}
+                    className="text-xs"
+                  >
+                    <Layers className="h-4 w-4 mr-2" />
+                    All Orders
+                  </Button>
+                  <Button
+                    variant={filters.orderSource === 'platform' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => handleOrderSourceChange('platform')}
+                    className="text-xs"
+                  >
+                    <ShoppingCart className="h-4 w-4 mr-2" />
+                    Platform Orders
+                  </Button>
+                  <Button
+                    variant={filters.orderSource === 'custom' ? 'default' : 'outline'}
+                    size="sm"
+                    onClick={() => handleOrderSourceChange('custom')}
+                    className="text-xs"
+                  >
+                    <CreditCard className="h-4 w-4 mr-2" />
+                    Custom Orders
+                  </Button>
+                </div>
+              </div>
+            )}
+
             {/* Margin Filters */}
             <div>
               <label className="text-sm font-medium mb-2 block">Margin</label>
@@ -248,6 +293,17 @@ export function AdvancedFilters({
               Margin: {filters.margin.charAt(0).toUpperCase() + filters.margin.slice(1)}
               <button
                 onClick={() => onFiltersChange({ ...filters, margin: undefined })}
+                className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </Badge>
+          )}
+          {filters.orderSource && (
+            <Badge variant="secondary" className="gap-1">
+              Source: {filters.orderSource === 'platform' ? 'Platform Orders' : 'Custom Orders'}
+              <button
+                onClick={() => onFiltersChange({ ...filters, orderSource: undefined })}
                 className="ml-1 hover:bg-secondary-foreground/20 rounded-full p-0.5"
               >
                 <X className="h-3 w-3" />
