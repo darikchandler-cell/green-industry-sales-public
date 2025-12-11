@@ -593,7 +593,7 @@ export function DashboardClient() {
       <div className="flex justify-between items-start">
         <div>
           <h2 className="text-[24px] font-bold tracking-tight bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
-            Business Intelligence<span className="hidden sm:inline"> Dashboard</span>
+            Insights
           </h2>
         </div>
         <div className="flex items-center gap-2">

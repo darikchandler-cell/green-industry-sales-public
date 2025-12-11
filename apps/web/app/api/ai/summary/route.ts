@@ -57,8 +57,14 @@ interface MetricsData {
   }> | null;
 }
 
-async function fetchMetricsData(from: string, to: string, baseUrl: string): Promise<MetricsData> {
-  const headers = { 'Content-Type': 'application/json' };
+async function fetchMetricsData(from: string, to: string, baseUrl: string, cookies: string): Promise<MetricsData> {
+  // Forward cookies for authentication on internal API calls
+  const headers: Record<string, string> = { 
+    'Content-Type': 'application/json',
+  };
+  if (cookies) {
+    headers['Cookie'] = cookies;
+  }
   
   // Calculate comparison period
   const fromDate = new Date(from);
@@ -233,9 +239,12 @@ export async function GET(request: NextRequest) {
     const protocol = request.headers.get('x-forwarded-proto') || 'http';
     const host = request.headers.get('host') || 'localhost:3000';
     const baseUrl = `${protocol}://${host}`;
+    
+    // Get cookies from original request to forward for authentication
+    const cookies = request.headers.get('cookie') || '';
 
     // Fetch all metrics
-    const metrics = await fetchMetricsData(params.from, params.to, baseUrl);
+    const metrics = await fetchMetricsData(params.from, params.to, baseUrl, cookies);
 
     // Check if we have any data
     if (!metrics.summary && !metrics.profitability) {
