@@ -212,11 +212,11 @@ const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>(
                     onClick={() => handleDateSelect(day)}
                     className={cn(
                       'h-8 w-8 rounded-md text-sm font-medium transition-all',
-                      'hover:bg-accent hover:text-accent-foreground',
+                      'hover:bg-muted hover:text-foreground',
                       'focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1',
                       !isCurrentMonth && 'text-muted-foreground/30 pointer-events-none',
-                      isSelected && 'bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground',
-                      isTodayDate && !isSelected && 'border border-primary text-primary',
+                      isSelected && 'bg-foreground text-background hover:bg-foreground hover:text-background',
+                      isTodayDate && !isSelected && 'border border-foreground/50 text-foreground',
                       isDisabled && 'opacity-30 cursor-not-allowed hover:bg-transparent'
                     )}
                   >

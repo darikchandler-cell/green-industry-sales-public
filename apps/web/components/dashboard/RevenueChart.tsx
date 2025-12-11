@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   LineChart,
@@ -23,9 +24,16 @@ interface RevenueChartProps {
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
 export function RevenueChart({ data, comparisonData, loading }: RevenueChartProps) {
+  // #region agent log
+  React.useEffect(() => {
+    console.log('[DEBUG] RevenueChart rendered - Card classes: relative border-0 shadow-lg overflow-hidden, bg-card from Card component');
+  }, []);
+  // #endregion
+
   if (loading || !data || data.length === 0) {
     return (
-      <Card>
+      <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+        <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-purple-500/5 opacity-30 pointer-events-none" />
         <CardHeader>
           <CardTitle>Revenue Trend</CardTitle>
         </CardHeader>
@@ -60,7 +68,8 @@ export function RevenueChart({ data, comparisonData, loading }: RevenueChartProp
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
   return (
-    <Card className="border-0 shadow-lg">
+    <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+      <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 to-purple-500/5 opacity-30 pointer-events-none" />
       <CardHeader>
         <CardTitle className="text-lg font-semibold">Revenue Trend</CardTitle>
       </CardHeader>
@@ -102,6 +111,13 @@ export function RevenueChart({ data, comparisonData, loading }: RevenueChartProp
                 backgroundColor: 'hsl(var(--card))',
                 border: '1px solid hsl(var(--border))',
                 borderRadius: '0.5rem',
+                color: 'hsl(var(--foreground))',
+              }}
+              labelStyle={{
+                color: 'hsl(var(--foreground))',
+              }}
+              itemStyle={{
+                color: 'hsl(var(--foreground))',
               }}
             />
             <Legend 

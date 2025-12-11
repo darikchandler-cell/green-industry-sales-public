@@ -453,21 +453,26 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
           {/* Messages */}
           <div className="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-track-transparent scrollbar-thumb-border hover:scrollbar-thumb-muted-foreground/50">
             {messages.length === 0 && (
-              <div className="text-center py-12">
-                <Bot className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
-                <p className="text-muted-foreground mb-4">
-                  Ask me anything about your sales data!
+              <div className="text-center py-8 px-4">
+                <div className="w-16 h-16 mx-auto mb-4 rounded-md bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center">
+                  <Bot className="h-8 w-8 text-primary" />
+                </div>
+                <h3 className="text-lg font-semibold mb-2 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+                  How can I help you?
+                </h3>
+                <p className="text-muted-foreground text-sm mb-6 max-w-sm mx-auto">
+                  Ask me anything about your sales data, revenue, customers, or inventory.
                 </p>
-                <div className="space-y-2">
-                  <p className="text-sm font-medium">Suggested questions:</p>
-                  <div className="flex flex-wrap gap-2 justify-center">
+                <div className="space-y-3">
+                  <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Quick questions</p>
+                  <div className="flex flex-wrap gap-2 justify-center max-w-md mx-auto">
                     {SUGGESTED_QUESTIONS.map((q) => (
                       <Button
                         key={q}
                         variant="outline"
                         size="sm"
                         onClick={() => handleSuggestedQuestion(q)}
-                        className="text-xs"
+                        className="text-xs hover:bg-primary/10 hover:text-primary hover:border-primary/30 transition-colors"
                       >
                         {q}
                       </Button>
@@ -483,7 +488,7 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
                 className={`flex gap-3 ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 {message.role === 'assistant' && (
-                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center flex-shrink-0">
                     <Bot className="h-4 w-4 text-primary" />
                   </div>
                 )}
@@ -618,7 +623,7 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
                   )}
                 </div>
                 {message.role === 'user' && (
-                  <div className="w-8 h-8 rounded-full bg-primary flex items-center justify-center flex-shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-gradient-to-r from-primary to-secondary flex items-center justify-center flex-shrink-0 shadow-sm">
                     <User className="h-4 w-4 text-primary-foreground" />
                   </div>
                 )}
@@ -627,13 +632,13 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
 
             {isLoading && (
               <div className="flex gap-3 justify-start">
-                <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary/20 to-secondary/20 flex items-center justify-center animate-pulse">
                   <Bot className="h-4 w-4 text-primary" />
                 </div>
-                <div className="bg-muted rounded-lg p-4">
+                <div className="bg-muted rounded-md p-4">
                   <div className="flex items-center gap-2">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    <span className="text-sm text-muted-foreground">Generating SQL query...</span>
+                    <span className="text-sm text-muted-foreground">Thinking...</span>
                   </div>
                 </div>
               </div>
@@ -674,8 +679,8 @@ export function AiChatClient({ compact = false }: AiChatClientProps) {
               </div>
             </div>
             
-            {/* Options at bottom - ChatGPT style */}
-            <div className="px-4 pb-3 pt-2 border-t bg-muted/30">
+            {/* Options at bottom - Clean styling */}
+            <div className="px-4 pb-3 pt-2 border-t border-border/50 bg-card">
               <div className="flex items-center justify-center gap-3 text-xs">
                 {/* AI Provider Selector */}
                 {isLoadingProviders ? (

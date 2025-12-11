@@ -1,5 +1,6 @@
 'use client';
 
+import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   PieChart,
@@ -34,9 +35,16 @@ export function ExpenseBreakdownChart({
   infrastructureCosts,
   loading,
 }: ExpenseBreakdownChartProps) {
+  // #region agent log
+  React.useEffect(() => {
+    console.log('[DEBUG] ExpenseBreakdownChart rendered - Card classes: relative border-0 shadow-lg overflow-hidden, bg-card from Card component');
+  }, []);
+  // #endregion
+
   if (loading) {
     return (
-      <Card className="border-0 shadow-lg">
+      <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+        <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-orange-500/5 opacity-30 pointer-events-none" />
         <CardHeader>
           <CardTitle className="text-lg font-semibold">Expense Breakdown</CardTitle>
         </CardHeader>
@@ -61,7 +69,8 @@ export function ExpenseBreakdownChart({
 
   if (total === 0) {
     return (
-      <Card className="border-0 shadow-lg">
+      <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+        <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-orange-500/5 opacity-30 pointer-events-none" />
         <CardHeader>
           <CardTitle className="text-lg font-semibold">Expense Breakdown</CardTitle>
         </CardHeader>
@@ -80,7 +89,8 @@ export function ExpenseBreakdownChart({
   }));
 
   return (
-    <Card className="border-0 shadow-lg">
+    <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow ring-2 ring-cyan-500" data-debug="expense-v3">
+      <div className="absolute inset-0 bg-gradient-to-br from-red-500/5 to-orange-500/5 opacity-30 pointer-events-none" />
       <CardHeader className="pb-2">
         <CardTitle className="text-lg font-semibold">Expense Breakdown</CardTitle>
       </CardHeader>
@@ -106,7 +116,12 @@ export function ExpenseBreakdownChart({
                   dataKey="value"
                 >
                   {chartData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    <Cell 
+                      key={`cell-${index}`} 
+                      fill={COLORS[index % COLORS.length]} 
+                      stroke="hsl(var(--card))"
+                      strokeWidth={2}
+                    />
                   ))}
                 </Pie>
                 <Tooltip
@@ -115,6 +130,13 @@ export function ExpenseBreakdownChart({
                     backgroundColor: 'hsl(var(--card))',
                     border: '1px solid hsl(var(--border))',
                     borderRadius: '0.5rem',
+                    color: 'hsl(var(--foreground))',
+                  }}
+                  labelStyle={{
+                    color: 'hsl(var(--foreground))',
+                  }}
+                  itemStyle={{
+                    color: 'hsl(var(--foreground))',
                   }}
                 />
               </PieChart>

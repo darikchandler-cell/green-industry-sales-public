@@ -29,7 +29,8 @@ interface PlatformComparisonChartProps {
 export function PlatformComparisonChart({ data, loading }: PlatformComparisonChartProps) {
   if (loading) {
     return (
-      <Card className="border-0 shadow-lg">
+      <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-indigo-500/5 opacity-30 pointer-events-none" />
         <CardHeader>
           <CardTitle className="text-lg font-semibold">Platform Performance</CardTitle>
         </CardHeader>
@@ -42,7 +43,8 @@ export function PlatformComparisonChart({ data, loading }: PlatformComparisonCha
 
   if (!data || data.length === 0) {
     return (
-      <Card className="border-0 shadow-lg">
+      <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+        <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-indigo-500/5 opacity-30 pointer-events-none" />
         <CardHeader>
           <CardTitle className="text-lg font-semibold">Platform Performance</CardTitle>
         </CardHeader>
@@ -64,7 +66,8 @@ export function PlatformComparisonChart({ data, loading }: PlatformComparisonCha
   }));
 
   return (
-    <Card className="border-0 shadow-lg">
+    <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+      <div className="absolute inset-0 bg-gradient-to-br from-blue-500/5 to-indigo-500/5 opacity-30 pointer-events-none" />
       <CardHeader>
         <CardTitle className="text-lg font-semibold">Platform Performance</CardTitle>
       </CardHeader>
@@ -103,6 +106,13 @@ export function PlatformComparisonChart({ data, loading }: PlatformComparisonCha
                 backgroundColor: 'hsl(var(--card))',
                 border: '1px solid hsl(var(--border))',
                 borderRadius: '0.5rem',
+                color: 'hsl(var(--foreground))',
+              }}
+              labelStyle={{
+                color: 'hsl(var(--foreground))',
+              }}
+              itemStyle={{
+                color: 'hsl(var(--foreground))',
               }}
             />
             <Legend 

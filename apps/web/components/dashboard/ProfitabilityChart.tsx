@@ -24,7 +24,8 @@ import { LoadingSpinner } from '@/components/ui/loading-spinner';
 export function ProfitabilityChart({ data, loading }: ProfitabilityChartProps) {
   if (loading || !data || data.length === 0) {
     return (
-      <Card className="border-0 shadow-lg">
+      <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+        <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-teal-500/5 opacity-30 pointer-events-none" />
         <CardHeader>
           <CardTitle className="text-lg font-semibold">Profitability Trend</CardTitle>
         </CardHeader>
@@ -56,7 +57,8 @@ export function ProfitabilityChart({ data, loading }: ProfitabilityChartProps) {
     .filter((item): item is NonNullable<typeof item> => item !== null);
 
   return (
-    <Card className="border-0 shadow-lg">
+    <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+      <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/5 to-teal-500/5 opacity-30 pointer-events-none" />
       <CardHeader>
         <CardTitle className="text-lg font-semibold">Profitability Trend</CardTitle>
       </CardHeader>
@@ -103,6 +105,13 @@ export function ProfitabilityChart({ data, loading }: ProfitabilityChartProps) {
                 backgroundColor: 'hsl(var(--card))',
                 border: '1px solid hsl(var(--border))',
                 borderRadius: '0.5rem',
+                color: 'hsl(var(--foreground))',
+              }}
+              labelStyle={{
+                color: 'hsl(var(--foreground))',
+              }}
+              itemStyle={{
+                color: 'hsl(var(--foreground))',
               }}
             />
             <Legend 

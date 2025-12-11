@@ -172,14 +172,14 @@ const CustomSelect = React.forwardRef<HTMLDivElement, CustomSelectProps>(
             className={cn(
               'w-full flex items-center justify-between px-3 py-2 text-sm text-left transition-colors',
               'focus:outline-none',
-              isHighlighted && 'bg-accent text-accent-foreground',
-              isSelected && !isHighlighted && 'bg-primary/10 text-primary',
+              isHighlighted && 'bg-muted text-foreground',
+              isSelected && !isHighlighted && 'bg-muted/60 font-medium',
               option.disabled && 'opacity-50 cursor-not-allowed'
             )}
           >
             <span>{option.label}</span>
             {isSelected && (
-              <Check className="h-4 w-4 text-primary" />
+              <Check className="h-4 w-4 text-foreground" />
             )}
           </button>
         );

@@ -226,7 +226,7 @@ export function StatsCards({
             key={stat.title}
             className="relative overflow-hidden border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br bg-card"
           >
-            <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgGradient} opacity-50`} />
+            <div className={`absolute inset-0 bg-gradient-to-br ${stat.bgGradient} opacity-50 pointer-events-none`} />
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
               <CardTitle className="text-sm font-medium text-muted-foreground">{stat.title}</CardTitle>
               <div className={`p-2 rounded-lg bg-gradient-to-br ${stat.gradient}/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border ${stat.gradient.split(' ')[0]}/20 animate-float`}>
@@ -257,7 +257,7 @@ export function StatsCards({
       {/* Negative Margin Card */}
       {negativeMargins && negativeMargins.count > 0 && (
         <Card className="relative overflow-hidden border-0 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br bg-card border-l-4 border-l-red-500">
-          <div className="absolute inset-0 bg-gradient-to-br from-red-500/10 to-orange-600/10 opacity-50" />
+          <div className="absolute inset-0 bg-gradient-to-br from-red-500/10 to-orange-600/10 opacity-50 pointer-events-none" />
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
             <CardTitle className="text-sm font-medium text-red-900 dark:text-red-200">Negative Margins</CardTitle>
             <div className="p-2 rounded-lg bg-gradient-to-br from-red-500/30 to-orange-600/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-red-500/20 animate-float">

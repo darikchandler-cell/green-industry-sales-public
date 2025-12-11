@@ -4,19 +4,19 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { usePolling } from '@/lib/hooks/usePolling';
 import { PollingToggle } from '@/components/dashboard/PollingToggle';
-import { StatsCards } from '@/components/dashboard/StatsCards';
+import { HeroStats } from '@/components/dashboard/HeroStats';
 import { DateRangePicker } from '@/components/dashboard/DateRangePicker';
 import { RevenueChart } from '@/components/dashboard/RevenueChart';
 import { ProfitabilityChart } from '@/components/dashboard/ProfitabilityChart';
 import { PlatformComparisonChart } from '@/components/dashboard/PlatformComparisonChart';
 import { ExpenseBreakdownChart } from '@/components/dashboard/ExpenseBreakdownChart';
-import { ExecutiveInsights } from '@/components/dashboard/ExecutiveInsights';
+import { QuickInsights } from '@/components/dashboard/QuickInsights';
 import { AISummaryPanel } from '@/components/dashboard/AISummaryPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format, subDays, startOfToday, subWeeks, subMonths, subYears } from 'date-fns';
-import { TrendingUp, TrendingDown, DollarSign, Package, ShoppingCart, Percent, Truck, Receipt, Target, Megaphone, Building, BarChart3, AlertTriangle, ExternalLink, Sparkles, ArrowUp, ArrowDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Package, ShoppingCart, Percent, Truck, Receipt, Target, Megaphone, Building, BarChart3, AlertTriangle, ExternalLink, Sparkles, ArrowUp, ArrowDown, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import type { APIResponse } from '@/lib/types';
@@ -288,6 +288,7 @@ export function DashboardClient() {
   const [dateFrom, setDateFrom] = useState(defaultFrom);
   const [dateTo, setDateTo] = useState(defaultTo);
   const [pollingEnabled, setPollingEnabled] = useState(true);
+  const [showDetailedBreakdown, setShowDetailedBreakdown] = useState(false);
   
   // AI Summary state
   const [showAISummary, setShowAISummary] = useState(false);
@@ -601,11 +602,10 @@ export function DashboardClient() {
             variant={showAISummary ? 'default' : 'outline'}
             size="sm"
             onClick={handleAISummaryClick}
-            className={`gap-2 ${showAISummary ? 'bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 border-0' : ''}`}
+            className={`${showAISummary ? 'bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 border-0' : ''}`}
             disabled={aiSummaryLoading}
           >
             <Sparkles className={`h-4 w-4 ${aiSummaryLoading ? 'animate-pulse' : ''}`} />
-            <span className="hidden sm:inline">AI Summary</span>
           </Button>
           <PollingToggle
             enabled={pollingEnabled}
@@ -679,211 +679,28 @@ export function DashboardClient() {
         </Card>
       )}
 
-      {/* Key Metrics */}
-      <StatsCards
+      {/* Key Metrics - Hero Stats with Expandable Details */}
+      <HeroStats
         revenue={profitability?.totalRevenue || summary?.revenue}
-        profit={profitability?.grossProfit || summary?.grossProfit}
+        grossProfit={profitability?.grossProfit || summary?.grossProfit}
         netProfit={profitability?.netProfit}
-        unitsSold={summary?.unitsSold}
+        netProfitPercent={profitability?.netProfitPercent}
         orders={summary?.orders}
         avgOrderValue={revenuePerOrder}
+        unitsSold={summary?.unitsSold}
         marginPercent={profitability?.marginPercent}
         customerCount={customerRetention?.metrics.totalCustomers}
         returnRate={returnRate}
         negativeMargins={negativeMargins || undefined}
+        cogs={profitability?.cogs}
+        shippingProfit={profitability?.shippingProfit}
+        adSpend={profitability?.adSpend}
+        platformFees={profitability?.platformFees}
+        roas={profitability?.roas}
         loading={summaryLoading || profitabilityLoading}
         yoyTrends={yoyTrends}
+        priorPeriod={comparison?.prior}
       />
-
-      {/* Profitability Deep Dive */}
-      {profitability && (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-0 shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Gross Margin</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-emerald-500/30 to-teal-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-emerald-500/20 animate-float">
-                <Percent className="h-5 w-5 text-emerald-600 dark:text-emerald-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <div className="text-2xl font-bold bg-gradient-to-r from-emerald-500 to-teal-500 bg-clip-text text-transparent">
-                  {(profitability.grossProfitPercent ?? 0).toFixed(1)}%
-                </div>
-                <TrendIndicator value={yoyTrends.grossMarginPercent} />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {formatCurrency(profitability.grossProfit)} profit
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Net Margin</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500/30 to-emerald-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-green-500/20 animate-float">
-                <TrendingUp className="h-5 w-5 text-green-600 dark:text-green-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <div className="text-2xl font-bold bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
-                  {(profitability.marginPercent ?? 0).toFixed(1)}%
-                </div>
-                <TrendIndicator value={yoyTrends.netMarginPercent} />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {formatCurrency(profitability.marginDollars)} after shipping
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
-              <CardTitle className="text-sm font-medium text-muted-foreground">COGS</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500/30 to-red-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-orange-500/20 animate-float">
-                <Receipt className="h-5 w-5 text-orange-600 dark:text-orange-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <div className="text-2xl font-bold bg-gradient-to-r from-orange-500 to-red-500 bg-clip-text text-transparent">
-                  {formatCurrency(profitability.cogs)}
-                </div>
-                <TrendIndicator value={yoyTrends.cogs} inverse />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                Cost of goods sold
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Shipping Profit</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-teal-500/30 to-cyan-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-teal-500/20 animate-float">
-                <Truck className="h-5 w-5 text-teal-600 dark:text-teal-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <div className="text-2xl font-bold bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">
-                  {formatCurrency(profitability.shippingProfit)}
-                </div>
-                <TrendIndicator value={yoyTrends.shippingProfit} />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {(profitability.shippingProfitPercent ?? 0).toFixed(1)}% margin
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      {/* Net Profit & Performance Metrics */}
-      {profitability && (
-        <div className="grid grid-cols-2 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-950/20 dark:to-emerald-950/20">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Net Profit</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-emerald-500 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-green-500/30 animate-float">
-                <DollarSign className="h-5 w-5 text-white flex-shrink-0" strokeWidth={2.5} fill="white" fillOpacity={0.2} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <div className={`text-2xl font-bold ${profitability.netProfit >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                  {formatCurrency(profitability.netProfit)}
-                </div>
-                <TrendIndicator value={yoyTrends.netProfit} />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {(profitability.netProfitPercent ?? 0).toFixed(1)}% of revenue (after all expenses)
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Ad Spend</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500/30 to-indigo-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-blue-500/20 animate-float">
-                <Megaphone className="h-5 w-5 text-blue-600 dark:text-blue-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <div className="text-2xl font-bold bg-gradient-to-r from-blue-500 to-indigo-500 bg-clip-text text-transparent">
-                  {formatCurrency(profitability.adSpend)}
-                </div>
-                <TrendIndicator value={yoyTrends.adSpend} />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                {profitability.adSpend > 0 ? 'Google Ads spend' : 'No ad spend recorded'}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
-              <CardTitle className="text-sm font-medium text-muted-foreground">Platform Fees</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500/30 to-pink-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-purple-500/20 animate-float">
-                <Building className="h-5 w-5 text-purple-600 dark:text-purple-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2">
-                <div className="text-2xl font-bold bg-gradient-to-r from-purple-500 to-pink-500 bg-clip-text text-transparent">
-                  {formatCurrency(profitability.platformFees)}
-                </div>
-                <TrendIndicator value={yoyTrends.platformFees} inverse />
-              </div>
-              <div className="text-xs text-muted-foreground mt-1">
-                Walmart/Amazon fees (15%)
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-lg">
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 relative z-10">
-              <CardTitle className="text-sm font-medium text-muted-foreground">ROI / ROAS</CardTitle>
-              <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500/30 to-orange-500/30 flex items-center justify-center relative z-20 min-w-[36px] min-h-[36px] border border-amber-500/20 animate-float">
-                <BarChart3 className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0" strokeWidth={2.5} fill="currentColor" fillOpacity={0.2} />
-              </div>
-            </CardHeader>
-            <CardContent>
-              {profitability.adSpend > 0 ? (
-                <>
-                  <div className="flex items-center gap-2">
-                    <div className="text-2xl font-bold bg-gradient-to-r from-amber-500 to-orange-500 bg-clip-text text-transparent">
-                      {(profitability.roas ?? 0).toFixed(2)}x ROAS
-                    </div>
-                    <TrendIndicator value={yoyTrends.roas} />
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
-                    <span>{(profitability.roi ?? 0).toFixed(1)}% ROI</span>
-                    <TrendIndicator value={yoyTrends.roi} />
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="flex items-center gap-2">
-                    <div className="text-2xl font-bold text-muted-foreground">
-                      N/A
-                    </div>
-                    {/* Show trend if last year had ad spend */}
-                    {yoyProfitability?.adSpend && yoyProfitability.adSpend > 0 && (
-                      <TrendIndicator value={-100} />
-                    )}
-                  </div>
-                  <div className="text-xs text-muted-foreground mt-1">
-                    No ad spend to calculate ROI
-                  </div>
-                </>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
 
       {/* Revenue Trends */}
       <div className="space-y-4">
@@ -893,47 +710,6 @@ export function DashboardClient() {
           loading={trendsLoading} 
         />
         
-        {/* Period Comparison */}
-        <Card className="border-0 shadow-lg">
-          <CardHeader>
-            <CardTitle className="text-lg font-semibold">Period Comparison</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {comparison?.changes ? (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                {Object.entries(comparison.changes).map(([key, change]) => {
-                  const isPositive = change.percent >= 0;
-                  const Icon = isPositive ? TrendingUp : TrendingDown;
-                  const label = key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1');
-                  const isIntegerField = key === 'unitsSold' || key === 'orders';
-                  const formatValue = isIntegerField ? formatNumber : formatCurrency;
-                  
-                  return (
-                    <div key={key} className="flex justify-between items-center p-3 rounded-lg border">
-                      <div>
-                        <div className="font-medium">{label}</div>
-                        <div className="text-sm text-muted-foreground">
-                          {formatValue(comparison.current[key as keyof typeof comparison.current] as number)}
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className={`flex items-center gap-1 font-semibold ${isPositive ? 'text-emerald-600' : 'text-red-600'}`}>
-                          <Icon className="h-4 w-4" />
-                          {isPositive ? '+' : ''}{change.percent.toFixed(1)}%
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {isPositive ? '+' : ''}{formatValue(change.change)}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-muted-foreground text-center py-8">No comparison data available</p>
-            )}
-          </CardContent>
-        </Card>
       </div>
 
       {/* Profitability & Platform Charts */}
@@ -989,154 +765,132 @@ export function DashboardClient() {
         />
       )}
 
-      {/* Executive Insights */}
-      <ExecutiveInsights
-        revenueGrowth={revenueGrowth}
-        profitGrowth={profitGrowth}
-        orderGrowth={orderGrowth}
+      {/* Quick Insights - Only unique metrics not shown elsewhere */}
+      <QuickInsights
         businessHealthScore={businessHealthScore}
-        revenuePerOrder={revenuePerOrder}
-        netProfit={profitability?.netProfit}
-        netProfitPercent={profitability?.netProfitPercent}
+        ordersPerDay={ordersPerDay}
         totalExpenses={totalExpenses}
         expenseRatio={expenseRatio}
-        cashFlow={profitability?.netProfit}
-        avgOrderValue={revenuePerOrder}
-        ordersPerDay={ordersPerDay}
-        shippingEfficiency={profitability?.shippingProfitPercent}
-        returnRate={returnRate}
-        roas={profitability?.roas}
-        roi={profitability?.roi}
         customerAcquisitionCost={customerAcquisitionCost}
         newCustomers={customerRetention?.metrics.newCustomers}
         returningCustomers={customerRetention?.metrics.repeatCustomers}
         loading={summaryLoading || profitabilityLoading}
       />
 
-      {/* Financial Breakdown */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="border-0 shadow-lg">
-          <CardHeader>
-            <CardTitle className="text-lg font-semibold flex items-center gap-2">
-              <Receipt className="h-5 w-5" />
-              Revenue Breakdown
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {profitability ? (
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Total Revenue</span>
-                  <span className="font-semibold">{formatCurrency(profitability.totalRevenue)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Regular Orders</span>
-                  <span>{formatCurrency(profitability.revenue)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Custom Orders</span>
-                  <span>{formatCurrency(profitability.customOrdersRevenue)}</span>
-                </div>
-                <div className="pt-2 border-t">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Tax</span>
-                    <span className="text-orange-600">{formatCurrency(profitability.tax)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Discounts</span>
-                    <span className="text-red-600">{formatCurrency(profitability.discount)}</span>
-                  </div>
-                  <div className="flex justify-between mt-2 pt-2 border-t font-semibold">
-                    <span>Net Revenue</span>
-                    <span>{formatCurrency(profitability.netRevenue)}</span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <Skeleton className="h-32 w-full" />
-            )}
-          </CardContent>
-        </Card>
+      {/* Detailed Financial Breakdown - Collapsible */}
+      <div className="space-y-4">
+        <Button
+          variant="ghost"
+          onClick={() => setShowDetailedBreakdown(!showDetailedBreakdown)}
+          className="w-full flex items-center justify-center gap-2 text-muted-foreground hover:text-foreground py-2 border border-dashed border-muted-foreground/30 hover:border-muted-foreground/50 rounded-lg"
+        >
+          {showDetailedBreakdown ? (
+            <>
+              <ChevronUp className="h-4 w-4" />
+              Hide Detailed Breakdown
+            </>
+          ) : (
+            <>
+              <ChevronDown className="h-4 w-4" />
+              Show Detailed Breakdown
+            </>
+          )}
+        </Button>
 
-        <Card className="border-0 shadow-lg">
-          <CardHeader>
-            <CardTitle className="text-lg font-semibold flex items-center gap-2">
-              <Truck className="h-5 w-5" />
-              Shipping Analysis
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {profitability ? (
-              <div className="space-y-3">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Customer Paid</span>
-                  <span className="font-semibold">{formatCurrency(profitability.shippingRevenue)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Outbound Cost</span>
-                  <span className="text-red-600">{formatCurrency(profitability.shippingCost)}</span>
-                </div>
-                {profitability.returnCost && profitability.returnCost > 0 && (
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Return Cost</span>
-                    <span className="text-red-600">{formatCurrency(profitability.returnCost)}</span>
+        {showDetailedBreakdown && (
+          <div className="grid gap-4 md:grid-cols-2 animate-in fade-in slide-in-from-top-2 duration-300">
+              <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+                <div className="absolute inset-0 bg-gradient-to-br from-green-500/5 to-emerald-500/5 opacity-30 pointer-events-none" />
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base font-semibold flex items-center gap-2">
+                    <Receipt className="h-4 w-4" />
+                    Revenue Breakdown
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {profitability ? (
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Total Revenue</span>
+                      <span className="font-semibold">{formatCurrency(profitability.totalRevenue)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Regular Orders</span>
+                      <span>{formatCurrency(profitability.revenue)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Custom Orders</span>
+                      <span>{formatCurrency(profitability.customOrdersRevenue)}</span>
+                    </div>
+                    <div className="pt-2 border-t mt-2">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Tax</span>
+                        <span className="text-orange-600">{formatCurrency(profitability.tax)}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Discounts</span>
+                        <span className="text-red-600">{formatCurrency(profitability.discount)}</span>
+                      </div>
+                      <div className="flex justify-between mt-2 pt-2 border-t font-semibold">
+                        <span>Net Revenue</span>
+                        <span>{formatCurrency(profitability.netRevenue)}</span>
+                      </div>
+                    </div>
                   </div>
+                ) : (
+                  <Skeleton className="h-32 w-full" />
                 )}
-                <div className="pt-2 border-t">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Total Shipping Costs</span>
-                    <span className="text-red-600 font-semibold">
-                      {formatCurrency((profitability.shippingCost || 0) + (profitability.returnCost || 0))}
-                    </span>
-                  </div>
-                  <div className="flex justify-between font-semibold mt-2">
-                    <span>Shipping Profit</span>
-                    <span className="text-emerald-600">{formatCurrency(profitability.shippingProfit)}</span>
-                  </div>
-                  <div className="text-sm text-muted-foreground mt-1">
-                    {(profitability.shippingProfitPercent ?? 0).toFixed(1)}% margin
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <Skeleton className="h-32 w-full" />
-            )}
-          </CardContent>
-        </Card>
+              </CardContent>
+            </Card>
 
-        <Card className="border-0 shadow-lg">
-          <CardHeader>
-            <CardTitle className="text-lg font-semibold">Order Breakdown</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {summary ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="flex flex-col p-3 rounded-lg bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/20">
-                    <span className="text-muted-foreground font-medium text-sm">Regular Orders</span>
-                    <span className="font-bold text-lg bg-gradient-to-r from-green-500 to-emerald-500 bg-clip-text text-transparent">
-                      {summary.regularOrders || 0}
-                    </span>
+            <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
+              <div className="absolute inset-0 bg-gradient-to-br from-teal-500/5 to-cyan-500/5 opacity-30 pointer-events-none" />
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base font-semibold flex items-center gap-2">
+                  <Truck className="h-4 w-4" />
+                  Shipping Analysis
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {profitability ? (
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Customer Paid</span>
+                      <span className="font-semibold">{formatCurrency(profitability.shippingRevenue)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Outbound Cost</span>
+                      <span className="text-red-600">{formatCurrency(profitability.shippingCost)}</span>
+                    </div>
+                    {profitability.returnCost && profitability.returnCost > 0 && (
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Return Cost</span>
+                        <span className="text-red-600">{formatCurrency(profitability.returnCost)}</span>
+                      </div>
+                    )}
+                    <div className="pt-2 border-t mt-2">
+                      <div className="flex justify-between">
+                        <span className="text-muted-foreground">Total Shipping Costs</span>
+                        <span className="text-red-600 font-semibold">
+                          {formatCurrency((profitability.shippingCost || 0) + (profitability.returnCost || 0))}
+                        </span>
+                      </div>
+                      <div className="flex justify-between font-semibold mt-2">
+                        <span>Shipping Profit</span>
+                        <span className="text-emerald-600">{formatCurrency(profitability.shippingProfit)}</span>
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {(profitability.shippingProfitPercent ?? 0).toFixed(1)}% margin
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex flex-col p-3 rounded-lg bg-gradient-to-r from-teal-500/10 to-cyan-500/10 border border-teal-500/20">
-                    <span className="text-muted-foreground font-medium text-sm">Custom Orders</span>
-                    <span className="font-bold text-lg bg-gradient-to-r from-teal-500 to-cyan-500 bg-clip-text text-transparent">
-                      {summary.customOrders || 0}
-                    </span>
-                  </div>
-                </div>
-                <div className="pt-2 border-t">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Total Orders</span>
-                    <span className="font-semibold">{summary.orders || 0}</span>
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <Skeleton className="h-32 w-full" />
-            )}
-          </CardContent>
-        </Card>
+                ) : (
+                  <Skeleton className="h-32 w-full" />
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
       </div>
     </div>
   );
