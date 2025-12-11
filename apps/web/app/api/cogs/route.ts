@@ -11,7 +11,7 @@ import { protectAPI } from '../middleware';
 import { z } from 'zod';
 
 // Known vendors list
-export const VENDORS = [
+const VENDORS = [
   'Ewing',
   'SiteOne',
   'Imperial',
