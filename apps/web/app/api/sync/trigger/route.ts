@@ -2,54 +2,63 @@
  * Trigger Manual Sync API Route
  * POST /api/sync/trigger - Manually trigger order sync for all stores
  * 
- * Note: This creates a sync log entry. The actual sync should be run via:
- * - Backend: `cd apps/backend && npm run sync:orders`
- * - Or via a scheduled Lambda function
- * 
- * In production, this would trigger a background job or Lambda function.
+ * Actually runs the sync process (not just logs it).
+ * May take several minutes depending on number of stores and orders.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { protectAPI } from '../../middleware';
-import { query } from '@/lib/db';
+import { runSync } from '@/lib/sync/runSync';
 
 export const dynamic = 'force-dynamic'; // Ensure this API route is dynamic
+export const maxDuration = 300; // 5 minutes max (Vercel Pro plan limit)
 
 export async function POST(request: NextRequest) {
   const authResponse = await protectAPI(request);
   if (authResponse) return authResponse;
 
   try {
-    // Create a sync log entry to track this manual sync
-    const syncLog = await query<{ id: number }>(
-      `INSERT INTO sync_log (run_type, started_at, status, details)
-       VALUES ('manual_sync', NOW(), 'running', $1)
-       RETURNING id`,
-      [JSON.stringify({ triggeredBy: 'api', timestamp: new Date().toISOString() })]
-    );
-
-    // In production, this would trigger a background job or Lambda function
-    // For now, return success and note that sync should be run manually
-    // The actual sync can be triggered via:
-    // - Backend: `cd apps/backend && npm run sync:orders`
-    // - Or via a scheduled Lambda function
+    console.log('[Sync API] Starting sync triggered from API');
     
+    // Run the sync (this may take several minutes)
+    const result = await runSync();
+    
+    if (result.success) {
     return NextResponse.json({
       success: true,
-      message: 'Sync process queued. This may take a few minutes. Check sync status for results.',
+        message: `Sync completed successfully. Processed ${result.totalOrders} orders, ${result.totalItems} items.`,
       data: {
-        syncLogId: syncLog[0]?.id,
-        triggered: true,
+          syncLogId: result.syncLogId,
+          totalOrders: result.totalOrders,
+          totalItems: result.totalItems,
+          totalErrors: result.totalErrors,
+          summaries: result.summaries,
         timestamp: new Date().toISOString(),
-        note: 'For immediate sync, run: cd apps/backend && npm run sync:orders',
       },
     });
+    } else {
+      return NextResponse.json(
+        {
+          success: false,
+          error: result.error || 'Sync failed',
+          data: {
+            syncLogId: result.syncLogId,
+            totalOrders: result.totalOrders,
+            totalItems: result.totalItems,
+            totalErrors: result.totalErrors,
+            summaries: result.summaries,
+          },
+        },
+        { status: 500 }
+      );
+    }
   } catch (error) {
-    console.error('Error triggering sync:', error);
+    console.error('[Sync API] Error triggering sync:', error);
     return NextResponse.json(
       {
         success: false,
         error: error instanceof Error ? error.message : 'Failed to trigger sync',
+        details: error instanceof Error ? error.stack : undefined,
       },
       { status: 500 }
     );

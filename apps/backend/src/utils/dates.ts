@@ -101,23 +101,32 @@ export function yearToDate(date: Date = new Date()): DateRange {
 
 /**
  * Get prior week (Monday to Sunday)
+ * Returns the week that just ended (the previous complete week)
+ * When run on Sunday, returns the week that ended the previous Sunday
  */
 export function priorWeek(date: Date = new Date()): DateRange {
   const d = new Date(date);
-  // Get last Sunday
-  const day = d.getDay();
-  const diff = d.getDate() - day; // days since last Sunday
-  const lastSunday = new Date(d.setDate(diff));
-  lastSunday.setHours(23, 59, 59, 999);
+  // Use UTC methods for consistency (Lambda runs in UTC)
+  const day = d.getUTCDay(); // 0 = Sunday, 1 = Monday, etc.
   
-  // Get Monday of that week (7 days before Sunday)
-  const monday = new Date(lastSunday);
-  monday.setDate(monday.getDate() - 6);
-  monday.setHours(0, 0, 0, 0);
+  // Calculate days to subtract to get to the most recent Sunday that has COMPLETED
+  // If today is Sunday, we want last Sunday (7 days ago)
+  // If today is Monday-Saturday, we want the most recent Sunday (0-6 days ago)
+  const daysToSubtract = day === 0 ? 7 : day;
+  
+  // Get the Sunday that ended the prior week (using UTC)
+  const priorSunday = new Date(d);
+  priorSunday.setUTCDate(d.getUTCDate() - daysToSubtract);
+  priorSunday.setUTCHours(23, 59, 59, 999);
+  
+  // Get Monday of that week (6 days before Sunday, using UTC)
+  const monday = new Date(priorSunday);
+  monday.setUTCDate(priorSunday.getUTCDate() - 6);
+  monday.setUTCHours(0, 0, 0, 0);
   
   return {
     from: monday,
-    to: lastSunday,
+    to: priorSunday,
   };
 }
 
@@ -193,9 +202,9 @@ export function priorYear(date: Date = new Date()): DateRange {
 export function priorWeekComparison(date: Date = new Date()): DateRange {
   const priorWeekRange = priorWeek(date);
   const from = new Date(priorWeekRange.from);
-  from.setDate(from.getDate() - 7);
+  from.setUTCDate(from.getUTCDate() - 7);
   const to = new Date(priorWeekRange.to);
-  to.setDate(to.getDate() - 7);
+  to.setUTCDate(to.getUTCDate() - 7);
   
   return {
     from: startOfDay(from),
@@ -287,30 +296,87 @@ export function parseDateISO(iso: string): Date {
 }
 
 /**
- * Check if today is Sunday
+ * Check if today is Sunday in PST/PDT timezone
+ * 
+ * Lambda runs in UTC, but we need to check the day in PST/PDT
+ * since reports are scheduled for 8 AM PST (4 PM UTC).
+ * 
+ * When it's 4 PM UTC on Saturday, it's 8 AM PST on Saturday,
+ * so we need to check the day in PST, not UTC.
  */
 export function isSunday(date: Date = new Date()): boolean {
-  return date.getDay() === 0;
+  // Get the day of week in PST/PDT timezone using Intl.DateTimeFormat
+  // Format the date components in PST to get the actual day
+  const pstDay = parseInt(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      day: 'numeric'
+    }).format(date)
+  );
+  const pstMonth = parseInt(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      month: 'numeric'
+    }).format(date)
+  ) - 1; // months are 0-indexed
+  const pstYear = parseInt(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric'
+    }).format(date)
+  );
+  // Create a date object with PST components and check day of week
+  const pstDateObj = new Date(pstYear, pstMonth, pstDay);
+  return pstDateObj.getDay() === 0;
 }
 
 /**
- * Check if today is the 1st of the month
+ * Check if today is the 1st of the month in PST/PDT timezone
  */
 export function isFirstOfMonth(date: Date = new Date()): boolean {
-  return date.getDate() === 1;
+  const pstDay = parseInt(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      day: 'numeric'
+    }).format(date)
+  );
+  return pstDay === 1;
 }
 
 /**
- * Check if today is January 1st
+ * Check if today is January 1st in PST/PDT timezone
  */
 export function isJanuaryFirst(date: Date = new Date()): boolean {
-  return date.getMonth() === 0 && date.getDate() === 1;
+  const pstDay = parseInt(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      day: 'numeric'
+    }).format(date)
+  );
+  const pstMonth = parseInt(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      month: 'numeric'
+    }).format(date)
+  );
+  return pstMonth === 1 && pstDay === 1;
 }
 
 /**
- * Check if today is the first day of a quarter
+ * Check if today is the first day of a quarter in PST/PDT timezone
  */
 export function isFirstDayOfQuarter(date: Date = new Date()): boolean {
-  const month = date.getMonth();
-  return date.getDate() === 1 && (month === 0 || month === 3 || month === 6 || month === 9);
+  const pstDay = parseInt(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      day: 'numeric'
+    }).format(date)
+  );
+  const pstMonth = parseInt(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      month: 'numeric'
+    }).format(date)
+  );
+  return pstDay === 1 && (pstMonth === 1 || pstMonth === 4 || pstMonth === 7 || pstMonth === 10);
 }

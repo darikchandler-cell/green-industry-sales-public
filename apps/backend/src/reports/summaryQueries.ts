@@ -90,8 +90,10 @@ export interface PeriodReport {
  * Includes margin calculations with shipping costs
  */
 export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetrics> {
-  const from = dateRange.from.toISOString().split('T')[0];
-  const to = dateRange.to.toISOString().split('T')[0];
+  // Use full timestamps to avoid timezone issues when comparing with placed_at (timestamp)
+  // Convert to ISO strings for PostgreSQL
+  const from = dateRange.from.toISOString();
+  const to = dateRange.to.toISOString();
   
   const result = await query<{
     revenue: string;
@@ -118,7 +120,7 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
       COALESCE((
         SELECT SUM(total_customer_paid)
         FROM custom_orders
-        WHERE placed_at >= $1::date AND placed_at <= $2::date
+        WHERE placed_at >= $1::timestamp AND placed_at <= $2::timestamp
           AND status = 'paid'
       ), 0) as custom_orders_revenue,
       COALESCE(SUM(oi.line_total) - SUM(
@@ -139,14 +141,14 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
       COALESCE((
         SELECT SUM(amount)
         FROM monthly_operational_costs
-        WHERE month >= DATE_TRUNC('month', $1::date) AND month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'
+        WHERE month >= DATE_TRUNC('month', $1::timestamp::date) AND month <= DATE_TRUNC('month', $2::timestamp::date) + INTERVAL '1 month' - INTERVAL '1 day'
       ), 0) as monthly_operational_costs,
       COALESCE(SUM(oi.quantity), 0) as units_sold,
       COUNT(DISTINCT o.id) as order_count,
       COALESCE((
         SELECT COUNT(*)
         FROM custom_orders
-        WHERE placed_at >= $1::date AND placed_at <= $2::date
+        WHERE placed_at >= $1::timestamp AND placed_at <= $2::timestamp
           AND status = 'paid'
       ), 0) as custom_order_count,
       COUNT(DISTINCT CASE 
@@ -170,13 +172,13 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
       COALESCE((
         SELECT SUM(spend)
         FROM google_ads_spend
-        WHERE date >= $1::date AND date <= $2::date
+        WHERE date >= $1::timestamp::date AND date <= $2::timestamp::date
       ), 0) as ad_spend
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     JOIN stores s ON s.id = o.store_id
-    WHERE o.placed_at >= $1::date
-      AND o.placed_at <= $2::date
+    WHERE o.placed_at >= $1::timestamp
+      AND o.placed_at <= $2::timestamp
       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')`,
     [from, to]
   );
@@ -199,8 +201,8 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     const infraResult = await query<{ total_usd: string }>(
       `SELECT COALESCE(SUM(amount_usd), 0) as total_usd
        FROM infrastructure_costs
-       WHERE month >= DATE_TRUNC('month', $1::date)
-         AND month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'`,
+       WHERE month >= DATE_TRUNC('month', $1::timestamp::date)
+         AND month <= DATE_TRUNC('month', $2::timestamp::date) + INTERVAL '1 month' - INTERVAL '1 day'`,
       [from, to]
     );
     const infrastructureCosts = parseFloat(infraResult[0]?.total_usd || '0');
@@ -283,8 +285,8 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
-    WHERE o.placed_at >= $1::date
-      AND o.placed_at <= $2::date
+    WHERE o.placed_at >= $1::timestamp
+      AND o.placed_at <= $2::timestamp
       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
     GROUP BY oi.normalized_sku
     ORDER BY revenue DESC
@@ -333,8 +335,8 @@ export async function getTopStores(dateRange: DateRange, limit: number = 10): Pr
     FROM orders o
     JOIN stores s ON s.id = o.store_id
     JOIN order_items oi ON oi.order_id = o.id
-    WHERE o.placed_at >= $1::date
-      AND o.placed_at <= $2::date
+    WHERE o.placed_at >= $1::timestamp
+      AND o.placed_at <= $2::timestamp
       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
     GROUP BY s.id, s.code, s.name
     ORDER BY revenue DESC
@@ -468,8 +470,8 @@ export async function getSalesByBrand(dateRange: DateRange): Promise<BrandSalesM
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
-    WHERE o.placed_at >= $1::date
-      AND o.placed_at <= $2::date
+    WHERE o.placed_at >= $1::timestamp
+      AND o.placed_at <= $2::timestamp
       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
     GROUP BY COALESCE(sc.brand, 'Unbranded')
     ORDER BY revenue DESC`,
@@ -531,8 +533,8 @@ export async function getSalesByCategory(dateRange: DateRange): Promise<Category
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
-    WHERE o.placed_at >= $1::date
-      AND o.placed_at <= $2::date
+    WHERE o.placed_at >= $1::timestamp
+      AND o.placed_at <= $2::timestamp
       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
     GROUP BY get_normalized_category(sc.category)
     ORDER BY revenue DESC`,
@@ -594,8 +596,8 @@ export async function getTopBrands(dateRange: DateRange, limit: number = 10): Pr
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
-    WHERE o.placed_at >= $1::date
-      AND o.placed_at <= $2::date
+    WHERE o.placed_at >= $1::timestamp
+      AND o.placed_at <= $2::timestamp
       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
     GROUP BY COALESCE(sc.brand, 'Unbranded')
     ORDER BY revenue DESC
@@ -658,8 +660,8 @@ export async function getTopCategories(dateRange: DateRange, limit: number = 10)
     FROM orders o
     JOIN order_items oi ON oi.order_id = o.id
     LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
-    WHERE o.placed_at >= $1::date
-      AND o.placed_at <= $2::date
+    WHERE o.placed_at >= $1::timestamp
+      AND o.placed_at <= $2::timestamp
       AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
     GROUP BY COALESCE(sc.category, 'Uncategorized')
     ORDER BY revenue DESC

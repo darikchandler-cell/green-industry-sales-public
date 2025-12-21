@@ -33,9 +33,8 @@ function getChangeColor(value: number): string {
 }
 
 function getChangeIcon(value: number): string {
-  if (value > 0) return '↗';
-  if (value < 0) return '↘';
-  return '→';
+  // Removed emojis - return empty string
+  return '';
 }
 
 // Create a progress bar
@@ -174,7 +173,7 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
           
           <!-- Header -->
           <tr>
-            <td class="header-padding" style="background: linear-gradient(135deg, #3b82f6 0%, #8b5cf6 100%); padding: 48px 40px; border-radius: 12px 12px 0 0;">
+            <td class="header-padding" style="background: linear-gradient(135deg, #22c55e 0%, #16a34a 100%); padding: 48px 40px; border-radius: 12px 12px 0 0;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td width="70%" style="vertical-align: middle;">
@@ -182,12 +181,11 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                       ${period} Sales Report
                     </h1>
                     <p class="header-date" style="margin: 0; font-size: 16px; color: #ffffff; font-weight: 400;">
-                      ${fromDate} → ${toDate}
+                      ${fromDate} - ${toDate}
                     </p>
                   </td>
                   <td width="30%" class="header-link-cell" style="text-align: right; vertical-align: middle;">
                     <a href="https://beta.revnitic.com" class="header-link" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 14px; font-weight: 600; padding: 12px 20px; background-color: rgba(255, 255, 255, 0.2); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.3); transition: background-color 0.2s;">
-                      <span style="display: inline-block; vertical-align: middle; margin-right: 8px;">🔗</span>
                       <span style="display: inline-block; vertical-align: middle;">View App</span>
                     </a>
                   </td>

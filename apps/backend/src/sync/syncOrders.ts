@@ -165,14 +165,17 @@ async function syncWooStore(
       }
     }
     
-    // Update checkpoint with retry
-    if (ordersProcessed > 0) {
-      await retryWithBackoff(
-        () => updateSyncCheckpoint(storeRecord.id, latestDate),
-        { maxRetries: 3, baseDelay: 1000 },
-        { storeId: storeRecord.id }
-      );
-    }
+    // Update checkpoint with retry - always update to advance checkpoint even if no orders found
+    // This prevents getting stuck on the same date when sync runs but finds 0 orders
+    const checkpointDate = ordersProcessed > 0 
+      ? latestDate 
+      : (since || new Date(Date.now() - 60000)); // Use current time (minus 1 min) if no orders and no since date
+    
+    await retryWithBackoff(
+      () => updateSyncCheckpoint(storeRecord.id, checkpointDate),
+      { maxRetries: 3, baseDelay: 1000 },
+      { storeId: storeRecord.id }
+    );
     
     const durationSeconds = (Date.now() - startTime) / 1000;
     log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length, durationSeconds });
@@ -314,9 +317,12 @@ async function syncShopifyStore(
       }
     }
     
-    if (ordersProcessed > 0) {
-      await updateSyncCheckpoint(storeRecord.id, latestDate);
-    }
+    // Always update checkpoint to advance even if no orders found
+    const checkpointDate = ordersProcessed > 0 
+      ? latestDate 
+      : (since || new Date(Date.now() - 60000)); // Use current time (minus 1 min) if no orders and no since date
+    
+    await updateSyncCheckpoint(storeRecord.id, checkpointDate);
     
     log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
     
@@ -425,9 +431,12 @@ async function syncAmazonStore(
       }
     }
     
-    if (ordersProcessed > 0) {
-      await updateSyncCheckpoint(storeRecord.id, latestDate);
-    }
+    // Always update checkpoint to advance even if no orders found
+    const checkpointDate = ordersProcessed > 0 
+      ? latestDate 
+      : (since || new Date(Date.now() - 60000)); // Use current time (minus 1 min) if no orders and no since date
+    
+    await updateSyncCheckpoint(storeRecord.id, checkpointDate);
     
     log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
     
@@ -544,9 +553,12 @@ async function syncWalmartStore(
       }
     }
     
-    if (ordersProcessed > 0) {
-      await updateSyncCheckpoint(storeRecord.id, latestDate);
-    }
+    // Always update checkpoint to advance even if no orders found
+    const checkpointDate = ordersProcessed > 0 
+      ? latestDate 
+      : (since || new Date(Date.now() - 60000)); // Use current time (minus 1 min) if no orders and no since date
+    
+    await updateSyncCheckpoint(storeRecord.id, checkpointDate);
     
     log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
     

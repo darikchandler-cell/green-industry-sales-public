@@ -112,15 +112,15 @@ aws events put-rule \
   --description "Nightly order sync for $PROJECT_NAME" \
   --region "$REGION" || echo "Rule may already exist"
 
-# Create EventBridge rule for daily summary email (runs at 8 AM UTC daily)
+# Create EventBridge rule for daily summary email (runs at 8 AM PST / 4 PM UTC daily)
 SUMMARY_RULE_NAME="${PROJECT_NAME}-daily-summary"
 echo "Creating EventBridge rule: $SUMMARY_RULE_NAME"
 
 aws events put-rule \
   --name "$SUMMARY_RULE_NAME" \
-  --schedule-expression "cron(0 8 * * ? *)" \
+  --schedule-expression "cron(0 16 * * ? *)" \
   --state ENABLED \
-  --description "Daily summary email for $PROJECT_NAME" \
+  --description "Daily summary email for $PROJECT_NAME - runs at 8 AM PST (4 PM UTC), sends reports based on day of week/month" \
   --region "$REGION" || echo "Rule may already exist"
 
 # Create EventBridge rule for materialized view refresh (runs at 3 AM UTC daily, after sync)

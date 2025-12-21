@@ -29,22 +29,22 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
       bg: '#dc2626',
       border: '#ef4444',
       text: '#fca5a5',
-      icon: '🚨',
-      headerGradient: 'linear-gradient(135deg, #dc2626 0%, #991b1b 100%)',
+      icon: '',
+      headerGradient: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', // Green gradient for all
     },
     warning: {
       bg: '#f59e0b',
       border: '#fbbf24',
       text: '#fcd34d',
-      icon: '⚠️',
-      headerGradient: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+      icon: '',
+      headerGradient: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', // Green gradient for all
     },
     info: {
       bg: '#3b82f6',
       border: '#60a5fa',
       text: '#93c5fd',
-      icon: 'ℹ️',
-      headerGradient: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
+      icon: '',
+      headerGradient: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', // Green gradient for all
     },
   };
 
@@ -182,7 +182,6 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
                   </td>
                   <td width="30%" class="header-link-cell" style="text-align: right; vertical-align: middle;">
                     <a href="https://beta.revnitic.com" class="header-link" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 14px; font-weight: 600; padding: 12px 20px; background-color: rgba(255, 255, 255, 0.2); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.3); transition: background-color 0.2s;">
-                      <span style="display: inline-block; vertical-align: middle; margin-right: 8px;">🔗</span>
                       <span style="display: inline-block; vertical-align: middle;">View App</span>
                     </a>
                   </td>

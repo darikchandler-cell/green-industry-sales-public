@@ -193,6 +193,27 @@ function validateWalmartStore(store: unknown, index: number): StoreWalmartConfig
   };
 }
 
+function validateStripeStore(store: unknown, index: number): StoreStripeConfig {
+  if (typeof store !== 'object' || store === null) {
+    throw new ConfigError(`Stripe store ${index} must be an object`);
+  }
+  
+  const s = store as Record<string, unknown>;
+  
+  const required = ['code', 'name', 'apiKey'];
+  for (const field of required) {
+    if (!s[field] || typeof s[field] !== 'string') {
+      throw new ConfigError(`Stripe store ${index} missing or invalid field: ${field}`);
+    }
+  }
+  
+  return {
+    code: s.code as string,
+    name: s.name as string,
+    apiKey: s.apiKey as string,
+  };
+}
+
 export function loadConfig(): Config {
   const isDev = process.env.NODE_ENV !== 'production';
   const databaseUrl = process.env.NEON_DATABASE_URL;
@@ -260,12 +281,19 @@ export function loadConfig(): Config {
     ? walmartStoresRaw.map((s, i) => validateWalmartStore(s, i))
     : [];
   
+  // Parse Stripe stores (optional)
+  const stripeStoresRaw = parseJSONEnv('STRIPE_STORES', 'Stripe Stores');
+  const stripeStores = Array.isArray(stripeStoresRaw)
+    ? stripeStoresRaw.map((s, i) => validateStripeStore(s, i))
+    : [];
+  
   return {
     databaseUrl,
     wooStores,
     shopifyStores,
     amazonStores,
     walmartStores,
+    stripeStores,
     alertEmailFrom,
     alertEmailTo,
     summaryEmailTo,

@@ -27,6 +27,8 @@ export interface ShippoTransaction {
   };
   shipment?: string; // Shipment ID to fetch label_type
   label_type?: string; // 'outbound' or 'return' - fetched from shipment object
+  total_price?: string; // Direct cost from transaction (preferred)
+  price?: string; // Alternative cost field
 }
 
 export interface ShippoOrder {
@@ -567,10 +569,17 @@ export async function getShippingCostForOrder(
           }
         }
         
-        // Fetch rate amount
-        if (t.rate && typeof t.rate === 'object' && 'amount' in t.rate) {
+        // Fetch cost - prefer transaction's direct price fields, fallback to rate
+        // Shippo transactions have total_price or price directly on the transaction
+        if (t.total_price) {
+          cost = parseFloat(t.total_price || '0');
+        } else if (t.price) {
+          cost = parseFloat(t.price || '0');
+        } else if (t.rate && typeof t.rate === 'object' && 'amount' in t.rate) {
+          // Rate object embedded in transaction
           cost = parseFloat(t.rate.amount || '0');
         } else if (t.rate && typeof t.rate === 'string') {
+          // Rate is an ID, need to fetch it
           try {
             await rateLimiter.wait();
             const rateUrl = `https://api.goshippo.com/rates/${t.rate}/`;
@@ -604,6 +613,17 @@ export async function getShippingCostForOrder(
               error: error instanceof Error ? error.message : 'Unknown' 
             });
           }
+        }
+        
+        // Log if cost is still 0 after all attempts
+        if (cost === 0) {
+          log.debug('Transaction cost is 0 or not found', {
+            transactionId: t.object_id,
+            hasTotalPrice: !!t.total_price,
+            hasPrice: !!t.price,
+            hasRate: !!t.rate,
+            rateType: typeof t.rate,
+          });
         }
         
         return {

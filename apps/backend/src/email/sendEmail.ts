@@ -29,24 +29,30 @@ export async function sendEmail(
   const log = logger.child({ action: 'sendEmail' });
   
   // Default sender name
-  const defaultSenderName = senderName || 'Revnitic Beta';
+  const defaultSenderName = senderName || 'Revnitic Reports';
   
   if (!from) {
     // Try to get from config or env
     const emailAddress = process.env.ALERT_EMAIL_FROM || 'noreply@green-industry-sales.com';
-    from = `${defaultSenderName} <${emailAddress}>`;
-  } else if (!from.includes('<')) {
-    // If from doesn't have a name, add it
-    from = `${defaultSenderName} <${from}>`;
-  } else if (senderName) {
-    // If sender name is provided and from already has a name, replace it
-    const emailMatch = from.match(/<(.+)>/);
-    if (emailMatch) {
-      from = `${senderName} <${emailMatch[1]}>`;
+    // Use quotes around display name for proper email header formatting
+    from = `"${defaultSenderName}" <${emailAddress}>`;
+  } else {
+    // Extract email address if from already has a name
+    let emailAddress: string;
+    if (from.includes('<')) {
+      const emailMatch = from.match(/<(.+)>/);
+      emailAddress = emailMatch ? emailMatch[1] : from;
+    } else {
+      emailAddress = from;
     }
+    // Always use the provided senderName or default, with quotes around display name
+    from = `"${defaultSenderName}" <${emailAddress}>`;
   }
   
   const client = getSESClient(region || process.env.AWS_REGION || 'us-west-2');
+  
+  // Log the formatted from address for debugging
+  log.info('Sending email with from address', { from, senderName: senderName || 'default' });
   
   try {
     const command = new SendEmailCommand({

@@ -240,7 +240,10 @@ async function sendTestEmail(): Promise<void> {
       config.summaryEmailTo,
       'Test Email - Sales Report (Dark Theme)',
       html,
-      text
+      text,
+      config.alertEmailFrom,
+      undefined,
+      'Revnitic Reports'
     );
     
     log.info('Test email sent successfully', { 
@@ -250,7 +253,7 @@ async function sendTestEmail(): Promise<void> {
     
     console.log('✅ Test email sent successfully!');
     console.log(`   To: ${config.summaryEmailTo.join(', ')}`);
-    console.log(`   From: Revnitic Beta <${config.alertEmailFrom}>`);
+    console.log(`   From: Revnitic Reports <${config.alertEmailFrom}>`);
     
   } catch (error) {
     log.error('Failed to send test email', error as Error);

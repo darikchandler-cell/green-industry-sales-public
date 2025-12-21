@@ -236,10 +236,13 @@ async function processOrdersChunk(
     }
   }
   
-  // Update checkpoint after successful chunk (use latest order date, not chunk end)
-  if (ordersProcessed > 0 && latestDate > new Date(0)) {
-    await updateSyncCheckpoint(storeId, latestDate);
-  }
+  // Always update checkpoint after chunk (even if 0 orders) to track progress
+  // This ensures we can resume from the last successful chunk if sync is interrupted
+  const finalCheckpointDate = ordersProcessed > 0 && latestDate > new Date(0)
+    ? latestDate
+    : checkpointDate; // Use chunk end date passed as parameter
+  
+  await updateSyncCheckpoint(storeId, finalCheckpointDate);
   
   return { ordersProcessed, itemsProcessed, errors };
 }
@@ -297,40 +300,66 @@ export async function syncHistoricalWooStore(
       to: chunk.to.toISOString(),
     });
     
-    try {
-      const result = await syncWooChunk(
-        store,
-        storeRecord.id,
-        chunk,
-        config,
-        rateLimiter
-      );
+    // Retry chunk up to 3 times
+    let chunkSuccess = false;
+    let chunkAttempt = 0;
+    const maxChunkRetries = 3;
+    
+    while (!chunkSuccess && chunkAttempt < maxChunkRetries) {
+      chunkAttempt++;
       
-      totalOrders += result.ordersProcessed;
-      totalItems += result.itemsProcessed;
-      totalErrors += result.errors.length;
-      chunksProcessed++;
-      
-      log.info(`Chunk ${i + 1} completed`, {
-        ordersProcessed: result.ordersProcessed,
-        itemsProcessed: result.itemsProcessed,
-        errors: result.errors.length,
-      });
-      
-      // Small delay between chunks to be extra safe
-      if (i < chunks.length - 1) {
-        await sleep(1000); // 1 second between chunks
-      }
-      
-    } catch (error) {
-      chunksFailed++;
-      log.error(`Chunk ${i + 1} failed`, error as Error);
-      totalErrors++;
-      
-      // Continue to next chunk - don't fail entire sync
-      // But wait longer before next chunk after error
-      if (i < chunks.length - 1) {
-        await sleep(5000); // 5 seconds after error
+      try {
+        const result = await withRetry(
+          () => syncWooChunk(
+            store,
+            storeRecord.id,
+            chunk,
+            config,
+            rateLimiter
+          ),
+          3, // 3 retries per chunk attempt
+          2000, // 2 second base delay
+          { store: store.code, chunk: i + 1, attempt: chunkAttempt }
+        );
+        
+        totalOrders += result.ordersProcessed;
+        totalItems += result.itemsProcessed;
+        totalErrors += result.errors.length;
+        chunksProcessed++;
+        chunkSuccess = true;
+        
+        log.info(`Chunk ${i + 1} completed`, {
+          ordersProcessed: result.ordersProcessed,
+          itemsProcessed: result.itemsProcessed,
+          errors: result.errors.length,
+          attempts: chunkAttempt,
+        });
+        
+        // Small delay between chunks to be extra safe
+        if (i < chunks.length - 1) {
+          await sleep(1000); // 1 second between chunks
+        }
+        
+      } catch (error) {
+        log.error(`Chunk ${i + 1} attempt ${chunkAttempt} failed`, error as Error);
+        
+        if (chunkAttempt < maxChunkRetries) {
+          // Exponential backoff between chunk retries
+          const retryDelay = Math.min(5000 * Math.pow(2, chunkAttempt - 1), 30000); // Max 30 seconds
+          log.warn(`Retrying chunk ${i + 1} in ${retryDelay}ms (attempt ${chunkAttempt + 1}/${maxChunkRetries})`);
+          await sleep(retryDelay);
+        } else {
+          // All retries exhausted
+          chunksFailed++;
+          totalErrors++;
+          log.error(`Chunk ${i + 1} failed after ${maxChunkRetries} attempts`, error as Error);
+          
+          // Continue to next chunk - don't fail entire sync
+          // But wait longer before next chunk after failure
+          if (i < chunks.length - 1) {
+            await sleep(10000); // 10 seconds after final failure
+          }
+        }
       }
     }
   }
@@ -404,37 +433,66 @@ export async function syncHistoricalShopifyStore(
       to: chunk.to.toISOString(),
     });
     
-    try {
-      const result = await syncShopifyChunk(
-        store,
-        storeRecord.id,
-        chunk,
-        config,
-        rateLimiter
-      );
+    // Retry chunk up to 3 times
+    let chunkSuccess = false;
+    let chunkAttempt = 0;
+    const maxChunkRetries = 3;
+    
+    while (!chunkSuccess && chunkAttempt < maxChunkRetries) {
+      chunkAttempt++;
       
-      totalOrders += result.ordersProcessed;
-      totalItems += result.itemsProcessed;
-      totalErrors += result.errors.length;
-      chunksProcessed++;
-      
-      log.info(`Chunk ${i + 1} completed`, {
-        ordersProcessed: result.ordersProcessed,
-        itemsProcessed: result.itemsProcessed,
-        errors: result.errors.length,
-      });
-      
-      if (i < chunks.length - 1) {
-        await sleep(1000);
-      }
-      
-    } catch (error) {
-      chunksFailed++;
-      log.error(`Chunk ${i + 1} failed`, error as Error);
-      totalErrors++;
-      
-      if (i < chunks.length - 1) {
-        await sleep(5000);
+      try {
+        const result = await withRetry(
+          () => syncShopifyChunk(
+            store,
+            storeRecord.id,
+            chunk,
+            config,
+            rateLimiter
+          ),
+          3, // 3 retries per chunk attempt
+          2000, // 2 second base delay
+          { store: store.code, chunk: i + 1, attempt: chunkAttempt }
+        );
+        
+        totalOrders += result.ordersProcessed;
+        totalItems += result.itemsProcessed;
+        totalErrors += result.errors.length;
+        chunksProcessed++;
+        chunkSuccess = true;
+        
+        log.info(`Chunk ${i + 1} completed`, {
+          ordersProcessed: result.ordersProcessed,
+          itemsProcessed: result.itemsProcessed,
+          errors: result.errors.length,
+          attempts: chunkAttempt,
+        });
+        
+        // Small delay between chunks to be extra safe
+        if (i < chunks.length - 1) {
+          await sleep(1000); // 1 second between chunks
+        }
+        
+      } catch (error) {
+        log.error(`Chunk ${i + 1} attempt ${chunkAttempt} failed`, error as Error);
+        
+        if (chunkAttempt < maxChunkRetries) {
+          // Exponential backoff between chunk retries
+          const retryDelay = Math.min(5000 * Math.pow(2, chunkAttempt - 1), 30000); // Max 30 seconds
+          log.warn(`Retrying chunk ${i + 1} in ${retryDelay}ms (attempt ${chunkAttempt + 1}/${maxChunkRetries})`);
+          await sleep(retryDelay);
+        } else {
+          // All retries exhausted
+          chunksFailed++;
+          totalErrors++;
+          log.error(`Chunk ${i + 1} failed after ${maxChunkRetries} attempts`, error as Error);
+          
+          // Continue to next chunk - don't fail entire sync
+          // But wait longer before next chunk after failure
+          if (i < chunks.length - 1) {
+            await sleep(10000); // 10 seconds after final failure
+          }
+        }
       }
     }
   }

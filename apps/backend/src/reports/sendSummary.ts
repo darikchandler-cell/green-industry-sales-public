@@ -66,7 +66,9 @@ async function sendWeeklyReport(): Promise<void> {
     `Weekly Sales Report - ${formatDateShort(dateRange.from)} to ${formatDateShort(dateRange.to)}`,
     html,
     text,
-    config.alertEmailFrom
+    config.alertEmailFrom,
+    undefined,
+    'Revnitic Reports'
   );
   
   log.info('Weekly report sent');
@@ -94,7 +96,9 @@ async function sendMonthlyReport(): Promise<void> {
     `Monthly Sales Report - ${formatDateShort(dateRange.from)} to ${formatDateShort(dateRange.to)}`,
     html,
     text,
-    config.alertEmailFrom
+    config.alertEmailFrom,
+    undefined,
+    'Revnitic Reports'
   );
   
   log.info('Monthly report sent');
@@ -122,7 +126,9 @@ async function sendQuarterlyReport(): Promise<void> {
     `Quarterly Sales Report - ${formatDateShort(dateRange.from)} to ${formatDateShort(dateRange.to)}`,
     html,
     text,
-    config.alertEmailFrom
+    config.alertEmailFrom,
+    undefined,
+    'Revnitic Reports'
   );
   
   log.info('Quarterly report sent');
@@ -150,7 +156,9 @@ async function sendYearlyReport(): Promise<void> {
     `Yearly Sales Report - ${formatDateShort(dateRange.from)} to ${formatDateShort(dateRange.to)}`,
     html,
     text,
-    config.alertEmailFrom
+    config.alertEmailFrom,
+    undefined,
+    'Revnitic Reports'
   );
   
   log.info('Yearly report sent');
@@ -172,7 +180,7 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     const reports: string[] = [];
     
     // Determine which reports to send based on current date
-    // All reports are sent at 6 AM, so we check the day
+    // All reports are sent at 8 AM PST (4 PM UTC), so we check the day
     
     if (isSunday(now)) {
       await sendWeeklyReport();
