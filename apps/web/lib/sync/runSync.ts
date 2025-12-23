@@ -120,7 +120,7 @@ export async function runSync(): Promise<SyncResult> {
       totalOrders,
       totalItems,
       totalErrors,
-      summaries: summaries.map(s => ({
+      summaries: summaries.map((s: typeof summaries[0]) => ({
         storeCode: s.storeCode,
         storeName: s.storeName,
         platform: s.platform,
