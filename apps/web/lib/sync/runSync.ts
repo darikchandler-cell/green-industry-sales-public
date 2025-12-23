@@ -98,10 +98,10 @@ export async function runSync(): Promise<SyncResult> {
     const summaries = await syncAllStores(config, true);
     
     // Calculate totals
-    const totalOrders = summaries.reduce((sum: number, s) => sum + s.ordersProcessed, 0);
-    const totalItems = summaries.reduce((sum: number, s) => sum + s.itemsProcessed, 0);
-    const totalErrors = summaries.reduce((sum: number, s) => sum + s.errors.length, 0);
-    const allSuccess = summaries.every(s => s.success);
+    const totalOrders = summaries.reduce((sum: number, s: typeof summaries[0]) => sum + s.ordersProcessed, 0);
+    const totalItems = summaries.reduce((sum: number, s: typeof summaries[0]) => sum + s.itemsProcessed, 0);
+    const totalErrors = summaries.reduce((sum: number, s: typeof summaries[0]) => sum + s.errors.length, 0);
+    const allSuccess = summaries.every((s: typeof summaries[0]) => s.success);
     
     const status = allSuccess ? 'success' : (totalErrors > 0 ? 'partial' : 'success');
     
