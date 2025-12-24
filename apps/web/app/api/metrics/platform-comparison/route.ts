@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI, getSessionWithOrg } from '../../middleware';
+import { safeParseFloat, safeParseInt } from '@/lib/utils/safeNumberParsing';
 import { z } from 'zod';
 
 const querySchema = z.object({
@@ -158,16 +159,16 @@ export async function GET(request: NextRequest) {
           unitsSold: parseInt(p.units_sold),
             grossProfit,
             marginPercent,
-          avgOrderValue: parseFloat(p.avg_order_value),
+          avgOrderValue: safeParseFloat(p.avg_order_value, 0),
           };
         }),
         byStore: storeMetrics.map(s => {
-          const revenue = parseFloat(s.revenue);
-          const grossProfit = parseFloat(s.gross_profit);
-          const platformFees = parseFloat(s.platform_fees);
-          const paymentProcessingFees = parseFloat(s.payment_processing_fees);
-          const shippingProfit = parseFloat(s.shipping_profit);
-          const returnCost = parseFloat(s.return_cost);
+          const revenue = safeParseFloat(s.revenue, 0);
+          const grossProfit = safeParseFloat(s.gross_profit, 0);
+          const platformFees = safeParseFloat(s.platform_fees, 0);
+          const paymentProcessingFees = safeParseFloat(s.payment_processing_fees, 0);
+          const shippingProfit = safeParseFloat(s.shipping_profit, 0);
+          const returnCost = safeParseFloat(s.return_cost, 0);
           
           // Calculate margin: grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees
           const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees;
@@ -179,11 +180,11 @@ export async function GET(request: NextRequest) {
           storeName: s.store_name,
           platform: s.platform,
             revenue,
-          orders: parseInt(s.orders),
-          unitsSold: parseInt(s.units_sold),
+          orders: safeParseInt(s.orders, 0),
+          unitsSold: safeParseInt(s.units_sold, 0),
             grossProfit,
             marginPercent,
-          avgOrderValue: parseFloat(s.avg_order_value),
+          avgOrderValue: safeParseFloat(s.avg_order_value, 0),
           };
         }),
       },

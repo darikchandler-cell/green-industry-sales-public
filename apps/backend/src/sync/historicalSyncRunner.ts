@@ -20,7 +20,9 @@ if (process.env.NODE_ENV !== 'production') {
 
 import { loadConfig } from '../config.js';
 import { syncHistoricalOrders } from './historicalSync.js';
+import { loadCredentialsFromDB } from '../utils/loadCredentialsFromDB.js';
 import { logger } from '../utils/logger.js';
+import { safeParseInt } from '../utils/safeNumberParsing.js';
 
 async function main() {
   const args = process.argv.slice(2);
@@ -38,7 +40,12 @@ async function main() {
       storeCode = args[i + 1];
       i++;
     } else if (args[i] === '--years' && args[i + 1]) {
-      years = parseInt(args[i + 1]);
+      const parsed = safeParseInt(args[i + 1], 3);
+      if (parsed <= 0) {
+        console.error(`Invalid --years value: ${args[i + 1]}. Must be a positive integer.`);
+        process.exit(1);
+      }
+      years = parsed;
       i++;
     }
   }
@@ -73,6 +80,17 @@ async function main() {
     log.info('Starting historical sync', { platform, storeCode, years });
     
     const config = loadConfig();
+    
+    // Load credentials from database for WooCommerce and Shopify
+    if (platform === 'woocommerce' || platform === 'shopify') {
+      const credentials = await loadCredentialsFromDB(config);
+      // Temporarily override config stores with database stores
+      if (platform === 'woocommerce') {
+        config.wooStores = credentials.wooStores;
+      } else if (platform === 'shopify') {
+        config.shopifyStores = credentials.shopifyStores;
+      }
+    }
     
     const result = await syncHistoricalOrders(platform, storeCode, years, config);
     

@@ -134,6 +134,17 @@ aws events put-rule \
   --description "Daily materialized view refresh for $PROJECT_NAME" \
   --region "$REGION" || echo "Rule may already exist"
 
+# Create EventBridge rule for weekly resilient backfill (runs Sunday at 3 AM UTC / Saturday 7 PM PST)
+BACKFILL_RULE_NAME="${PROJECT_NAME}-weekly-backfill"
+echo "Creating EventBridge rule: $BACKFILL_RULE_NAME"
+
+aws events put-rule \
+  --name "$BACKFILL_RULE_NAME" \
+  --schedule-expression "cron(0 3 ? * SUN *)" \
+  --state ENABLED \
+  --description "Weekly resilient historical backfill for $PROJECT_NAME - runs Sunday at 3 AM UTC (Saturday 7 PM PST), syncs last month of orders for stores that need it" \
+  --region "$REGION" || echo "Rule may already exist"
+
 echo ""
 echo "=========================================="
 echo "AWS Resources Setup Complete!"

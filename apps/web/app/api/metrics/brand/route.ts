@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { query } from '@/lib/db';
 import { protectAPI } from '../../middleware';
+import { safeParseFloat, safeParseInt } from '@/lib/utils/safeNumberParsing';
 import { z } from 'zod';
 
 const querySchema = z.object({
@@ -75,12 +76,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({
       success: true,
       data: brandSales.map(row => {
-        const revenue = parseFloat(row.revenue || '0');
-        const grossProfit = parseFloat(row.gross_profit || '0');
-        const shippingProfit = parseFloat(row.shipping_profit || '0');
-        const platformFees = parseFloat(row.platform_fees || '0');
-        const paymentProcessingFees = parseFloat(row.payment_processing_fees || '0');
-        const returnCost = parseFloat(row.return_cost || '0');
+        const revenue = safeParseFloat(row.revenue, 0);
+        const grossProfit = safeParseFloat(row.gross_profit, 0);
+        const shippingProfit = safeParseFloat(row.shipping_profit, 0);
+        const platformFees = safeParseFloat(row.platform_fees, 0);
+        const paymentProcessingFees = safeParseFloat(row.payment_processing_fees, 0);
+        const returnCost = safeParseFloat(row.return_cost, 0);
         
         // Margin = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees
         const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees;
@@ -89,11 +90,11 @@ export async function GET(request: NextRequest) {
         return {
           brand: row.brand,
           revenue,
-          unitsSold: parseInt(row.units_sold || '0'),
+          unitsSold: safeParseInt(row.units_sold, 0),
           grossProfit,
           marginDollars,
           marginPercent,
-          orderCount: parseInt(row.order_count || '0'),
+          orderCount: safeParseInt(row.order_count, 0),
         };
       }),
     });

@@ -486,6 +486,21 @@ export function CredentialsClient() {
     }
   }, [editingId, showCreateForm]);
 
+  // Reset form when creating new credential
+  useEffect(() => {
+    if (showCreateForm && !editingId) {
+      setFormData({
+        providerType: 'woocommerce',
+        name: '',
+        code: '',
+        credentials: {},
+        metadata: {},
+        isActive: true,
+      });
+      setValidationErrors([]);
+    }
+  }, [showCreateForm, editingId]);
+
   // Populate form when editing credential data is loaded
   useEffect(() => {
     if (editingCredential && editingId) {
@@ -572,6 +587,21 @@ export function CredentialsClient() {
     }
   }, [createMutation.isSuccess, createMutation.data, queryClient, syncMutation]);
 
+  // Handle create mutation error
+  useEffect(() => {
+    if (createMutation.isError && createMutation.error) {
+      const errorMessage = createMutation.error instanceof Error 
+        ? createMutation.error.message 
+        : 'Failed to create credential';
+      setValidationErrors([errorMessage]);
+      toast.error('Failed to create credential', {
+        description: errorMessage,
+        duration: 5000,
+      });
+      // Don't reset mutation here - let user see the error and try again
+    }
+  }, [createMutation.isError, createMutation.error]);
+
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => updateCredential(id, data),
   });
@@ -621,6 +651,8 @@ export function CredentialsClient() {
   const handleEdit = (credential: Credential) => {
     // Set editing ID, which will trigger the query to fetch full credential data
     setEditingId(credential.id);
+    // Clear create form state when editing
+    setShowCreateForm(false);
     
     // Scroll to form after a brief delay to allow form to render
     setTimeout(() => {

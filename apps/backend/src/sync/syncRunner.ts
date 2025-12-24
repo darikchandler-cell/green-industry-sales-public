@@ -21,6 +21,44 @@ import { sendEmail } from '../email/sendEmail.js';
 import { loadCredentialsFromDB } from '../utils/loadCredentialsFromDB.js';
 import { logger } from '../utils/logger.js';
 
+/**
+ * Retry wrapper for sync operations
+ */
+async function retrySync<T>(
+  operation: () => Promise<T>,
+  maxRetries: number = 3,
+  baseDelay: number = 5000,
+  operationName: string = 'sync'
+): Promise<T> {
+  const log = logger.child({ operation: 'retry_sync', operationName });
+  let lastError: Error | null = null;
+  
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      log.info(`Attempt ${attempt}/${maxRetries}`, { operationName });
+      return await operation();
+    } catch (error) {
+      lastError = error instanceof Error ? error : new Error(String(error));
+      log.warn(`Attempt ${attempt} failed`, { 
+        error: lastError.message,
+        operationName,
+        willRetry: attempt < maxRetries 
+      });
+      
+      if (attempt < maxRetries) {
+        // Exponential backoff: 5s, 10s, 20s
+        const delay = baseDelay * Math.pow(2, attempt - 1);
+        log.info(`Retrying in ${delay}ms...`, { operationName, attempt: attempt + 1 });
+        await new Promise(resolve => setTimeout(resolve, delay));
+      }
+    }
+  }
+  
+  // All retries exhausted
+  log.error('All retry attempts exhausted', lastError as Error, { operationName, maxRetries });
+  throw lastError || new Error('Sync failed after all retries');
+}
+
 async function handler(): Promise<{ statusCode: number; body: string }> {
   const log = logger.child({ runType: 'nightly_sync' });
   let syncLogId: number | null = null;
@@ -37,8 +75,13 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     // Create sync log entry
     syncLogId = await createSyncLog('nightly_sync');
     
-    // Sync all stores (use credentials from database by default)
-    const summaries = await syncAllStores(config, true);
+    // Sync all stores with retry logic (use credentials from database by default)
+    const summaries = await retrySync(
+      () => syncAllStores(config, true),
+      3, // 3 retries
+      5000, // 5 second base delay
+      'sync_all_stores'
+    );
     
     // Calculate totals
     const totalOrders = summaries.reduce((sum, s) => sum + s.ordersProcessed, 0);
@@ -197,10 +240,9 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     // Send alert emails for failures (using new alert system)
     if (!allSuccess && totalErrors > 0) {
       const errorStores = summaries.filter(s => !s.success || s.errors.length > 0);
+      const { sendSyncFailureAlert, sendWarningAlert } = await import('../monitoring/alerts.js');
       
       // Send individual alerts for each failed store
-      const { sendSyncFailureAlert } = await import('../monitoring/alerts.js');
-      
       for (const store of errorStores) {
         await sendSyncFailureAlert(
           store.storeName,
@@ -208,6 +250,21 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
           store.errors.length,
           store.ordersProcessed,
           store.errors
+        );
+      }
+      
+      // Send summary alert if multiple stores failed
+      if (errorStores.length > 1) {
+        await sendWarningAlert(
+          'Multiple Store Sync Failures',
+          `${errorStores.length} out of ${summaries.length} stores failed during nightly sync.`,
+          [
+            { label: 'Total Stores', value: summaries.length },
+            { label: 'Failed Stores', value: errorStores.length },
+            { label: 'Successful Stores', value: summaries.length - errorStores.length },
+            { label: 'Total Errors', value: totalErrors },
+            { label: 'Total Orders Processed', value: totalOrders },
+          ]
         );
       }
       
@@ -221,6 +278,7 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
             { label: 'Total Stores', value: summaries.length },
             { label: 'Failed Stores', value: errorStores.length },
             { label: 'Total Errors', value: totalErrors },
+            { label: 'Sync Log ID', value: syncLogId || 'N/A' },
           ]
         );
       }
@@ -237,24 +295,29 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
       }),
     };
   } catch (error) {
-    log.error('Sync runner failed', error as Error);
+    log.error('Sync runner failed after retries', error as Error);
     
     if (syncLogId) {
       await updateSyncLog(syncLogId, 'failed', {
         error: error instanceof Error ? error.message : 'Unknown error',
+        retriesExhausted: true,
+        timestamp: new Date().toISOString(),
       });
     }
     
-    // Send critical alert for complete failure
+    // Send critical alert for complete failure (after all retries exhausted)
     try {
       const { sendCriticalAlert } = await import('../monitoring/alerts.js');
       await sendCriticalAlert(
-        'Order Sync System Failure',
-        'The order sync system encountered a fatal error and could not complete.',
+        'Order Sync System Failure - All Retries Exhausted',
+        'The order sync system encountered a fatal error and could not complete after multiple retry attempts. Immediate attention required.',
         [
           { label: 'Error', value: error instanceof Error ? error.message : 'Unknown error' },
           { label: 'Time', value: new Date().toISOString() },
-        ]
+          { label: 'Sync Log ID', value: syncLogId?.toString() || 'N/A' },
+          { label: 'Retries Attempted', value: '3' },
+        ],
+        syncLogId ? `https://app.revnitic.com/dashboard/sync-logs/${syncLogId}` : undefined
       );
     } catch (alertError) {
       log.error('Failed to send alert', alertError as Error);
@@ -265,6 +328,8 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
       body: JSON.stringify({
         success: false,
         error: error instanceof Error ? error.message : 'Unknown error',
+        retriesExhausted: true,
+        syncLogId,
       }),
     };
   }

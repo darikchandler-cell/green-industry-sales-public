@@ -105,6 +105,17 @@ export async function POST(request: NextRequest) {
   const authResponse = await protectAPI(request);
   if (authResponse) return authResponse;
 
+  // Parse request body once at the start (can only be read once)
+  let body: { providerType?: string; code?: string } = {};
+  try {
+    body = await request.json();
+  } catch (error) {
+    return NextResponse.json(
+      { success: false, error: 'Invalid request body. Expected JSON.' },
+      { status: 400 }
+    );
+  }
+
   try {
     // Get session with organization
     const session = await getSessionWithOrg();
@@ -115,7 +126,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
     const data = createSchema.parse(body);
 
     // Check if code already exists for this provider within the organization
@@ -254,10 +264,26 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       );
     }
+    
+    // Check for database constraint violations (unique constraint on provider_type + code)
+    const errorMessage = error instanceof Error ? error.message : 'Failed to create credential';
+    const errorString = errorMessage.toLowerCase();
+    if (errorString.includes('unique') || errorString.includes('duplicate') || errorString.includes('constraint')) {
+      const code = body.code || 'unknown';
+      const providerType = body.providerType || 'unknown';
+      return NextResponse.json(
+        {
+          success: false,
+          error: `A credential with code "${code}" already exists for provider "${providerType}". Please use a different code.`,
+        },
+        { status: 400 }
+      );
+    }
+    
     return NextResponse.json(
       {
         success: false,
-        error: error instanceof Error ? error.message : 'Failed to create credential',
+        error: errorMessage,
       },
       { status: 500 }
     );
