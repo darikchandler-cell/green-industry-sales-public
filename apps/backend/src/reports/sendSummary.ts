@@ -4,6 +4,7 @@
  * Determines which report to send based on the current date and sends it.
  * 
  * Schedule (8 AM PST / 4 PM UTC):
+ * - Daily: Every day at 8 AM PST for previous day
  * - Weekly: Sundays at 8 AM PST for prior week
  * - Monthly: 1st of month at 8 AM PST for prior month
  * - Quarterly: 1st day of quarter at 8 AM PST for prior quarter
@@ -35,6 +36,8 @@ import {
   priorMonthComparison,
   priorQuarterComparison,
   priorYearComparison,
+  yesterday,
+  yesterdayComparison,
   isSunday,
   isFirstOfMonth,
   isJanuaryFirst,
@@ -164,6 +167,36 @@ async function sendYearlyReport(): Promise<void> {
   log.info('Yearly report sent');
 }
 
+async function sendDailyReport(): Promise<void> {
+  const log = logger.child({ reportType: 'daily' });
+  log.info('Generating daily report');
+  
+  const dateRange = yesterday();
+  const comparisonRange = yesterdayComparison();
+  
+  const report = await getPeriodReport(
+    'Daily',
+    dateRange,
+    comparisonRange,
+    false // Don't include tax report for daily (too granular)
+  );
+  
+  const { html, text } = await buildSummaryEmail(report);
+  
+  const config = loadConfig();
+  await sendEmail(
+    config.summaryEmailTo,
+    `Daily Sales Report - ${formatDateShort(dateRange.from)}`,
+    html,
+    text,
+    config.alertEmailFrom,
+    undefined,
+    'Revnitic Reports'
+  );
+  
+  log.info('Daily report sent');
+}
+
 async function handler(): Promise<{ statusCode: number; body: string }> {
   const log = logger.child({ runType: 'summary_email' });
   let syncLogId: number | null = null;
@@ -182,11 +215,17 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     // Determine which reports to send based on current date
     // All reports are sent at 8 AM PST (4 PM UTC), so we check the day
     
+    // Daily report is sent every day
+    await sendDailyReport();
+    reports.push('daily');
+    
+    // Weekly report on Sundays
     if (isSunday(now)) {
       await sendWeeklyReport();
       reports.push('weekly');
     }
     
+    // Monthly report on 1st of month
     if (isFirstOfMonth(now)) {
       await sendMonthlyReport();
       reports.push('monthly');
@@ -202,22 +241,6 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
         await sendYearlyReport();
         reports.push('yearly');
       }
-    }
-    
-    if (reports.length === 0) {
-      log.info('No reports scheduled for today');
-      await updateSyncLog(syncLogId, 'success', {
-        message: 'No reports scheduled for today',
-        date: now.toISOString(),
-      });
-      
-      return {
-        statusCode: 200,
-        body: JSON.stringify({
-          success: true,
-          message: 'No reports scheduled for today',
-        }),
-      };
     }
     
     await updateSyncLog(syncLogId, 'success', {

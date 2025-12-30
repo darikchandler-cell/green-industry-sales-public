@@ -42,6 +42,23 @@ export function yesterday(): DateRange {
 }
 
 /**
+ * Get day-over-day comparison period (same day previous week)
+ * Compares yesterday to the same day of the week from the previous week
+ */
+export function yesterdayComparison(): DateRange {
+  const yesterdayRange = yesterday();
+  const from = new Date(yesterdayRange.from);
+  from.setUTCDate(from.getUTCDate() - 7);
+  const to = new Date(yesterdayRange.to);
+  to.setUTCDate(to.getUTCDate() - 7);
+  
+  return {
+    from: startOfDay(from),
+    to: endOfDay(to),
+  };
+}
+
+/**
  * Get last N days date range (including today)
  */
 export function lastNDays(n: number): DateRange {
