@@ -194,8 +194,9 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     const shippingProfit = parseFloat(row?.shipping_profit || '0');
     const platformFees = parseFloat(row?.platform_fees || '0');
     const paymentProcessingFees = parseFloat(row?.payment_processing_fees || '0');
-    const monthlyOperationalCosts = parseFloat(row?.monthly_operational_costs || '0');
+    let monthlyOperationalCosts = parseFloat(row?.monthly_operational_costs || '0');
     const adSpend = parseFloat(row?.ad_spend || '0');
+    const orderCount = parseInt(row?.order_count || '0');
 
     // Get infrastructure costs (Hetzner servers, etc.)
     const infraResult = await query<{ total_usd: string }>(
@@ -205,7 +206,32 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
          AND month <= DATE_TRUNC('month', $2::timestamp::date) + INTERVAL '1 month' - INTERVAL '1 day'`,
       [from, to]
     );
-    const infrastructureCosts = parseFloat(infraResult[0]?.total_usd || '0');
+    let infrastructureCosts = parseFloat(infraResult[0]?.total_usd || '0');
+    
+    // Calculate date range duration in days
+    const daysDiff = Math.ceil((dateRange.to.getTime() - dateRange.from.getTime()) / (1000 * 60 * 60 * 24));
+    
+    // For daily reports (1 day), only allocate infrastructure costs if there are orders
+    // This prevents showing negative margins on days with no revenue
+    // For longer periods (weekly/monthly), allocate costs proportionally
+    if (daysDiff === 1 && totalRevenue === 0 && orderCount === 0) {
+      // Daily report with no orders: don't allocate infrastructure or monthly costs
+      infrastructureCosts = 0;
+      monthlyOperationalCosts = 0;
+    } else if (daysDiff === 1) {
+      // Daily report with orders: allocate daily portion of monthly costs
+      const daysInMonth = new Date(dateRange.from.getFullYear(), dateRange.from.getMonth() + 1, 0).getDate();
+      infrastructureCosts = infrastructureCosts / daysInMonth;
+      monthlyOperationalCosts = monthlyOperationalCosts / daysInMonth;
+    } else {
+      // Weekly/monthly reports: allocate costs proportionally by days
+      const daysInPeriod = daysDiff;
+      const startMonth = new Date(dateRange.from.getFullYear(), dateRange.from.getMonth(), 1);
+      const endMonth = new Date(dateRange.to.getFullYear(), dateRange.to.getMonth() + 1, 0);
+      const totalDaysInMonths = Math.ceil((endMonth.getTime() - startMonth.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      infrastructureCosts = (infrastructureCosts / totalDaysInMonths) * daysInPeriod;
+      monthlyOperationalCosts = (monthlyOperationalCosts / totalDaysInMonths) * daysInPeriod;
+    }
     
     // Total shipping costs = outbound shipping + return costs
     const totalShippingCosts = shippingCost + returnCost;

@@ -169,7 +169,7 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
     <tr>
       <td align="center">
         <!-- Main Container -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-container" style="max-width: 680px; margin: 0 auto; background-color: #1e293b; border-radius: 12px; box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2);">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-container" style="max-width: 680px; margin: 0 auto; background-color: #1e293b; border-radius: 12px;">
           
           <!-- Header -->
           <tr>

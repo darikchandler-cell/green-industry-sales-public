@@ -31,32 +31,42 @@ export async function sendEmail(
   // Default sender name
   const defaultSenderName = senderName || 'Revnitic Reports';
   
+  // Extract email address from 'from' parameter
+  let emailAddress: string;
   if (!from) {
     // Try to get from config or env
-    const emailAddress = process.env.ALERT_EMAIL_FROM || 'noreply@green-industry-sales.com';
-    // Use quotes around display name for proper email header formatting
-    from = `"${defaultSenderName}" <${emailAddress}>`;
+    emailAddress = process.env.ALERT_EMAIL_FROM || 'noreply@green-industry-sales.com';
+  } else if (from.includes('<')) {
+    // Extract email from "Display Name <email@domain.com>" format
+    const emailMatch = from.match(/<(.+)>/);
+    emailAddress = emailMatch ? emailMatch[1] : from;
   } else {
-    // Extract email address if from already has a name
-    let emailAddress: string;
-    if (from.includes('<')) {
-      const emailMatch = from.match(/<(.+)>/);
-      emailAddress = emailMatch ? emailMatch[1] : from;
-    } else {
-      emailAddress = from;
-    }
-    // Always use the provided senderName or default, with quotes around display name
-    from = `"${defaultSenderName}" <${emailAddress}>`;
+    emailAddress = from;
   }
+  
+  // IMPORTANT: When using domain verification in AWS SES, the Source field
+  // should contain ONLY the email address (no display name). The display name
+  // will appear in the email client automatically via the From header.
+  // Using a display name in Source can cause SES to require individual email verification
+  // even if the domain is verified.
+  // 
+  // AWS SES behavior:
+  // - Domain verified: Can send from any address, but Source must be email only
+  // - Email verified: Can use display name in Source field
+  const sourceEmail = emailAddress;
   
   const client = getSESClient(region || process.env.AWS_REGION || 'us-west-2');
   
-  // Log the formatted from address for debugging
-  log.info('Sending email with from address', { from, senderName: senderName || 'default' });
+  // Log the formatted addresses for debugging
+  log.info('Sending email', { 
+    source: sourceEmail, 
+    senderName: senderName || 'default',
+    to 
+  });
   
   try {
     const command = new SendEmailCommand({
-      Source: from,
+      Source: sourceEmail, // Use only email address for domain-verified domains
       Destination: {
         ToAddresses: to,
       },
@@ -83,7 +93,7 @@ export async function sendEmail(
     await client.send(command);
     log.info('Email sent successfully', { to, subject });
   } catch (error) {
-    log.error('Failed to send email', error as Error, { to, subject });
+    log.error('Failed to send email', error as Error, { to, subject, source: sourceEmail });
     throw error;
   }
 }
