@@ -305,29 +305,14 @@ export function parseDateISO(iso: string): Date {
  * so we need to check the day in PST, not UTC.
  */
 export function isSunday(date: Date = new Date()): boolean {
-  // Get the day of week in PST/PDT timezone using Intl.DateTimeFormat
-  // Format the date components in PST to get the actual day
-  const pstDay = parseInt(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Los_Angeles',
-      day: 'numeric'
-    }).format(date)
-  );
-  const pstMonth = parseInt(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Los_Angeles',
-      month: 'numeric'
-    }).format(date)
-  ) - 1; // months are 0-indexed
-  const pstYear = parseInt(
-    new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/Los_Angeles',
-      year: 'numeric'
-    }).format(date)
-  );
-  // Create a date object with PST components and check day of week
-  const pstDateObj = new Date(pstYear, pstMonth, pstDay);
-  return pstDateObj.getDay() === 0;
+  // Get the day of week directly in PST/PDT timezone using Intl.DateTimeFormat
+  // This is the correct way to check day of week in a specific timezone
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    weekday: 'long'
+  }).format(date);
+  
+  return weekday === 'Sunday';
 }
 
 /**
