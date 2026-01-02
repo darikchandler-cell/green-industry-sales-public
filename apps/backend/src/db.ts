@@ -246,7 +246,15 @@ export async function replaceOrderItems(
   await query(
     `INSERT INTO order_items (
       order_id, raw_sku, normalized_sku, title, quantity, price_per_unit, line_subtotal, line_total
-    ) VALUES ${values}`,
+    ) VALUES ${values}
+    ON CONFLICT (order_id, raw_sku)
+    DO UPDATE SET
+      normalized_sku = EXCLUDED.normalized_sku,
+      title = EXCLUDED.title,
+      quantity = EXCLUDED.quantity,
+      price_per_unit = EXCLUDED.price_per_unit,
+      line_subtotal = EXCLUDED.line_subtotal,
+      line_total = EXCLUDED.line_total`,
     params
   );
 }
@@ -333,8 +341,11 @@ export async function upsertOrderTrackingNumbers(
     [orderId]
   );
   
-  // Insert new tracking numbers
+  // Insert new tracking numbers (filter out any with null/empty tracking numbers)
   for (const tn of trackingNumbers) {
+    if (!tn.trackingNumber || !tn.trackingNumber.trim()) {
+      continue; // Skip null or empty tracking numbers
+    }
     await query(
       `INSERT INTO order_tracking_numbers (order_id, tracking_number, carrier, status, shippo_transaction_id, label_type)
        VALUES ($1, $2, $3, $4, $5, $6)

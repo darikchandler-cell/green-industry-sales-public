@@ -72,6 +72,124 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     // Initialize database
     initDatabase(config.databaseUrl);
     
+    // Check for concurrent syncs - prevent multiple syncs from running simultaneously
+    try {
+      const { query } = await import('../db.js');
+      const runningSyncs = await query<{ id: number; started_at: Date }>(
+        `SELECT id, started_at
+         FROM sync_log
+         WHERE run_type = 'nightly_sync'
+           AND status = 'running'
+           AND id != (SELECT id FROM sync_log WHERE run_type = 'nightly_sync' ORDER BY started_at DESC LIMIT 1)
+         ORDER BY started_at DESC`
+      );
+      
+      if (runningSyncs.length > 0) {
+        log.warn(`Found ${runningSyncs.length} other running sync(s), waiting for cleanup...`, {
+          runningIds: runningSyncs.map(s => s.id),
+        });
+        
+        // Wait a bit for cleanup to happen, then check again
+        await new Promise(resolve => setTimeout(resolve, 5000));
+        
+        const stillRunning = await query<{ id: number }>(
+          `SELECT id
+           FROM sync_log
+           WHERE run_type = 'nightly_sync'
+             AND status = 'running'
+             AND id != (SELECT id FROM sync_log WHERE run_type = 'nightly_sync' ORDER BY started_at DESC LIMIT 1)`
+        );
+        
+        if (stillRunning.length > 0) {
+          log.error('Another sync is still running, aborting to prevent concurrent execution', {
+            runningIds: stillRunning.map(s => s.id),
+          });
+          
+          const { sendWarningAlert } = await import('../monitoring/alerts.js');
+          await sendWarningAlert(
+            'Concurrent Sync Prevention',
+            `Sync aborted because another sync is already running. This may indicate a scheduling issue.`,
+            [
+              { label: 'Running Sync IDs', value: stillRunning.map(s => s.id).join(', ') },
+            ]
+          );
+          
+          return {
+            statusCode: 409, // Conflict
+            body: JSON.stringify({
+              success: false,
+              message: 'Another sync is already running. Aborted to prevent concurrent execution.',
+              runningSyncIds: stillRunning.map(s => s.id),
+            }),
+          };
+        }
+      }
+    } catch (concurrentCheckError) {
+      const concurrentErr = concurrentCheckError instanceof Error ? concurrentCheckError : new Error(String(concurrentCheckError));
+      log.warn('Failed to check for concurrent syncs (non-critical)', concurrentErr);
+      // Continue with sync - better to risk concurrent execution than to fail completely
+    }
+    
+    // Clean up stuck syncs (running for more than 2 hours)
+    try {
+      const { query } = await import('../db.js');
+      const stuckSyncs = await query<{ id: number; started_at: Date }>(
+        `SELECT id, started_at
+         FROM sync_log
+         WHERE run_type = 'nightly_sync'
+           AND status = 'running'
+           AND started_at < NOW() - INTERVAL '2 hours'`
+      );
+      
+      if (stuckSyncs.length > 0) {
+        log.warn(`Found ${stuckSyncs.length} stuck sync(s), marking as failed`, {
+          stuckIds: stuckSyncs.map(s => s.id),
+        });
+        
+        for (const stuck of stuckSyncs) {
+          await updateSyncLog(stuck.id, 'failed', {
+            error: 'Sync was stuck in running state for more than 2 hours',
+            stuckSince: stuck.started_at.toISOString(),
+            autoMarkedFailed: true,
+            timestamp: new Date().toISOString(),
+          });
+        }
+        
+        // Send alert about stuck syncs
+        try {
+          const { sendWarningAlert } = await import('../monitoring/alerts.js');
+          await sendWarningAlert(
+            'Stuck Syncs Detected and Cleaned Up',
+            `${stuckSyncs.length} sync(s) were stuck in running state and have been marked as failed.`,
+            [
+              { label: 'Stuck Syncs', value: stuckSyncs.length },
+              { label: 'Sync IDs', value: stuckSyncs.map(s => s.id).join(', ') },
+            ]
+          );
+        } catch (alertError) {
+          log.error('Failed to send stuck sync alert', alertError as Error);
+        }
+      }
+    } catch (cleanupError) {
+      const cleanupErr = cleanupError instanceof Error ? cleanupError : new Error(String(cleanupError));
+      log.warn('Failed to cleanup stuck syncs (non-critical)', cleanupErr, { error: String(cleanupError) });
+      // Continue with sync even if cleanup fails
+    }
+    
+    // Run sync issue fixes before starting sync (non-blocking)
+    // This ensures checkpoints are correct and stuck syncs are cleaned up
+    try {
+      const { fixSyncIssues } = await import('../scripts/fix-sync-issues.js');
+      log.info('Running sync issue fixes...');
+      await fixSyncIssues().catch((error) => {
+        log.warn('Failed to run sync issue fixes (non-critical)', error as Error);
+      });
+      log.info('Sync issue fixes completed');
+    } catch (error) {
+      log.warn('Failed to import sync issue fixes (non-critical)', error as Error);
+      // Continue with sync even if fixes fail
+    }
+    
     // Create sync log entry
     syncLogId = await createSyncLog('nightly_sync');
     
@@ -238,49 +356,75 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     log.info('Sync completed', { totalOrders, totalItems, totalErrors, status });
     
     // Send alert emails for failures (using new alert system)
-    if (!allSuccess && totalErrors > 0) {
-      const errorStores = summaries.filter(s => !s.success || s.errors.length > 0);
-      const { sendSyncFailureAlert, sendWarningAlert } = await import('../monitoring/alerts.js');
+    // ALWAYS alert on ANY failure - don't wait for complete failure
+    const errorStores = summaries.filter(s => !s.success || s.errors.length > 0);
+    const successfulStores = summaries.filter(s => s.success && s.errors.length === 0);
+    
+    if (errorStores.length > 0) {
+      const { sendSyncFailureAlert, sendWarningAlert, sendCriticalAlert } = await import('../monitoring/alerts.js');
       
       // Send individual alerts for each failed store
       for (const store of errorStores) {
-        await sendSyncFailureAlert(
-          store.storeName,
-          store.platform,
-          store.errors.length,
-          store.ordersProcessed,
-          store.errors
-        );
+        try {
+          await sendSyncFailureAlert(
+            store.storeName,
+            store.platform,
+            store.errors.length,
+            store.ordersProcessed,
+            store.errors
+          );
+        } catch (alertError) {
+          log.error('Failed to send store failure alert', alertError as Error, { store: store.storeCode });
+        }
       }
       
-      // Send summary alert if multiple stores failed
-      if (errorStores.length > 1) {
-        await sendWarningAlert(
-          'Multiple Store Sync Failures',
-          `${errorStores.length} out of ${summaries.length} stores failed during nightly sync.`,
-          [
-            { label: 'Total Stores', value: summaries.length },
-            { label: 'Failed Stores', value: errorStores.length },
-            { label: 'Successful Stores', value: summaries.length - errorStores.length },
-            { label: 'Total Errors', value: totalErrors },
-            { label: 'Total Orders Processed', value: totalOrders },
-          ]
-        );
-      }
-      
-      // If all stores failed, send critical alert
-      if (errorStores.length === summaries.length && totalOrders === 0) {
-        const { sendCriticalAlert } = await import('../monitoring/alerts.js');
-        await sendCriticalAlert(
-          'Complete Sync Failure',
-          'All store syncs failed. No orders were processed. Immediate attention required.',
-          [
-            { label: 'Total Stores', value: summaries.length },
-            { label: 'Failed Stores', value: errorStores.length },
-            { label: 'Total Errors', value: totalErrors },
-            { label: 'Sync Log ID', value: syncLogId || 'N/A' },
-          ]
-        );
+      // Send summary alert if multiple stores failed OR if any store failed
+      if (errorStores.length > 0) {
+        const alertTitle = errorStores.length === summaries.length 
+          ? 'Complete Sync Failure - All Stores Failed'
+          : errorStores.length > 1
+          ? 'Multiple Store Sync Failures'
+          : 'Store Sync Failure';
+        
+        const alertMessage = errorStores.length === summaries.length
+          ? `All ${summaries.length} stores failed during nightly sync. No orders were processed. Immediate attention required.`
+          : `${errorStores.length} out of ${summaries.length} stores failed during nightly sync.`;
+        
+        const alertSeverity = errorStores.length === summaries.length && totalOrders === 0 ? 'critical' : 'warning';
+        
+        try {
+          if (alertSeverity === 'critical') {
+            await sendCriticalAlert(
+              alertTitle,
+              alertMessage,
+              [
+                { label: 'Total Stores', value: summaries.length },
+                { label: 'Failed Stores', value: errorStores.length },
+                { label: 'Successful Stores', value: successfulStores.length },
+                { label: 'Total Errors', value: totalErrors },
+                { label: 'Total Orders Processed', value: totalOrders },
+                { label: 'Sync Log ID', value: syncLogId?.toString() || 'N/A' },
+              ],
+              syncLogId ? `https://app.revnitic.com/dashboard/sync-logs/${syncLogId}` : undefined
+            );
+          } else {
+            await sendWarningAlert(
+              alertTitle,
+              alertMessage,
+              [
+                { label: 'Total Stores', value: summaries.length },
+                { label: 'Failed Stores', value: errorStores.length },
+                { label: 'Successful Stores', value: successfulStores.length },
+                { label: 'Total Errors', value: totalErrors },
+                { label: 'Total Orders Processed', value: totalOrders },
+                { label: 'Sync Log ID', value: syncLogId?.toString() || 'N/A' },
+              ],
+              syncLogId ? `https://app.revnitic.com/dashboard/sync-logs/${syncLogId}` : undefined
+            );
+          }
+        } catch (alertError) {
+          log.error('Failed to send summary alert', alertError as Error);
+        }
       }
     }
     

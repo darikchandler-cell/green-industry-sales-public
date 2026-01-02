@@ -18,7 +18,7 @@ import { SyncError, DatabaseError } from '../utils/errors.js';
 import { retryWithBackoff, CircuitBreaker } from '../utils/errorRecovery.js';
 import { loadCredentialsFromDB } from '../utils/loadCredentialsFromDB.js';
 import type { Config, StoreWooConfig, StoreShopifyConfig, StoreAmazonConfig, StoreWalmartConfig } from '../config.js';
-import type { SyncSummary } from '../models.js';
+import type { SyncSummary, Order, OrderItem } from '../models.js';
 
 // Circuit breakers per platform to prevent cascading failures
 const circuitBreakers = new Map<string, CircuitBreaker>();
@@ -27,6 +27,47 @@ function getCircuitBreaker(platform: string): CircuitBreaker {
     circuitBreakers.set(platform, new CircuitBreaker(5, 60000, `${platform}-sync`));
   }
   return circuitBreakers.get(platform)!;
+}
+
+/**
+ * Calculate checkpoint date ensuring it's not ahead of latest order date
+ * This prevents missed orders by ensuring checkpoint is always <= latest order date
+ */
+function calculateCheckpointDate(
+  ordersProcessed: number,
+  latestDate: Date,
+  since: Date | null | undefined,
+  storeCode: string,
+  log: ReturnType<typeof logger.child>
+): Date {
+  let checkpointDate: Date;
+  
+  if (ordersProcessed > 0) {
+    // If we processed orders, use the latest order date
+    checkpointDate = latestDate;
+  } else if (since) {
+    // If we have a since date but no orders, use since date (don't advance)
+    checkpointDate = since;
+  } else {
+    // No orders and no since date - use current time but log a warning
+    checkpointDate = new Date();
+    log.warn('No orders found and no previous checkpoint, setting checkpoint to current time', {
+      store: storeCode,
+      checkpointDate: checkpointDate.toISOString(),
+    });
+  }
+  
+  // Validate checkpoint is not ahead of latest order (safety check)
+  if (ordersProcessed > 0 && checkpointDate > latestDate) {
+    log.warn('Checkpoint date is ahead of latest order date, adjusting to latest order date', {
+      store: storeCode,
+      checkpointDate: checkpointDate.toISOString(),
+      latestOrderDate: latestDate.toISOString(),
+    });
+    checkpointDate = latestDate;
+  }
+  
+  return checkpointDate;
 }
 
 async function syncWooStore(
@@ -41,11 +82,21 @@ async function syncWooStore(
     // Get or create store record
     let storeRecord = await getStoreByCode('woocommerce', store.code);
     if (!storeRecord) {
+      log.info('Store record not found, creating...', { code: store.code, name: store.name });
       const storeId = await upsertStore('woocommerce', store.code, store.name);
       storeRecord = await getStoreByCode('woocommerce', store.code);
       if (!storeRecord) {
         throw new DatabaseError('Failed to create store record');
       }
+      log.info('Store record created', { storeId, code: store.code });
+    } else if (storeRecord.name !== store.name) {
+      // Store exists but name doesn't match - log warning but continue
+      log.warn('Store name mismatch', {
+        storeId: storeRecord.id,
+        code: store.code,
+        credentialName: store.name,
+        storeName: storeRecord.name,
+      });
     }
     
     // Get last sync checkpoint
@@ -54,14 +105,23 @@ async function syncWooStore(
     
     log.info('Fetching orders', { since: since?.toISOString() });
     
-    // Fetch orders with circuit breaker and retry
-    const ordersData = await circuitBreaker.execute(() =>
-      retryWithBackoff(
-        () => fetchWooOrders(store, since, undefined),
-        { maxRetries: 3, baseDelay: 2000 },
-        { store: store.code, platform: 'woocommerce' }
-      )
-    );
+    // Fetch orders with circuit breaker and retry - wrap in try-catch to ensure checkpoint always updated
+    let ordersData: Array<{ order: Order; items: OrderItem[] }> = [];
+    let fetchError: Error | null = null;
+    
+    try {
+      ordersData = await circuitBreaker.execute(() =>
+        retryWithBackoff(
+          () => fetchWooOrders(store, since, undefined),
+          { maxRetries: 3, baseDelay: 2000 },
+          { store: store.code, platform: 'woocommerce' }
+        )
+      );
+    } catch (error) {
+      fetchError = error instanceof Error ? error : new Error(String(error));
+      log.error('Failed to fetch orders', fetchError, { store: store.code });
+      // Don't throw - we'll update checkpoint anyway to mark sync as attempted
+    }
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;
@@ -165,20 +225,60 @@ async function syncWooStore(
       }
     }
     
-    // Update checkpoint with retry - always update to advance checkpoint even if no orders found
-    // This prevents getting stuck on the same date when sync runs but finds 0 orders
-    const checkpointDate = ordersProcessed > 0 
-      ? latestDate 
-      : (since || new Date(Date.now() - 60000)); // Use current time (minus 1 min) if no orders and no since date
-    
-    await retryWithBackoff(
-      () => updateSyncCheckpoint(storeRecord.id, checkpointDate),
-      { maxRetries: 3, baseDelay: 1000 },
-      { storeId: storeRecord.id }
+    // ALWAYS update checkpoint, even if fetch failed or no orders found
+    // This ensures sync is always marked as "attempted" and checkpoint advances
+    const checkpointDate = calculateCheckpointDate(
+      ordersProcessed,
+      latestDate,
+      since,
+      store.code,
+      log
     );
     
+    let checkpointUpdated = false;
+    try {
+      await retryWithBackoff(
+        () => updateSyncCheckpoint(storeRecord.id, checkpointDate),
+        { maxRetries: 3, baseDelay: 1000 },
+        { storeId: storeRecord.id }
+      );
+      checkpointUpdated = true;
+      log.info('Checkpoint updated', { checkpointDate: checkpointDate.toISOString() });
+    } catch (checkpointError) {
+      log.error('Failed to update checkpoint (non-fatal)', checkpointError as Error, {
+        storeId: storeRecord.id,
+        checkpointDate: checkpointDate.toISOString(),
+      });
+      // Don't throw - sync was attempted, checkpoint update failure is non-fatal
+    }
+    
     const durationSeconds = (Date.now() - startTime) / 1000;
-    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length, durationSeconds });
+    
+    // Explicit logging for different scenarios
+    if (fetchError) {
+      log.warn('Sync completed with fetch error', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+        fetchError: fetchError.message,
+      });
+    } else if (ordersProcessed === 0) {
+      log.info('Sync completed successfully with 0 orders', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+        checkpointUpdated,
+      });
+    } else {
+      log.info('Sync completed', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+      });
+    }
     
     // Track metrics in CloudWatch
     try {
@@ -188,14 +288,17 @@ async function syncWooStore(
       // Ignore CloudWatch failures
     }
     
+    // Include fetch error in errors array if it occurred
+    const allErrors = fetchError ? [fetchError.message, ...errors] : errors;
+    
     return {
       storeCode: store.code,
       storeName: store.name,
       platform: 'woocommerce',
       ordersProcessed,
       itemsProcessed,
-      errors,
-      success: errors.length === 0,
+      errors: allErrors,
+      success: allErrors.length === 0 && checkpointUpdated,
     };
   } catch (error) {
     log.error('Store sync failed', error as Error);
@@ -229,21 +332,47 @@ async function syncShopifyStore(
   config: Config
 ): Promise<SyncSummary> {
   const log = logger.child({ store: store.code, platform: 'shopify' });
+  const startTime = Date.now();
   
   try {
     let storeRecord = await getStoreByCode('shopify', store.code);
     if (!storeRecord) {
+      log.info('Store record not found, creating...', { code: store.code, name: store.name });
       await upsertStore('shopify', store.code, store.name);
       storeRecord = await getStoreByCode('shopify', store.code);
       if (!storeRecord) {
         throw new DatabaseError('Failed to create store record');
       }
+      log.info('Store record created', { storeId: storeRecord.id, code: store.code });
+    } else if (storeRecord.name !== store.name) {
+      log.warn('Store name mismatch', {
+        storeId: storeRecord.id,
+        code: store.code,
+        credentialName: store.name,
+        storeName: storeRecord.name,
+      });
     }
     
     const lastSynced = await getSyncCheckpoint(storeRecord.id);
     const since = lastSynced || undefined;
     
-    const ordersData = await fetchShopifyOrders(store, since, undefined);
+    log.info('Fetching orders', { since: since?.toISOString() });
+    
+    // Fetch orders with retry - wrap in try-catch to ensure checkpoint always updated
+    let ordersData: Array<{ order: Order; items: OrderItem[] }> = [];
+    let fetchError: Error | null = null;
+    
+    try {
+      ordersData = await retryWithBackoff(
+        () => fetchShopifyOrders(store, since, undefined),
+        { maxRetries: 3, baseDelay: 2000 },
+        { store: store.code, platform: 'shopify' }
+      );
+    } catch (error) {
+      fetchError = error instanceof Error ? error : new Error(String(error));
+      log.error('Failed to fetch orders', fetchError, { store: store.code });
+      // Don't throw - we'll update checkpoint anyway to mark sync as attempted
+    }
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;
@@ -317,14 +446,63 @@ async function syncShopifyStore(
       }
     }
     
-    // Always update checkpoint to advance even if no orders found
-    const checkpointDate = ordersProcessed > 0 
-      ? latestDate 
-      : (since || new Date(Date.now() - 60000)); // Use current time (minus 1 min) if no orders and no since date
+    // ALWAYS update checkpoint, even if fetch failed or no orders found
+    // This ensures sync is always marked as "attempted" and checkpoint advances
+    const checkpointDate = calculateCheckpointDate(
+      ordersProcessed,
+      latestDate,
+      since,
+      store.code,
+      log
+    );
     
-    await updateSyncCheckpoint(storeRecord.id, checkpointDate);
+    let checkpointUpdated = false;
+    try {
+      await retryWithBackoff(
+        () => updateSyncCheckpoint(storeRecord.id, checkpointDate),
+        { maxRetries: 3, baseDelay: 1000 },
+        { storeId: storeRecord.id }
+      );
+      checkpointUpdated = true;
+      log.info('Checkpoint updated', { checkpointDate: checkpointDate.toISOString() });
+    } catch (checkpointError) {
+      log.error('Failed to update checkpoint (non-fatal)', checkpointError as Error, {
+        storeId: storeRecord.id,
+        checkpointDate: checkpointDate.toISOString(),
+      });
+      // Don't throw - sync was attempted, checkpoint update failure is non-fatal
+    }
     
-    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
+    const durationSeconds = (Date.now() - startTime) / 1000;
+    
+    // Explicit logging for different scenarios
+    if (fetchError) {
+      log.warn('Sync completed with fetch error', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+        fetchError: fetchError.message,
+      });
+    } else if (ordersProcessed === 0) {
+      log.info('Sync completed successfully with 0 orders', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+        checkpointUpdated,
+      });
+    } else {
+      log.info('Sync completed', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+      });
+    }
+    
+    // Include fetch error in errors array if it occurred
+    const allErrors = fetchError ? [fetchError.message, ...errors] : errors;
     
     return {
       storeCode: store.code,
@@ -332,8 +510,8 @@ async function syncShopifyStore(
       platform: 'shopify',
       ordersProcessed,
       itemsProcessed,
-      errors,
-      success: errors.length === 0,
+      errors: allErrors,
+      success: allErrors.length === 0 && checkpointUpdated,
     };
   } catch (error) {
     log.error('Store sync failed', error as Error);
@@ -350,21 +528,57 @@ async function syncAmazonStore(
   config: Config
 ): Promise<SyncSummary> {
   const log = logger.child({ store: store.code, platform: 'amazon' });
+  const startTime = Date.now();
   
   try {
     let storeRecord = await getStoreByCode('amazon', store.code);
     if (!storeRecord) {
+      log.info('Store record not found, creating...', { code: store.code, name: store.name });
       await upsertStore('amazon', store.code, store.name);
       storeRecord = await getStoreByCode('amazon', store.code);
       if (!storeRecord) {
         throw new DatabaseError('Failed to create store record');
       }
+      log.info('Store record created', { storeId: storeRecord.id, code: store.code });
+    } else if (storeRecord.name !== store.name) {
+      log.warn('Store name mismatch', {
+        storeId: storeRecord.id,
+        code: store.code,
+        credentialName: store.name,
+        storeName: storeRecord.name,
+      });
     }
     
     const lastSynced = await getSyncCheckpoint(storeRecord.id);
     const since = lastSynced || undefined;
     
-    const ordersData = await fetchAmazonOrders(store, since, undefined);
+    log.info('Fetching orders', { since: since?.toISOString() });
+    
+    // Fetch orders with retry - wrap in try-catch to ensure checkpoint always updated
+    let ordersData: Array<{ order: Order; items: OrderItem[] }> = [];
+    let fetchError: Error | null = null;
+    
+    try {
+      ordersData = await retryWithBackoff(
+        () => fetchAmazonOrders(store, since, undefined),
+        { maxRetries: 3, baseDelay: 2000 },
+        { store: store.code, platform: 'amazon' }
+      );
+    } catch (error) {
+      fetchError = error instanceof Error ? error : new Error(String(error));
+      
+      // Check if it's a 403 authentication error
+      if (fetchError.message.includes('403') || fetchError.message.includes('Unauthorized')) {
+        log.error('Amazon SP-API authentication failed (403)', fetchError, {
+          store: store.code,
+          error: 'This usually indicates invalid or expired credentials, missing IAM role, or insufficient permissions',
+        });
+      } else {
+        log.error('Failed to fetch orders', fetchError, { store: store.code });
+      }
+      
+      // Don't throw - we'll update checkpoint anyway to mark sync as attempted
+    }
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;
@@ -431,14 +645,71 @@ async function syncAmazonStore(
       }
     }
     
-    // Always update checkpoint to advance even if no orders found
-    const checkpointDate = ordersProcessed > 0 
-      ? latestDate 
-      : (since || new Date(Date.now() - 60000)); // Use current time (minus 1 min) if no orders and no since date
+    // ALWAYS update checkpoint, even if fetch failed or no orders found
+    // This ensures sync is always marked as "attempted" and checkpoint advances
+    const checkpointDate = calculateCheckpointDate(
+      ordersProcessed,
+      latestDate,
+      since,
+      store.code,
+      log
+    );
     
-    await updateSyncCheckpoint(storeRecord.id, checkpointDate);
+    let checkpointUpdated = false;
+    try {
+      await retryWithBackoff(
+        () => updateSyncCheckpoint(storeRecord.id, checkpointDate),
+        { maxRetries: 3, baseDelay: 1000 },
+        { storeId: storeRecord.id }
+      );
+      checkpointUpdated = true;
+      log.info('Checkpoint updated', { checkpointDate: checkpointDate.toISOString() });
+    } catch (checkpointError) {
+      log.error('Failed to update checkpoint (non-fatal)', checkpointError as Error, {
+        storeId: storeRecord.id,
+        checkpointDate: checkpointDate.toISOString(),
+      });
+      // Don't throw - sync was attempted, checkpoint update failure is non-fatal
+    }
     
-    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
+    const durationSeconds = (Date.now() - startTime) / 1000;
+    
+    // Explicit logging for different scenarios
+    if (fetchError) {
+      log.warn('Sync completed with fetch error', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+        fetchError: fetchError.message,
+      });
+    } else if (ordersProcessed === 0) {
+      log.info('Sync completed successfully with 0 orders', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+        checkpointUpdated,
+      });
+    } else {
+      log.info('Sync completed', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+      });
+    }
+    
+    // Include fetch error in errors array if it occurred
+    const allErrors = fetchError ? [fetchError.message, ...errors] : errors;
+    
+    // If it's a 403 error, provide more helpful error message
+    const enhancedErrors = allErrors.map(error => {
+      if (error.includes('403') || error.includes('Unauthorized')) {
+        return `${error} - This usually indicates invalid/expired Amazon SP-API credentials, missing IAM role, or insufficient permissions. Check credentials in dashboard.`;
+      }
+      return error;
+    });
     
     return {
       storeCode: store.code,
@@ -446,8 +717,8 @@ async function syncAmazonStore(
       platform: 'amazon',
       ordersProcessed,
       itemsProcessed,
-      errors,
-      success: errors.length === 0,
+      errors: enhancedErrors,
+      success: enhancedErrors.length === 0 && checkpointUpdated,
     };
   } catch (error) {
     log.error('Store sync failed', error as Error);
@@ -465,28 +736,49 @@ async function syncWalmartStore(
 ): Promise<SyncSummary> {
   const log = logger.child({ store: store.code, platform: 'walmart' });
   const circuitBreaker = getCircuitBreaker('walmart');
+  const startTime = Date.now();
   
   try {
     let storeRecord = await getStoreByCode('walmart', store.code);
     if (!storeRecord) {
+      log.info('Store record not found, creating...', { code: store.code, name: store.name });
       await upsertStore('walmart', store.code, store.name);
       storeRecord = await getStoreByCode('walmart', store.code);
       if (!storeRecord) {
         throw new DatabaseError('Failed to create store record');
       }
+      log.info('Store record created', { storeId: storeRecord.id, code: store.code });
+    } else if (storeRecord.name !== store.name) {
+      log.warn('Store name mismatch', {
+        storeId: storeRecord.id,
+        code: store.code,
+        credentialName: store.name,
+        storeName: storeRecord.name,
+      });
     }
     
     const lastSynced = await getSyncCheckpoint(storeRecord.id);
     const since = lastSynced || undefined;
     
-    // Use circuit breaker and retry for API calls
-    const ordersData = await circuitBreaker.execute(() =>
-      retryWithBackoff(
-        () => fetchWalmartOrders(store, since, undefined),
-        { maxRetries: 3, baseDelay: 2000 },
-        { store: store.code, platform: 'walmart' }
-      )
-    );
+    log.info('Fetching orders', { since: since?.toISOString() });
+    
+    // Fetch orders with circuit breaker and retry - wrap in try-catch to ensure checkpoint always updated
+    let ordersData: Array<{ order: Order; items: OrderItem[] }> = [];
+    let fetchError: Error | null = null;
+    
+    try {
+      ordersData = await circuitBreaker.execute(() =>
+        retryWithBackoff(
+          () => fetchWalmartOrders(store, since, undefined),
+          { maxRetries: 3, baseDelay: 2000 },
+          { store: store.code, platform: 'walmart' }
+        )
+      );
+    } catch (error) {
+      fetchError = error instanceof Error ? error : new Error(String(error));
+      log.error('Failed to fetch orders', fetchError, { store: store.code });
+      // Don't throw - we'll update checkpoint anyway to mark sync as attempted
+    }
     
     let ordersProcessed = 0;
     let itemsProcessed = 0;
@@ -553,14 +845,63 @@ async function syncWalmartStore(
       }
     }
     
-    // Always update checkpoint to advance even if no orders found
-    const checkpointDate = ordersProcessed > 0 
-      ? latestDate 
-      : (since || new Date(Date.now() - 60000)); // Use current time (minus 1 min) if no orders and no since date
+    // ALWAYS update checkpoint, even if fetch failed or no orders found
+    // This ensures sync is always marked as "attempted" and checkpoint advances
+    const checkpointDate = calculateCheckpointDate(
+      ordersProcessed,
+      latestDate,
+      since,
+      store.code,
+      log
+    );
     
-    await updateSyncCheckpoint(storeRecord.id, checkpointDate);
+    let checkpointUpdated = false;
+    try {
+      await retryWithBackoff(
+        () => updateSyncCheckpoint(storeRecord.id, checkpointDate),
+        { maxRetries: 3, baseDelay: 1000 },
+        { storeId: storeRecord.id }
+      );
+      checkpointUpdated = true;
+      log.info('Checkpoint updated', { checkpointDate: checkpointDate.toISOString() });
+    } catch (checkpointError) {
+      log.error('Failed to update checkpoint (non-fatal)', checkpointError as Error, {
+        storeId: storeRecord.id,
+        checkpointDate: checkpointDate.toISOString(),
+      });
+      // Don't throw - sync was attempted, checkpoint update failure is non-fatal
+    }
     
-    log.info('Sync completed', { ordersProcessed, itemsProcessed, errors: errors.length });
+    const durationSeconds = (Date.now() - startTime) / 1000;
+    
+    // Explicit logging for different scenarios
+    if (fetchError) {
+      log.warn('Sync completed with fetch error', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+        fetchError: fetchError.message,
+      });
+    } else if (ordersProcessed === 0) {
+      log.info('Sync completed successfully with 0 orders', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+        checkpointUpdated,
+      });
+    } else {
+      log.info('Sync completed', {
+        ordersProcessed,
+        itemsProcessed,
+        errors: errors.length,
+        durationSeconds,
+      });
+    }
+    
+    // Include fetch error in errors array if it occurred
+    const allErrors = fetchError ? [fetchError.message, ...errors] : errors;
     
     return {
       storeCode: store.code,
@@ -568,8 +909,8 @@ async function syncWalmartStore(
       platform: 'walmart',
       ordersProcessed,
       itemsProcessed,
-      errors,
-      success: errors.length === 0,
+      errors: allErrors,
+      success: allErrors.length === 0 && checkpointUpdated,
     };
   } catch (error) {
     log.error('Store sync failed', error as Error);
@@ -622,76 +963,120 @@ export async function syncAllStores(config: Config, useDatabaseCredentials: bool
     walmartStores = config.walmartStores;
   }
   
-  // Sync WooCommerce stores
+  /**
+   * Retry wrapper for individual store syncs
+   * Skips retry for authentication errors (403, 401) as they won't resolve with retries
+   */
+  async function syncStoreWithRetry<T extends SyncSummary>(
+    store: { code: string; name: string },
+    platform: string,
+    syncFn: () => Promise<T>,
+    maxRetries: number = 2
+  ): Promise<SyncSummary> {
+    let lastError: Error | null = null;
+    
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      try {
+        logger.info(`Syncing ${platform} store: ${store.code} (attempt ${attempt}/${maxRetries})`);
+        const result = await syncFn();
+        
+        // If sync succeeded but has authentication errors, don't retry
+        if (result.errors.some(e => e.includes('403') || e.includes('401') || e.includes('Unauthorized'))) {
+          logger.warn(`Store sync has authentication errors, skipping retries`, {
+            store: store.code,
+            platform,
+            errors: result.errors,
+          });
+          return result;
+        }
+        
+        return result;
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error(String(error));
+        
+        // Don't retry authentication errors
+        if (lastError.message.includes('403') || lastError.message.includes('401') || lastError.message.includes('Unauthorized')) {
+          logger.error(`Store sync failed with authentication error, not retrying`, lastError, {
+            store: store.code,
+            platform,
+          });
+          break;
+        }
+        
+        logger.warn(`Store sync failed (attempt ${attempt}/${maxRetries})`, {
+          store: store.code,
+          platform,
+          error: lastError.message,
+          willRetry: attempt < maxRetries,
+        });
+        
+        if (attempt < maxRetries) {
+          // Exponential backoff: 5s, 10s
+          const delay = 5000 * attempt;
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
+    }
+    
+    // All retries exhausted
+    logger.error(`Store sync failed after ${maxRetries} attempts`, lastError as Error, {
+      store: store.code,
+      platform,
+    });
+    
+    return {
+      storeCode: store.code,
+      storeName: store.name,
+      platform: platform as 'woocommerce' | 'shopify' | 'amazon' | 'walmart',
+      ordersProcessed: 0,
+      itemsProcessed: 0,
+      errors: [lastError?.message || 'Unknown error'],
+      success: false,
+    };
+  }
+  
+  // Sync WooCommerce stores with retry
   for (const store of wooStores) {
-    try {
-      const summary = await syncWooStore(store, config);
-      summaries.push(summary);
-    } catch (error) {
-      summaries.push({
-        storeCode: store.code,
-        storeName: store.name,
-        platform: 'woocommerce',
-        ordersProcessed: 0,
-        itemsProcessed: 0,
-        errors: [error instanceof Error ? error.message : 'Unknown error'],
-        success: false,
-      });
-    }
+    const summary = await syncStoreWithRetry(
+      store,
+      'woocommerce',
+      () => syncWooStore(store, config),
+      2
+    );
+    summaries.push(summary);
   }
   
-  // Sync Shopify stores
+  // Sync Shopify stores with retry
   for (const store of shopifyStores) {
-    try {
-      const summary = await syncShopifyStore(store, config);
-      summaries.push(summary);
-    } catch (error) {
-      summaries.push({
-        storeCode: store.code,
-        storeName: store.name,
-        platform: 'shopify',
-        ordersProcessed: 0,
-        itemsProcessed: 0,
-        errors: [error instanceof Error ? error.message : 'Unknown error'],
-        success: false,
-      });
-    }
+    const summary = await syncStoreWithRetry(
+      store,
+      'shopify',
+      () => syncShopifyStore(store, config),
+      2
+    );
+    summaries.push(summary);
   }
   
-  // Sync Amazon stores
+  // Sync Amazon stores with retry
   for (const store of amazonStores) {
-    try {
-      const summary = await syncAmazonStore(store, config);
-      summaries.push(summary);
-    } catch (error) {
-      summaries.push({
-        storeCode: store.code,
-        storeName: store.name,
-        platform: 'amazon',
-        ordersProcessed: 0,
-        itemsProcessed: 0,
-        errors: [error instanceof Error ? error.message : 'Unknown error'],
-        success: false,
-      });
-    }
+    const summary = await syncStoreWithRetry(
+      store,
+      'amazon',
+      () => syncAmazonStore(store, config),
+      2
+    );
+    summaries.push(summary);
   }
   
-  // Sync Walmart stores
+  // Sync Walmart stores with retry
   for (const store of walmartStores) {
-    try {
-      const summary = await syncWalmartStore(store, config);
-      summaries.push(summary);
-    } catch (error) {
-      summaries.push({
-        storeCode: store.code,
-        storeName: store.name,
-        platform: 'walmart',
-        ordersProcessed: 0,
-        itemsProcessed: 0,
-        errors: [error instanceof Error ? error.message : 'Unknown error'],
-        success: false,
-      });
-    }
+    const summary = await syncStoreWithRetry(
+      store,
+      'walmart',
+      () => syncWalmartStore(store, config),
+      2
+    );
+    summaries.push(summary);
   }
   
   return summaries;

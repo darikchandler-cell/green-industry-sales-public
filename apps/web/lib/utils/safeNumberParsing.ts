@@ -53,3 +53,8 @@ export function safeParseInt(value: unknown, fallback: number = 0, radix: number
   return isNaN(parsed) ? fallback : parsed;
 }
 
+
+
+
+
+

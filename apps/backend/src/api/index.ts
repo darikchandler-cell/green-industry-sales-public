@@ -20,6 +20,7 @@ import { loadConfig } from '../config.js';
 import { initDatabase } from '../db.js';
 import { logger } from '../utils/logger.js';
 import { APIError } from '../utils/errors.js';
+import { reportBug, createBugReport } from '../utils/bugReporter.js';
 import metricsRoutes from './routes/metrics.js';
 import skuRoutes from './routes/sku.js';
 import ordersRoutes from './routes/orders.js';
@@ -135,6 +136,24 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
   }).catch(() => {
     // Ignore
   });
+  
+  // Auto-report bugs (async, don't await - fire and forget)
+  // Only report non-authentication errors to avoid spam
+  if (!(err instanceof APIError && err.statusCode === 401)) {
+    const bugReport = createBugReport(err, {
+      path: req.path,
+      method: req.method,
+      userAgent: req.headers['user-agent'],
+      ip: req.ip || req.headers['x-forwarded-for'] as string || req.socket.remoteAddress,
+      requestBody: req.body && Object.keys(req.body).length > 0 ? req.body : undefined,
+      queryParams: req.query && Object.keys(req.query).length > 0 ? req.query : undefined,
+    });
+    
+    // Report bug asynchronously (don't block response)
+    reportBug(bugReport).catch((reportError) => {
+      logger.error('Failed to report bug', reportError as Error);
+    });
+  }
   
   if (err instanceof APIError) {
     return res.status(err.statusCode).json({

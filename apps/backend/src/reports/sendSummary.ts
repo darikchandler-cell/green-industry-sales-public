@@ -54,12 +54,39 @@ async function sendWeeklyReport(): Promise<void> {
   const dateRange = priorWeek();
   const comparisonRange = priorWeekComparison();
   
+  log.info('Weekly report date ranges', {
+    from: dateRange.from.toISOString(),
+    to: dateRange.to.toISOString(),
+    comparisonFrom: comparisonRange.from.toISOString(),
+    comparisonTo: comparisonRange.to.toISOString(),
+  });
+  
   const report = await getPeriodReport(
     'Weekly',
     dateRange,
     comparisonRange,
     true // Include tax report
   );
+  
+  log.info('Weekly report metrics', {
+    revenue: report.metrics.totalRevenue,
+    orders: report.metrics.orderCount,
+    unitsSold: report.metrics.unitsSold,
+    margin: report.metrics.marginDollars,
+    marginPercent: report.metrics.marginPercent,
+    topSKUsCount: report.topSkus.length,
+    topSKUs: report.topSkus.slice(0, 5).map(sku => ({
+      sku: sku.normalizedSku,
+      unitsSold: sku.unitsSold,
+      revenue: sku.revenue,
+    })),
+    comparison: report.comparison ? {
+      revenueChange: report.comparison.change.revenue,
+      revenuePercent: report.comparison.change.revenuePercent,
+      marginChange: report.comparison.change.margin,
+      marginPercent: report.comparison.change.marginPercent,
+    } : null,
+  });
   
   const { html, text } = await buildSummaryEmail(report);
   
@@ -84,12 +111,34 @@ async function sendMonthlyReport(): Promise<void> {
   const dateRange = priorMonth();
   const comparisonRange = priorMonthComparison();
   
+  log.info('Monthly report date ranges', {
+    from: dateRange.from.toISOString(),
+    to: dateRange.to.toISOString(),
+    comparisonFrom: comparisonRange.from.toISOString(),
+    comparisonTo: comparisonRange.to.toISOString(),
+  });
+  
   const report = await getPeriodReport(
     'Monthly',
     dateRange,
     comparisonRange,
     true // Include tax report
   );
+  
+  log.info('Monthly report metrics', {
+    revenue: report.metrics.totalRevenue,
+    orders: report.metrics.orderCount,
+    unitsSold: report.metrics.unitsSold,
+    margin: report.metrics.marginDollars,
+    marginPercent: report.metrics.marginPercent,
+    topSKUsCount: report.topSkus.length,
+    comparison: report.comparison ? {
+      revenueChange: report.comparison.change.revenue,
+      revenuePercent: report.comparison.change.revenuePercent,
+      marginChange: report.comparison.change.margin,
+      marginPercent: report.comparison.change.marginPercent,
+    } : null,
+  });
   
   const { html, text } = await buildSummaryEmail(report);
   
@@ -144,12 +193,33 @@ async function sendYearlyReport(): Promise<void> {
   const dateRange = priorYear();
   const comparisonRange = priorYearComparison();
   
+  log.info('Yearly report date ranges', {
+    from: dateRange.from.toISOString(),
+    to: dateRange.to.toISOString(),
+    comparisonFrom: comparisonRange.from.toISOString(),
+    comparisonTo: comparisonRange.to.toISOString(),
+  });
+  
   const report = await getPeriodReport(
     'Yearly',
     dateRange,
     comparisonRange,
     true // Include tax report
   );
+  
+  log.info('Yearly report metrics', {
+    revenue: report.metrics.totalRevenue,
+    orders: report.metrics.orderCount,
+    unitsSold: report.metrics.unitsSold,
+    margin: report.metrics.marginDollars,
+    marginPercent: report.metrics.marginPercent,
+    comparison: report.comparison ? {
+      revenueChange: report.comparison.change.revenue,
+      revenuePercent: report.comparison.change.revenuePercent,
+      marginChange: report.comparison.change.margin,
+      marginPercent: report.comparison.change.marginPercent,
+    } : null,
+  });
   
   const { html, text } = await buildSummaryEmail(report);
   
@@ -174,12 +244,44 @@ async function sendDailyReport(): Promise<void> {
   const dateRange = yesterday();
   const comparisonRange = yesterdayComparison();
   
+  log.info('Daily report date ranges', {
+    from: dateRange.from.toISOString(),
+    to: dateRange.to.toISOString(),
+    comparisonFrom: comparisonRange.from.toISOString(),
+    comparisonTo: comparisonRange.to.toISOString(),
+  });
+  
   const report = await getPeriodReport(
     'Daily',
     dateRange,
     comparisonRange,
     false // Don't include tax report for daily (too granular)
   );
+  
+  log.info('Daily report metrics', {
+    revenue: report.metrics.totalRevenue,
+    orders: report.metrics.orderCount,
+    unitsSold: report.metrics.unitsSold,
+    margin: report.metrics.marginDollars,
+    marginPercent: report.metrics.marginPercent,
+    topSKUsCount: report.topSkus.length,
+    topSKUs: report.topSkus.slice(0, 5).map(sku => ({
+      sku: sku.normalizedSku,
+      unitsSold: sku.unitsSold,
+      revenue: sku.revenue,
+    })),
+    comparison: report.comparison ? {
+      revenueChange: report.comparison.change.revenue,
+      revenuePercent: report.comparison.change.revenuePercent,
+      marginChange: report.comparison.change.margin,
+      marginPercent: report.comparison.change.marginPercent,
+    } : null,
+    edgeCases: {
+      negativeMarginWithNoRevenue: report.metrics.marginDollars < 0 && report.metrics.totalRevenue === 0,
+      zeroRevenue: report.metrics.totalRevenue === 0,
+      zeroOrders: report.metrics.orderCount === 0,
+    },
+  });
   
   const { html, text } = await buildSummaryEmail(report);
   
@@ -211,6 +313,14 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     
     const now = new Date();
     const reports: string[] = [];
+    
+    log.info('Determining which reports to send', {
+      currentDate: now.toISOString(),
+      isSunday: isSunday(now),
+      isFirstOfMonth: isFirstOfMonth(now),
+      isFirstDayOfQuarter: isFirstDayOfQuarter(now),
+      isJanuaryFirst: isJanuaryFirst(now),
+    });
     
     // Determine which reports to send based on current date
     // All reports are sent at 8 AM PST (4 PM UTC), so we check the day

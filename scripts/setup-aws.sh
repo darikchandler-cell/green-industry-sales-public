@@ -145,6 +145,17 @@ aws events put-rule \
   --description "Weekly resilient historical backfill for $PROJECT_NAME - runs Sunday at 3 AM UTC (Saturday 7 PM PST), syncs last month of orders for stores that need it" \
   --region "$REGION" || echo "Rule may already exist"
 
+# Create EventBridge rule for daily health check (runs at 4 AM UTC, after sync completes)
+HEALTH_RULE_NAME="${PROJECT_NAME}-health-check"
+echo "Creating EventBridge rule: $HEALTH_RULE_NAME"
+
+aws events put-rule \
+  --name "$HEALTH_RULE_NAME" \
+  --schedule-expression "cron(0 4 * * ? *)" \
+  --state ENABLED \
+  --description "Daily sync health check for $PROJECT_NAME - runs at 4 AM UTC (after sync at 2 AM), verifies sync ran and alerts on issues" \
+  --region "$REGION" || echo "Rule may already exist"
+
 echo ""
 echo "=========================================="
 echo "AWS Resources Setup Complete!"
@@ -157,6 +168,7 @@ echo "  - IAM Policy: $POLICY_NAME"
 echo "  - EventBridge Rule (nightly sync): $RULE_NAME"
 echo "  - EventBridge Rule (daily summary): $SUMMARY_RULE_NAME"
 echo "  - EventBridge Rule (view refresh): $REFRESH_RULE_NAME"
+echo "  - EventBridge Rule (health check): $HEALTH_RULE_NAME"
 echo ""
 echo "Next steps:"
 echo "1. Deploy Lambda functions (see README for deployment instructions)"

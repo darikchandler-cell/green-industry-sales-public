@@ -211,11 +211,10 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     // Calculate date range duration in days
     const daysDiff = Math.ceil((dateRange.to.getTime() - dateRange.from.getTime()) / (1000 * 60 * 60 * 24));
     
-    // For daily reports (1 day), only allocate infrastructure costs if there are orders
-    // This prevents showing negative margins on days with no revenue
-    // For longer periods (weekly/monthly), allocate costs proportionally
-    if (daysDiff === 1 && totalRevenue === 0 && orderCount === 0) {
-      // Daily report with no orders: don't allocate infrastructure or monthly costs
+    // Only allocate infrastructure and monthly operational costs if there are orders/revenue
+    // This prevents showing negative margins on periods with no revenue
+    if (totalRevenue === 0 && orderCount === 0) {
+      // No orders or revenue: don't allocate infrastructure or monthly costs
       infrastructureCosts = 0;
       monthlyOperationalCosts = 0;
     } else if (daysDiff === 1) {
@@ -288,8 +287,10 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
  * Get top SKUs for a date range
  */
 export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Promise<TopSKU[]> {
-  const from = dateRange.from.toISOString().split('T')[0];
-  const to = dateRange.to.toISOString().split('T')[0];
+  // Use full timestamps to avoid timezone issues when comparing with placed_at (timestamp)
+  // Convert to ISO strings for PostgreSQL
+  const from = dateRange.from.toISOString();
+  const to = dateRange.to.toISOString();
   
   const result = await query<{
     normalized_sku: string;
@@ -313,9 +314,11 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
     LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
     WHERE o.placed_at >= $1::timestamp
       AND o.placed_at <= $2::timestamp
-      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+      AND oi.normalized_sku IS NOT NULL
+      AND oi.normalized_sku != ''
     GROUP BY oi.normalized_sku
-    ORDER BY revenue DESC
+    ORDER BY units_sold DESC
     LIMIT $3`,
     [from, to, limit]
   );
@@ -344,8 +347,10 @@ export async function getTopSKUs(dateRange: DateRange, limit: number = 10): Prom
  * Get top stores for a date range
  */
 export async function getTopStores(dateRange: DateRange, limit: number = 10): Promise<TopStore[]> {
-  const from = dateRange.from.toISOString().split('T')[0];
-  const to = dateRange.to.toISOString().split('T')[0];
+  // Use full timestamps to avoid timezone issues when comparing with placed_at (timestamp)
+  // Convert to ISO strings for PostgreSQL
+  const from = dateRange.from.toISOString();
+  const to = dateRange.to.toISOString();
   
   const result = await query<{
     store_code: string;
@@ -363,8 +368,9 @@ export async function getTopStores(dateRange: DateRange, limit: number = 10): Pr
     JOIN order_items oi ON oi.order_id = o.id
     WHERE o.placed_at >= $1::timestamp
       AND o.placed_at <= $2::timestamp
-      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled')
+      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
     GROUP BY s.id, s.code, s.name
+    HAVING SUM(oi.line_total) > 0
     ORDER BY revenue DESC
     LIMIT $3`,
     [from, to, limit]
@@ -380,27 +386,49 @@ export async function getTopStores(dateRange: DateRange, limit: number = 10): Pr
 
 /**
  * Calculate comparison metrics between two periods
+ * Handles edge cases: zero values, negative margins, etc.
  */
 export function calculateComparison(
   current: SalesMetrics,
   prior: SalesMetrics
 ): ComparisonMetrics['change'] {
+  // Revenue comparison (always >= 0)
   const revenueChange = current.revenue - prior.revenue;
   const revenuePercent = prior.revenue > 0 
     ? (revenueChange / prior.revenue) * 100 
     : (current.revenue > 0 ? 100 : 0);
   
-  // Use marginDollars for comparison (includes all costs: platform fees, payment processing, etc.)
+  // Margin comparison (can be negative, needs special handling)
   const marginChange = current.marginDollars - prior.marginDollars;
-  const marginPercent = prior.marginDollars > 0
-    ? (marginChange / prior.marginDollars) * 100
-    : (current.marginDollars > 0 ? 100 : 0);
+  let marginPercent: number;
+  if (prior.marginDollars === 0) {
+    // Prior period had zero margin
+    if (current.marginDollars > 0) {
+      marginPercent = 100; // Improvement from zero
+    } else if (current.marginDollars < 0) {
+      marginPercent = -100; // Decline from zero
+    } else {
+      marginPercent = 0; // Both zero
+    }
+  } else if (prior.marginDollars < 0 && current.marginDollars > 0) {
+    // Prior was negative, current is positive - can't calculate meaningful %
+    // Show 0% and let the dollar change speak for itself
+    marginPercent = 0;
+  } else if (prior.marginDollars < 0 && current.marginDollars < 0) {
+    // Both negative - calculate % change (will be positive if improving, negative if worsening)
+    marginPercent = (marginChange / Math.abs(prior.marginDollars)) * 100;
+  } else {
+    // Normal case: prior > 0
+    marginPercent = (marginChange / prior.marginDollars) * 100;
+  }
   
+  // Units sold comparison (always >= 0)
   const unitsSoldChange = current.unitsSold - prior.unitsSold;
   const unitsSoldPercent = prior.unitsSold > 0
     ? (unitsSoldChange / prior.unitsSold) * 100
     : (current.unitsSold > 0 ? 100 : 0);
   
+  // Order count comparison (always >= 0)
   const orderCountChange = current.orderCount - prior.orderCount;
   const orderCountPercent = prior.orderCount > 0
     ? (orderCountChange / prior.orderCount) * 100
