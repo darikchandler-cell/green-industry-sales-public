@@ -26,25 +26,22 @@ export interface AlertData {
 export function buildAlertEmail(alert: AlertData): { html: string; text: string } {
   const severityColors = {
     critical: {
-      bg: '#dc2626',
-      border: '#ef4444',
-      text: '#fca5a5',
-      icon: '',
-      headerGradient: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', // Green gradient for all
+      headerBg: '#2c3e50', // Dark blue-gray header
+      border: '#cc0000', // Red border for critical
+      accent: '#cc0000', // Red accent
+      icon: '🔴',
     },
     warning: {
-      bg: '#f59e0b',
-      border: '#fbbf24',
-      text: '#fcd34d',
-      icon: '',
-      headerGradient: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', // Green gradient for all
+      headerBg: '#2c3e50', // Dark blue-gray header
+      border: '#ff9900', // Orange border for warning
+      accent: '#ff9900', // Orange accent
+      icon: '⚠️',
     },
     info: {
-      bg: '#3b82f6',
-      border: '#60a5fa',
-      text: '#93c5fd',
-      icon: '',
-      headerGradient: 'linear-gradient(135deg, #22c55e 0%, #16a34a 100%)', // Green gradient for all
+      headerBg: '#2c3e50', // Dark blue-gray header
+      border: '#0066cc', // Blue border for info
+      accent: '#0066cc', // Blue accent
+      icon: 'ℹ️',
     },
   };
 
@@ -57,31 +54,29 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
 
   const detailsSection = alert.details && alert.details.length > 0 ? `
     <tr>
-      <td style="padding: 0 40px 32px 40px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 32px;">
+      <td style="padding: 0 30px 24px 30px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #dddddd; background-color: #ffffff;">
           <tr>
-            <td>
-              <h2 style="margin: 0 0 20px 0; font-size: 18px; font-weight: 700; color: #f1f5f9; letter-spacing: -0.3px;">Details</h2>
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse;">
-                ${alert.details.map(detail => `
+            <td style="padding: 20px; background-color: #f8f9fa; border-bottom: 1px solid #dddddd;">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #2c3e50; font-family: Arial, Helvetica, sans-serif;">Details</h2>
+            </td>
+          </tr>
+          ${alert.details.map((detail, index) => `
+          <tr>
+            <td style="padding: 16px 20px; ${index < alert.details!.length - 1 ? 'border-bottom: 1px solid #eeeeee;' : ''}">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td style="padding: 12px 0; border-bottom: 1px solid #334155;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td width="30%" style="padding-right: 16px; vertical-align: top;">
-                          <div style="font-size: 12px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.5px;">${detail.label}</div>
-                        </td>
-                        <td width="70%" style="vertical-align: top;">
-                          <div style="font-size: 14px; color: #f1f5f9; word-break: break-word;">${detail.value}</div>
-                        </td>
-                      </tr>
-                    </table>
+                  <td width="30%" style="padding-right: 16px; vertical-align: top;">
+                    <div style="font-size: 12px; font-weight: 600; color: #666666; text-transform: uppercase; letter-spacing: 0.5px; font-family: Arial, Helvetica, sans-serif;">${detail.label}</div>
+                  </td>
+                  <td width="70%" style="vertical-align: top;">
+                    <div style="font-size: 14px; color: #2c3e50; word-break: break-word; font-family: Arial, Helvetica, sans-serif;">${detail.value}</div>
                   </td>
                 </tr>
-                `).join('')}
               </table>
             </td>
           </tr>
+          `).join('')}
         </table>
       </td>
     </tr>
@@ -89,8 +84,8 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
 
   const actionButton = alert.actionUrl && alert.actionText ? `
     <tr>
-      <td style="padding: 0 40px 32px 40px; text-align: center;">
-        <a href="${alert.actionUrl}" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 14px; font-weight: 600; padding: 12px 24px; background-color: #3b82f6; border-radius: 8px; border: 1px solid #2563eb;">
+      <td style="padding: 0 30px 24px 30px; text-align: center;">
+        <a href="${alert.actionUrl}" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 14px; font-weight: 600; padding: 12px 24px; background-color: ${colors.accent}; border: 1px solid ${colors.border}; font-family: Arial, Helvetica, sans-serif;">
           ${alert.actionText}
         </a>
       </td>
@@ -99,16 +94,20 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
 
   const storeUrlsFooter = alert.stores && alert.stores.length > 0 && alert.stores.some(s => s.url) ? `
     <tr>
-      <td style="padding: 0 40px 32px 40px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 24px;">
+      <td style="padding: 0 30px 24px 30px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #dddddd; background-color: #ffffff;">
           <tr>
-            <td>
-              <h3 style="margin: 0 0 16px 0; font-size: 16px; font-weight: 600; color: #f1f5f9;">Store Sources</h3>
-              ${alert.stores.filter(s => s.url).map(store => {
+            <td style="padding: 20px; background-color: #f8f9fa; border-bottom: 1px solid #dddddd;">
+              <h3 style="margin: 0; font-size: 16px; font-weight: 600; color: #2c3e50; font-family: Arial, Helvetica, sans-serif;">Store Sources</h3>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding: 16px 20px;">
+              ${alert.stores.filter(s => s.url).map((store, index) => {
                 const displayName = `${store.name} (${store.platform})`;
                 return `
-                  <div style="margin-bottom: 8px;">
-                    <a href="${store.url}" style="color: #60a5fa; text-decoration: none; font-size: 14px;">${displayName}</a>
+                  <div style="margin-bottom: ${index < alert.stores!.filter(s => s.url).length - 1 ? '12px' : '0'};">
+                    <a href="${store.url}" style="color: #0066cc; text-decoration: none; font-size: 14px; font-family: Arial, Helvetica, sans-serif;">${displayName}</a>
                   </div>
                 `;
               }).join('')}
@@ -135,54 +134,38 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
         max-width: 100% !important;
       }
       .email-padding {
-        padding: 24px 20px !important;
+        padding: 20px 15px !important;
       }
       .header-padding {
-        padding: 32px 24px !important;
-      }
-      .header-title {
-        font-size: 28px !important;
-        line-height: 1.2 !important;
-      }
-      .header-link {
-        display: block !important;
-        margin-top: 16px !important;
-        text-align: left !important;
-        width: 100% !important;
-      }
-      .header-link-cell {
-        width: 100% !important;
-        display: block !important;
-        text-align: left !important;
-        padding-top: 16px !important;
+        padding: 24px 20px !important;
       }
     }
   </style>
 </head>
-<body style="margin: 0; padding: 0; background-color: #ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;">
+<body style="margin: 0; padding: 0; background-color: #f5f5f5; font-family: Arial, Helvetica, sans-serif;">
   <!-- Wrapper Table -->
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #ffffff; padding: 40px 0;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #f5f5f5; padding: 20px 0;">
     <tr>
       <td align="center">
         <!-- Main Container -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-container" style="max-width: 680px; margin: 0 auto; background-color: #1e293b; border-radius: 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-container" style="max-width: 700px; margin: 0 auto; background-color: #ffffff; border: 1px solid #dddddd;">
           
           <!-- Header -->
           <tr>
-            <td class="header-padding" style="background: ${colors.headerGradient}; padding: 48px 40px; border-radius: 12px 12px 0 0;">
+            <td class="header-padding" style="background-color: ${colors.headerBg}; padding: 30px; border-bottom: 3px solid ${colors.border};">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td width="70%" style="vertical-align: middle;">
-                    <h1 class="header-title" style="margin: 0 0 8px 0; font-size: 36px; font-weight: 700; color: #ffffff; letter-spacing: -0.5px; line-height: 1.1;">
-                      ${alert.title}
+                  <td>
+                    <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #ffffff; font-family: Arial, Helvetica, sans-serif;">
+                      ${colors.icon} ${alert.title}
                     </h1>
-                    <p style="margin: 0; font-size: 16px; color: #ffffff; font-weight: 400;">
+                    <p style="margin: 0; font-size: 14px; color: #ffffff; font-family: Arial, Helvetica, sans-serif;">
                       System Alert
                     </p>
                   </td>
-                  <td width="30%" class="header-link-cell" style="text-align: right; vertical-align: middle;">
-                    <a href="https://beta.revnitic.com" class="header-link" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 14px; font-weight: 600; padding: 12px 20px; background-color: rgba(255, 255, 255, 0.2); border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.3); transition: background-color 0.2s;">
-                      <span style="display: inline-block; vertical-align: middle;">View App</span>
+                  <td align="right" style="vertical-align: middle;">
+                    <a href="https://beta.revnitic.com" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 13px; font-weight: 600; padding: 8px 16px; background-color: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); font-family: Arial, Helvetica, sans-serif;">
+                      View App
                     </a>
                   </td>
                 </tr>
@@ -190,22 +173,12 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
             </td>
           </tr>
 
-          <!-- Alert Banner -->
+          <!-- Alert Message -->
           <tr>
-            <td style="padding: 40px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #0f172a; border: 2px solid ${colors.border}; border-radius: 12px; padding: 32px;">
-                <tr>
-                  <td style="text-align: center;">
-                    <div style="font-size: 48px; margin-bottom: 16px;">${colors.icon}</div>
-                    <h2 style="margin: 0 0 16px 0; font-size: 24px; font-weight: 700; color: #ffffff; letter-spacing: -0.3px;">
-                      ${alert.title}
-                    </h2>
-                    <p style="margin: 0; font-size: 16px; color: ${colors.text}; line-height: 1.6;">
-                      ${alert.message}
-                    </p>
-                  </td>
-                </tr>
-              </table>
+            <td style="padding: 30px;">
+              <p style="margin: 0 0 20px 0; font-size: 16px; color: #2c3e50; line-height: 1.6; font-family: Arial, Helvetica, sans-serif;">
+                ${alert.message}
+              </p>
             </td>
           </tr>
 
@@ -217,23 +190,17 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
 
           <!-- Timestamp -->
           <tr>
-            <td style="padding: 0 40px 32px 40px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="border-top: 1px solid #334155; padding-top: 24px; text-align: center;">
-                    <p style="margin: 0; font-size: 13px; color: #94a3b8;">
-                      Alert generated: ${timestamp} UTC
-                    </p>
-                  </td>
-                </tr>
-              </table>
+            <td style="padding: 20px 30px; border-top: 1px solid #eeeeee;">
+              <p style="margin: 0; font-size: 12px; color: #666666; text-align: center; font-family: Arial, Helvetica, sans-serif;">
+                Alert generated: ${timestamp} UTC
+              </p>
             </td>
           </tr>
 
           <!-- Footer -->
           <tr>
-            <td style="padding: 32px 40px; background-color: #0f172a; border-radius: 0 0 12px 12px; border-top: 1px solid #334155;">
-              <p style="margin: 0; font-size: 12px; color: #94a3b8; text-align: center; line-height: 1.6;">
+            <td style="padding: 20px 30px; background-color: #f8f9fa; border-top: 1px solid #dddddd;">
+              <p style="margin: 0; font-size: 12px; color: #666666; text-align: center; line-height: 1.6; font-family: Arial, Helvetica, sans-serif;">
                 If you believe this is an error, please contact the development team.
               </p>
             </td>
@@ -251,8 +218,9 @@ ${colors.icon} ${alert.title}
 
 ${alert.message}
 
-${alert.details && alert.details.length > 0 ? alert.details.map(d => `${d.label}: ${d.value}`).join('\n') + '\n' : ''}
+${alert.details && alert.details.length > 0 ? '\nDetails:\n' + alert.details.map(d => `  ${d.label}: ${d.value}`).join('\n') + '\n' : ''}
 ${alert.actionUrl ? `\nAction: ${alert.actionUrl}\n` : ''}
+${alert.stores && alert.stores.length > 0 && alert.stores.some(s => s.url) ? '\nStore Sources:\n' + alert.stores.filter(s => s.url).map(s => `  ${s.name} (${s.platform}): ${s.url}`).join('\n') + '\n' : ''}
 
 Alert generated: ${timestamp} UTC
 
