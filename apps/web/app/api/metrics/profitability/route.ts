@@ -146,6 +146,7 @@ export async function GET(request: NextRequest) {
         platformFees: expenses.platformFees,
         paymentProcessingFees: expenses.paymentProcessingFees,
         monthlyOperationalCosts: expenses.monthlyOperationalCosts,
+        infrastructureCosts: expenses.infrastructureCosts,
         marginDollars,
         marginPercent,
         shippingCost: expenses.shippingCost,

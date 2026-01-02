@@ -46,6 +46,14 @@ module.exports = {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        email: {
+          header: "hsl(var(--email-header))",
+          accent: "hsl(var(--email-accent))",
+          border: "hsl(var(--email-border))",
+          "text-dark": "hsl(var(--email-text-dark))",
+          "text-medium": "hsl(var(--email-text-medium))",
+          "bg-light": "hsl(var(--email-bg-light))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",

@@ -53,6 +53,8 @@ export async function GET(request: NextRequest) {
       LEFT JOIN sku_catalog sc ON sc.normalized_sku = oi.normalized_sku
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        AND oi.normalized_sku IS NOT NULL
+        AND oi.normalized_sku != ''
       GROUP BY oi.normalized_sku
       ORDER BY revenue DESC
       LIMIT $3`,
@@ -86,6 +88,8 @@ export async function GET(request: NextRequest) {
       JOIN stores s ON s.id = o.store_id
       WHERE o.placed_at >= $1 AND o.placed_at <= $2
         AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        AND oi.normalized_sku IS NOT NULL
+        AND oi.normalized_sku != ''
       GROUP BY oi.normalized_sku`,
       [fromDate, toDate]
     );

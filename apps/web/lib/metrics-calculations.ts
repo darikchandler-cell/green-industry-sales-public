@@ -29,6 +29,7 @@ export interface ExpenseMetrics {
   paymentProcessingFees: number;
   monthlyOperationalCosts: number;
   returnCost: number;
+  infrastructureCosts: number;
 }
 
 /**
@@ -254,6 +255,40 @@ export async function calculateExpenses(
     console.warn('Return cost column not available:', error);
   }
 
+  // Infrastructure costs (Hetzner servers, etc.) - with org filter
+  let infrastructureCosts = 0;
+  try {
+    const infraResult = await query<{ total_usd: string }>(
+      `SELECT COALESCE(SUM(ic.amount_usd), 0) as total_usd
+       FROM infrastructure_costs ic
+       INNER JOIN stores s ON s.id = ic.store_id
+       WHERE ic.month >= DATE_TRUNC('month', $1::date)
+         AND ic.month <= DATE_TRUNC('month', $2::date) + INTERVAL '1 month' - INTERVAL '1 day'
+         ${orgFilter}`,
+      params
+    );
+    const totalInfraCosts = parseFloat(infraResult[0]?.total_usd || '0');
+    
+    // Allocate infrastructure costs proportionally by date range duration
+    // Same logic as email reports
+    const daysDiff = Math.ceil((toDate.getTime() - fromDate.getTime()) / (1000 * 60 * 60 * 24));
+    
+    if (daysDiff === 1) {
+      // Daily: allocate daily portion of monthly costs
+      const daysInMonth = new Date(fromDate.getFullYear(), fromDate.getMonth() + 1, 0).getDate();
+      infrastructureCosts = totalInfraCosts / daysInMonth;
+    } else {
+      // Weekly/monthly/yearly: allocate costs proportionally by days
+      const startMonth = new Date(fromDate.getFullYear(), fromDate.getMonth(), 1);
+      const endMonth = new Date(toDate.getFullYear(), toDate.getMonth() + 1, 0);
+      const totalDaysInMonths = Math.ceil((endMonth.getTime() - startMonth.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      infrastructureCosts = (totalInfraCosts / totalDaysInMonths) * daysDiff;
+    }
+  } catch (error) {
+    // Table might not exist
+    console.warn('Infrastructure costs table not available:', error);
+  }
+
   const shipping = shippingResult[0] || { shipping_cost: '0', shipping_revenue: '0', shipping_profit: '0' };
   const taxDiscount = taxDiscountResult[0] || { tax: '0', discount: '0' };
   const platformFees = parseFloat(platformFeesResult[0]?.platform_fees || '0');
@@ -269,12 +304,14 @@ export async function calculateExpenses(
     paymentProcessingFees,
     monthlyOperationalCosts,
     returnCost,
+    infrastructureCosts,
   };
 }
 
 /**
  * Calculate margin from gross profit and expenses
- * Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs
+ * Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs - Infrastructure Costs
+ * Note: Custom orders revenue should be added to grossProfit before calling this function
  */
 export function calculateMargin(
   grossProfit: number,
@@ -287,7 +324,8 @@ export function calculateMargin(
     expenses.returnCost -
     expenses.platformFees -
     expenses.paymentProcessingFees -
-    expenses.monthlyOperationalCosts
+    expenses.monthlyOperationalCosts -
+    expenses.infrastructureCosts
   );
 }
 

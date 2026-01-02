@@ -28,13 +28,14 @@ export async function GET(request: NextRequest) {
         s.code as "storeCode",
         s.name as "storeName",
         s.platform,
-        COALESCE(SUM(o.total_gross), 0) as revenue,
+        SUM(oi.line_total) as revenue,
         COUNT(DISTINCT o.id) as orders,
-        COALESCE(SUM(oi.quantity), 0) as units
-      FROM stores s
-      LEFT JOIN orders o ON o.store_id = s.id
-      LEFT JOIN order_items oi ON oi.order_id = o.id
+        SUM(oi.quantity) as units
+      FROM orders o
+      JOIN stores s ON s.id = o.store_id
+      JOIN order_items oi ON oi.order_id = o.id
       WHERE s.is_active = TRUE
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
     `;
 
     const queryParams: unknown[] = [];
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest) {
       paramIndex++;
     }
 
-    sql += ` GROUP BY s.id, s.code, s.name, s.platform ORDER BY revenue DESC`;
+    sql += ` GROUP BY s.id, s.code, s.name, s.platform HAVING SUM(oi.line_total) > 0 ORDER BY revenue DESC`;
 
     const stores = await query<{
       id: number;
@@ -74,9 +75,9 @@ export async function GET(request: NextRequest) {
         storeCode: store.storeCode,
         storeName: store.storeName,
         platform: store.platform,
-        revenue: parseFloat(store.revenue),
-        orders: parseInt(store.orders),
-        unitsSold: parseInt(store.units),
+        revenue: parseFloat(store.revenue || '0'),
+        orders: parseInt(store.orders || '0'),
+        unitsSold: parseInt(store.units || '0'),
       })),
     });
   } catch (error) {

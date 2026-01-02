@@ -27,9 +27,10 @@ export async function GET(request: NextRequest) {
         COALESCE(o.shipping_country, 'Unknown') as country,
         COALESCE(o.shipping_state, 'Unknown') as state,
         COUNT(DISTINCT o.id) as orders,
-        COALESCE(SUM(o.total_gross), 0) as revenue
+        COALESCE(SUM(oi.line_total), 0) as revenue
       FROM orders o
-      WHERE 1=1
+      JOIN order_items oi ON oi.order_id = o.id
+      WHERE o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
     `;
 
     const queryParams: unknown[] = [];
@@ -64,10 +65,12 @@ export async function GET(request: NextRequest) {
         COALESCE(c.billing_country, 'Unknown') as country,
         COALESCE(c.billing_state, 'Unknown') as state,
         COUNT(DISTINCT o.id) as orders,
-        COALESCE(SUM(o.total_gross), 0) as revenue
+        COALESCE(SUM(oi.line_total), 0) as revenue
       FROM orders o
+      JOIN order_items oi ON oi.order_id = o.id
       JOIN customers c ON c.id = o.customer_id
       WHERE c.billing_country IS NOT NULL
+        AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
     `;
 
     const billingParams: unknown[] = [];

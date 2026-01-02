@@ -31,7 +31,9 @@ export async function GET(request: NextRequest) {
         COUNT(DISTINCT o.id) as orders
       FROM order_items oi
       JOIN orders o ON o.id = oi.order_id
-      WHERE 1=1
+      WHERE o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')
+        AND oi.normalized_sku IS NOT NULL
+        AND oi.normalized_sku != ''
     `;
 
     const queryParams: unknown[] = [];
@@ -52,7 +54,7 @@ export async function GET(request: NextRequest) {
       paramIndex++;
     }
 
-    sql += ` GROUP BY oi.normalized_sku ORDER BY revenue DESC LIMIT $${paramIndex}`;
+    sql += ` GROUP BY oi.normalized_sku ORDER BY units_sold DESC LIMIT $${paramIndex}`;
     queryParams.push(params.limit);
 
     const topSkus = await query<{

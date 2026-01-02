@@ -79,10 +79,10 @@ function ChangePill({ percent, inverse = false }: { percent?: number; inverse?: 
   
   return (
     <span className={cn(
-      "inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-xs font-semibold transition-all animate-in fade-in slide-in-from-right-2 duration-300",
+      "inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-xs font-semibold transition-all animate-in fade-in slide-in-from-right-2 duration-300",
       isPositive 
-        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300" 
-        : "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300"
+        ? "bg-email-accent/10 text-email-accent" 
+        : "bg-red-100 text-red-700"
     )}>
       {percent > 0 ? '↑' : '↓'} {Math.abs(percent).toFixed(1)}%
     </span>
@@ -204,8 +204,7 @@ export function HeroStats({
       change: yoyTrends?.revenue,
       delta: revenueDelta,
       icon: DollarSign,
-      gradient: 'from-emerald-500 to-teal-500',
-      bgGradient: 'from-emerald-500/5 to-teal-500/5',
+      color: 'text-email-text-dark',
     },
     { 
       label: 'Net Profit', 
@@ -214,8 +213,7 @@ export function HeroStats({
       change: yoyTrends?.netProfit,
       delta: profitDelta,
       icon: TrendingUp,
-      gradient: 'from-green-500 to-emerald-600',
-      bgGradient: 'from-green-500/5 to-emerald-600/5',
+      color: 'text-email-accent',
       highlight: netProfit !== undefined && netProfit > 0,
     },
     { 
@@ -224,16 +222,14 @@ export function HeroStats({
       change: yoyTrends?.orders,
       delta: ordersDelta,
       icon: ShoppingCart,
-      gradient: 'from-blue-500 to-indigo-500',
-      bgGradient: 'from-blue-500/5 to-indigo-500/5',
+      color: 'text-email-text-dark',
     },
     { 
       label: 'Avg Order Value', 
       value: formatCurrency(animatedAOV), 
       change: yoyTrends?.avgOrderValue,
       icon: Receipt,
-      gradient: 'from-violet-500 to-purple-500',
-      bgGradient: 'from-violet-500/5 to-purple-500/5',
+      color: 'text-email-text-dark',
     },
   ];
 
@@ -244,39 +240,34 @@ export function HeroStats({
       value: formatCurrency(animatedGrossProfit),
       change: yoyTrends?.profit,
       icon: TrendingUp,
-      gradient: 'from-lime-500 to-green-500',
-      bgGradient: 'from-lime-500/5 to-green-500/5',
+      color: 'text-email-text-dark',
     },
     { 
       label: 'Units Sold', 
       value: formatNumber(animatedUnits),
       change: yoyTrends?.unitsSold,
       icon: Package,
-      gradient: 'from-teal-500 to-cyan-500',
-      bgGradient: 'from-teal-500/5 to-cyan-500/5',
+      color: 'text-email-text-dark',
     },
     { 
       label: 'Margin %', 
       value: marginPercent !== undefined ? formatPercent(marginPercent) : '—',
       change: yoyTrends?.marginPercent,
       icon: Percent,
-      gradient: 'from-purple-500 to-pink-500',
-      bgGradient: 'from-purple-500/5 to-pink-500/5',
+      color: 'text-email-text-dark',
     },
     { 
       label: 'Customers', 
       value: formatNumber(animatedCustomers),
       change: yoyTrends?.customerCount,
       icon: Users,
-      gradient: 'from-cyan-500 to-blue-500',
-      bgGradient: 'from-cyan-500/5 to-blue-500/5',
+      color: 'text-email-text-dark',
     },
     { 
       label: 'Return Rate', 
       value: returnRate !== undefined ? formatPercent(returnRate) : '—',
       icon: ArrowUpDown,
-      gradient: 'from-orange-500 to-red-500',
-      bgGradient: 'from-orange-500/5 to-red-500/5',
+      color: 'text-email-text-dark',
       inverse: true,
     },
   ];
@@ -288,8 +279,7 @@ export function HeroStats({
       value: cogs !== undefined ? formatCurrency(cogs) : '—',
       change: yoyTrends?.cogs,
       icon: Receipt,
-      gradient: 'from-orange-500 to-red-500',
-      bgGradient: 'from-orange-500/5 to-red-500/5',
+      color: 'text-email-text-dark',
       inverse: true,
     },
     { 
@@ -297,24 +287,21 @@ export function HeroStats({
       value: shippingProfit !== undefined ? formatCurrency(shippingProfit) : '—',
       change: yoyTrends?.shippingProfit,
       icon: Truck,
-      gradient: 'from-teal-500 to-cyan-500',
-      bgGradient: 'from-teal-500/5 to-cyan-500/5',
+      color: 'text-email-text-dark',
     },
     { 
       label: 'Ad Spend', 
       value: adSpend !== undefined ? formatCurrency(adSpend) : '—',
       change: yoyTrends?.adSpend,
       icon: Megaphone,
-      gradient: 'from-blue-500 to-indigo-500',
-      bgGradient: 'from-blue-500/5 to-indigo-500/5',
+      color: 'text-email-text-dark',
     },
     { 
       label: 'Fees', 
       value: platformFees !== undefined ? formatCurrency(platformFees) : '—',
       change: yoyTrends?.platformFees,
       icon: Building,
-      gradient: 'from-purple-500 to-pink-500',
-      bgGradient: 'from-purple-500/5 to-pink-500/5',
+      color: 'text-email-text-dark',
       inverse: true,
     },
     { 
@@ -322,8 +309,7 @@ export function HeroStats({
       value: roas !== undefined && adSpend && adSpend > 0 ? `${roas.toFixed(2)}x` : 'N/A',
       change: yoyTrends?.roas,
       icon: BarChart3,
-      gradient: 'from-amber-500 to-orange-500',
-      bgGradient: 'from-amber-500/5 to-orange-500/5',
+      color: 'text-email-text-dark',
     },
   ];
 
@@ -332,10 +318,10 @@ export function HeroStats({
       <div className="space-y-4">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[1, 2, 3, 4].map((i) => (
-            <Card key={i} className="relative border-0 shadow-lg overflow-hidden">
+            <Card key={i} className="relative border border-email-border bg-white overflow-hidden">
               <CardContent className="p-5">
-                <div className="h-4 w-24 bg-muted rounded animate-pulse mb-3" />
-                <div className="h-8 w-32 bg-muted rounded animate-pulse" />
+                <div className="h-4 w-24 bg-email-bg-light rounded animate-pulse mb-3" />
+                <div className="h-8 w-32 bg-email-bg-light rounded animate-pulse" />
               </CardContent>
             </Card>
           ))}
@@ -354,39 +340,35 @@ export function HeroStats({
             <Card 
               key={stat.label} 
               className={cn(
-                "relative border-0 shadow-lg overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-0.5",
-                stat.highlight && "ring-2 ring-emerald-500/20"
+                "relative border border-email-border bg-white overflow-hidden transition-all duration-300 hover:border-email-accent",
+                stat.highlight && "border-email-accent"
               )}
               style={{ animationDelay: `${idx * 50}ms` }}
             >
-              <div className={cn("absolute inset-0 bg-gradient-to-br opacity-30 pointer-events-none", stat.bgGradient)} />
               <CardContent className="p-5 relative">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm font-medium text-muted-foreground">{stat.label}</span>
+                  <span className="text-xs font-semibold text-email-text-medium uppercase tracking-wide">{stat.label}</span>
                   <div className="flex items-center gap-2">
                     <ChangePill percent={stat.change} />
-                    <div className={cn(
-                      "p-1.5 rounded-lg bg-gradient-to-br opacity-80",
-                      stat.gradient
-                    )}>
+                    <div className="p-1.5 rounded bg-email-accent opacity-90">
                       <Icon className="h-3.5 w-3.5 text-white" strokeWidth={2.5} />
                     </div>
                   </div>
                 </div>
                 <div className={cn(
-                  "text-3xl font-bold bg-gradient-to-r bg-clip-text text-transparent tracking-tight",
-                  stat.gradient
+                  "text-3xl font-bold tracking-tight",
+                  stat.color || 'text-email-text-dark'
                 )}>
                   {stat.value}
                 </div>
                 {stat.subValue && (
-                  <p className="text-xs text-muted-foreground mt-1 font-medium">
+                  <p className="text-sm text-email-text-medium mt-1">
                     {stat.subValue}
                   </p>
                 )}
                 {stat.delta !== undefined && (
-                  <p className="text-xs text-muted-foreground mt-1">
-                    <span className={stat.delta >= 0 ? 'text-emerald-600' : 'text-rose-600'}>
+                  <p className="text-xs text-email-text-medium mt-1">
+                    <span className={stat.delta >= 0 ? 'text-email-accent' : 'text-red-600'}>
                       {stat.delta >= 0 ? '+' : ''}{typeof stat.delta === 'number' && stat.label.includes('Order') && !stat.label.includes('Value') 
                         ? formatNumber(stat.delta) 
                         : formatCurrency(stat.delta)}
@@ -432,23 +414,19 @@ export function HeroStats({
               return (
                 <Card 
                   key={stat.label} 
-                  className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
+                  className="relative border border-email-border bg-white overflow-hidden hover:border-email-accent transition-colors"
                 >
-                  <div className={cn("absolute inset-0 bg-gradient-to-br opacity-30 pointer-events-none", stat.bgGradient)} />
                   <CardContent className="p-3 relative">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-medium text-muted-foreground truncate">{stat.label}</span>
-                      <div className={cn(
-                        "p-1 rounded-md bg-gradient-to-br opacity-70 flex-shrink-0",
-                        stat.gradient
-                      )}>
+                      <span className="text-[10px] font-semibold text-email-text-medium uppercase tracking-wide truncate">{stat.label}</span>
+                      <div className="p-1 rounded bg-email-accent opacity-90 flex-shrink-0">
                         <Icon className="h-3 w-3 text-white" strokeWidth={2.5} />
                       </div>
                     </div>
                     <div className="flex items-center gap-1 flex-wrap">
                       <div className={cn(
-                        "text-lg font-bold bg-gradient-to-r bg-clip-text text-transparent",
-                        stat.gradient
+                        "text-lg font-bold",
+                        stat.color || 'text-email-text-dark'
                       )}>
                         {stat.value}
                       </div>
@@ -467,23 +445,19 @@ export function HeroStats({
               return (
                 <Card 
                   key={stat.label} 
-                  className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow"
+                  className="relative border border-email-border bg-white overflow-hidden hover:border-email-accent transition-colors"
                 >
-                  <div className={cn("absolute inset-0 bg-gradient-to-br opacity-30 pointer-events-none", stat.bgGradient)} />
                   <CardContent className="p-3 relative">
                     <div className="flex items-center justify-between mb-1">
-                      <span className="text-[10px] font-medium text-muted-foreground truncate">{stat.label}</span>
-                      <div className={cn(
-                        "p-1 rounded-md bg-gradient-to-br opacity-70 flex-shrink-0",
-                        stat.gradient
-                      )}>
+                      <span className="text-[10px] font-semibold text-email-text-medium uppercase tracking-wide truncate">{stat.label}</span>
+                      <div className="p-1 rounded bg-email-accent opacity-90 flex-shrink-0">
                         <Icon className="h-3 w-3 text-white" strokeWidth={2.5} />
                       </div>
                     </div>
                     <div className="flex items-center gap-1 flex-wrap">
                       <div className={cn(
-                        "text-lg font-bold bg-gradient-to-r bg-clip-text text-transparent",
-                        stat.gradient
+                        "text-lg font-bold",
+                        stat.color || 'text-email-text-dark'
                       )}>
                         {stat.value}
                       </div>
@@ -496,18 +470,18 @@ export function HeroStats({
             
             {/* Negative Margins Alert Card - Only if there are negative margins */}
             {negativeMargins && negativeMargins.count > 0 && (
-              <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow border-l-2 border-l-red-500">
+              <Card className="relative border border-red-500 bg-white overflow-hidden hover:border-red-600 transition-colors">
                 <CardContent className="p-3 relative">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="text-[10px] font-medium text-red-700 dark:text-red-300">Negative Margins</span>
-                    <div className="p-1 rounded-md bg-gradient-to-br from-red-500 to-orange-500 opacity-80">
+                    <span className="text-[10px] font-semibold text-red-700 uppercase tracking-wide">Negative Margins</span>
+                    <div className="p-1 rounded bg-red-600 opacity-90">
                       <AlertTriangle className="h-3 w-3 text-white" strokeWidth={2.5} />
                     </div>
                   </div>
-                  <div className="text-lg font-bold text-red-600 dark:text-red-400">
+                  <div className="text-lg font-bold text-red-600">
                     {negativeMargins.count}
                   </div>
-                  <Link href="/dashboard/orders?marginFilter=negative" className="text-[10px] text-red-600 hover:text-red-800 dark:text-red-400 flex items-center gap-0.5">
+                  <Link href="/dashboard/orders?marginFilter=negative" className="text-[10px] text-red-600 hover:text-red-800 flex items-center gap-0.5">
                     {formatCurrency(Math.abs(negativeMargins.totalNegativeMargin))} <ExternalLink className="h-2.5 w-2.5" />
                   </Link>
                 </CardContent>

@@ -26,8 +26,9 @@ export async function GET(request: NextRequest) {
       SELECT
         COALESCE(o.status, 'unknown') as status,
         COUNT(DISTINCT o.id) as orders,
-        COALESCE(SUM(o.total_gross), 0) as revenue
+        COALESCE(SUM(oi.line_total), 0) as revenue
       FROM orders o
+      JOIN order_items oi ON oi.order_id = o.id
       WHERE 1=1
     `;
 
