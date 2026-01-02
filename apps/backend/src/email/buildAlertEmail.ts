@@ -139,6 +139,23 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
       .header-padding {
         padding: 24px 20px !important;
       }
+      .header-title {
+        font-size: 20px !important;
+        line-height: 1.3 !important;
+        word-wrap: break-word !important;
+        overflow-wrap: break-word !important;
+      }
+      .header-button-cell {
+        display: block !important;
+        width: 100% !important;
+        text-align: left !important;
+        padding-top: 16px !important;
+        padding-left: 0 !important;
+      }
+      .header-title-cell {
+        display: block !important;
+        width: 100% !important;
+      }
     }
   </style>
 </head>
@@ -155,16 +172,16 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
             <td class="header-padding" style="background-color: ${colors.headerBg}; padding: 30px; border-bottom: 3px solid ${colors.border};">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td>
-                    <h1 style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #ffffff; font-family: Arial, Helvetica, sans-serif;">
+                  <td class="header-title-cell" style="vertical-align: top;">
+                    <h1 class="header-title" style="margin: 0 0 8px 0; font-size: 24px; font-weight: 600; color: #ffffff; font-family: Arial, Helvetica, sans-serif; line-height: 1.3; word-wrap: break-word; overflow-wrap: break-word;">
                       ${colors.icon} ${alert.title}
                     </h1>
                     <p style="margin: 0; font-size: 14px; color: #ffffff; font-family: Arial, Helvetica, sans-serif;">
                       System Alert
                     </p>
                   </td>
-                  <td align="right" style="vertical-align: middle;">
-                    <a href="https://beta.revnitic.com" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 13px; font-weight: 600; padding: 8px 16px; background-color: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); font-family: Arial, Helvetica, sans-serif;">
+                  <td class="header-button-cell" align="right" style="vertical-align: middle; padding-left: 20px;">
+                    <a href="https://beta.revnitic.com" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 13px; font-weight: 600; padding: 8px 16px; background-color: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); font-family: Arial, Helvetica, sans-serif; white-space: nowrap;">
                       View App
                     </a>
                   </td>
