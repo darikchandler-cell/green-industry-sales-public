@@ -26,21 +26,21 @@ export interface AlertData {
 export function buildAlertEmail(alert: AlertData): { html: string; text: string } {
   const severityColors = {
     critical: {
-      headerBg: '#2c3e50', // Dark blue-gray header
+      headerBg: 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)', // Light blue gradient header (matching Revnitic Light branding)
       border: '#cc0000', // Red border for critical
       accent: '#cc0000', // Red accent
       icon: '🔴',
     },
     warning: {
-      headerBg: '#2c3e50', // Dark blue-gray header
+      headerBg: 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)', // Light blue gradient header (matching Revnitic Light branding)
       border: '#ff9900', // Orange border for warning
       accent: '#ff9900', // Orange accent
       icon: '⚠️',
     },
     info: {
-      headerBg: '#2c3e50', // Dark blue-gray header
-      border: '#0066cc', // Blue border for info
-      accent: '#0066cc', // Blue accent
+      headerBg: 'linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%)', // Light blue gradient header (matching Revnitic Light branding)
+      border: '#0ea5e9', // Light blue border for info (matching Revnitic Light branding)
+      accent: '#0ea5e9', // Light blue accent (matching Revnitic Light branding)
       icon: 'ℹ️',
     },
   };
@@ -107,7 +107,7 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
                 const displayName = `${store.name} (${store.platform})`;
                 return `
                   <div style="margin-bottom: ${index < alert.stores!.filter(s => s.url).length - 1 ? '12px' : '0'};">
-                    <a href="${store.url}" style="color: #0066cc; text-decoration: none; font-size: 14px; font-family: Arial, Helvetica, sans-serif;">${displayName}</a>
+                    <a href="${store.url}" style="color: #0ea5e9; text-decoration: none; font-size: 14px; font-family: Arial, Helvetica, sans-serif;">${displayName}</a>
                   </div>
                 `;
               }).join('')}
@@ -169,7 +169,7 @@ export function buildAlertEmail(alert: AlertData): { html: string; text: string 
           
           <!-- Header -->
           <tr>
-            <td class="header-padding" style="background-color: ${colors.headerBg}; padding: 30px; border-bottom: 3px solid ${colors.border};">
+            <td class="header-padding" style="background: ${colors.headerBg}; padding: 30px; border-bottom: 3px solid ${colors.border};">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="header-title-cell" style="vertical-align: top;">

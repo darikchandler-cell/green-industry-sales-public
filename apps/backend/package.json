@@ -59,6 +59,7 @@
     "audit:daily-report": "tsx src/scripts/audit-daily-report.ts",
     "audit:weekly-report": "tsx src/scripts/audit-weekly-report.ts",
     "audit:all-reports": "tsx src/scripts/audit-all-reports.ts",
+    "audit:forensic": "tsx src/scripts/forensic-accounting-audit.ts",
     "debug:weekly": "tsx src/scripts/debug-weekly-report.ts",
     "compare:email-ui": "tsx src/scripts/compare-email-ui-metrics.ts",
     "send:last-weeks": "tsx src/scripts/send-last-weeks-emails.ts",
