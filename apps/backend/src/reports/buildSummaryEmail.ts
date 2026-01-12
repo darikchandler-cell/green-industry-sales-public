@@ -27,9 +27,9 @@ function formatPercent(value: number): string {
 }
 
 function getChangeColor(value: number): string {
-  if (value > 0) return '#0066cc'; // Professional blue
-  if (value < 0) return '#cc0000'; // Professional red
-  return '#666666'; // Neutral gray
+  if (value > 0) return '#0ea5e9'; // Sky blue positive
+  if (value < 0) return '#b91c1c'; // Deep red negative
+  return '#4b5563'; // Neutral gray
 }
 
 // Truncate text with ellipses
@@ -118,7 +118,7 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
           
           <!-- Header -->
           <tr>
-            <td class="header-padding" style="background-color: #2c3e50; padding: 30px 40px; border-bottom: 3px solid #0066cc;">
+            <td class="header-padding" style="background: linear-gradient(135deg, #0ea5e9 0%, #0369a1 100%); padding: 30px 40px; border-bottom: 3px solid #0ea5e9;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td class="header-title-cell" style="vertical-align: top;">
@@ -130,7 +130,7 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
                     </p>
                   </td>
                   <td class="header-button-cell" align="right" style="vertical-align: middle; padding-left: 20px;">
-                    <a href="https://beta.revnitic.com" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 13px; font-weight: 500; padding: 8px 16px; background-color: #0066cc; border: 1px solid #0052a3; font-family: Arial, Helvetica, sans-serif; white-space: nowrap;">
+                    <a href="https://beta.revnitic.com" style="display: inline-block; text-decoration: none; color: #ffffff; font-size: 13px; font-weight: 500; padding: 8px 16px; background-color: rgba(255, 255, 255, 0.2); border: 1px solid rgba(255, 255, 255, 0.3); font-family: Arial, Helvetica, sans-serif; white-space: nowrap;">
                       View Dashboard
                     </a>
                   </td>
@@ -489,7 +489,7 @@ export async function buildSummaryEmail(report: PeriodReport): Promise<{ html: s
           <tr>
             <td style="padding: 20px 40px; background-color: #f9f9f9; border-top: 1px solid #dddddd; text-align: center;">
               <p style="margin: 0; font-size: 12px; color: #888888;">
-                <a href="https://beta.revnitic.com" style="color: #0066cc; text-decoration: none;">View Full Dashboard</a>
+                <a href="https://beta.revnitic.com" style="color: #0ea5e9; text-decoration: none;">View Full Dashboard</a>
               </p>
             </td>
           </tr>

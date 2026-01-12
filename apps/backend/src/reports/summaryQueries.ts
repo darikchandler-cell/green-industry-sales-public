@@ -39,6 +39,19 @@ export interface SalesMetrics {
   refundedRevenue: number; // Revenue from refunded orders
 }
 
+export interface MarginCalculationInput {
+  grossProfit: number;
+  shippingProfit: number;
+  returnCost: number;
+  platformFees: number;
+  paymentProcessingFees: number;
+  monthlyOperationalCosts: number;
+  infrastructureCosts: number;
+  customOrdersRevenue: number;
+  totalRevenue: number;
+  includePlatformFees: boolean;
+}
+
 export interface ComparisonMetrics {
   current: SalesMetrics;
   prior: SalesMetrics;
@@ -89,12 +102,48 @@ export interface PeriodReport {
  * Get sales metrics for a date range
  * Includes margin calculations with shipping costs
  */
-export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetrics> {
+export function computeMarginDollars({
+  grossProfit,
+  shippingProfit,
+  returnCost,
+  platformFees,
+  paymentProcessingFees,
+  monthlyOperationalCosts,
+  infrastructureCosts,
+  customOrdersRevenue,
+  totalRevenue,
+  includePlatformFees,
+}: MarginCalculationInput): number {
+  const platformFeesForMargin = includePlatformFees ? platformFees : 0;
+  let marginDollars =
+    grossProfit +
+    shippingProfit -
+    returnCost -
+    platformFeesForMargin -
+    paymentProcessingFees -
+    monthlyOperationalCosts -
+    infrastructureCosts +
+    customOrdersRevenue;
+
+  // Ensure margin is 0 when there's no revenue (logically impossible to have expenses without revenue)
+  if (totalRevenue === 0) {
+    marginDollars = 0;
+  }
+
+  return marginDollars;
+}
+
+export async function getSalesMetrics(
+  dateRange: DateRange,
+  options?: { includePlatformFees?: boolean }
+): Promise<SalesMetrics> {
   // Use full timestamps to avoid timezone issues when comparing with placed_at (timestamp)
   // Convert to ISO strings for PostgreSQL
   const from = dateRange.from.toISOString();
   const to = dateRange.to.toISOString();
   
+  const includePlatformFees = options?.includePlatformFees ?? true;
+
   const result = await query<{
     revenue: string;
     custom_orders_revenue: string;
@@ -190,13 +239,13 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
   const grossProfit = parseFloat(row?.gross_profit || '0');
   const shippingCost = parseFloat(row?.shipping_cost || '0');
   const returnCost = parseFloat(row?.return_cost || '0');
-    const shippingRevenue = parseFloat(row?.shipping_revenue || '0');
-    const shippingProfit = parseFloat(row?.shipping_profit || '0');
-    const platformFees = parseFloat(row?.platform_fees || '0');
-    const paymentProcessingFees = parseFloat(row?.payment_processing_fees || '0');
-    let monthlyOperationalCosts = parseFloat(row?.monthly_operational_costs || '0');
-    const adSpend = parseFloat(row?.ad_spend || '0');
-    const orderCount = parseInt(row?.order_count || '0');
+  const shippingRevenue = parseFloat(row?.shipping_revenue || '0');
+  const shippingProfit = parseFloat(row?.shipping_profit || '0');
+  const platformFees = parseFloat(row?.platform_fees || '0');
+  const paymentProcessingFees = parseFloat(row?.payment_processing_fees || '0');
+  let monthlyOperationalCosts = parseFloat(row?.monthly_operational_costs || '0');
+  const adSpend = parseFloat(row?.ad_spend || '0');
+  const orderCount = parseInt(row?.order_count || '0');
 
     // Get infrastructure costs (Hetzner servers, etc.)
     const infraResult = await query<{ total_usd: string }>(
@@ -235,10 +284,21 @@ export async function getSalesMetrics(dateRange: DateRange): Promise<SalesMetric
     // Total shipping costs = outbound shipping + return costs
     const totalShippingCosts = shippingCost + returnCost;
     
-    // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees - Payment Processing Fees - Monthly Operational Costs - Infrastructure Costs
-    // Platform fees (15% for Walmart/Amazon), payment processing fees (2.9% + $0.30 for WooCommerce/Shopify), monthly costs, infrastructure costs, and return costs reduce margin
-    // Note: Custom orders don't have COGS, so they're pure revenue
-    const marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees - monthlyOperationalCosts - infrastructureCosts + customOrdersRevenue;
+  // Margin = Gross Profit + Shipping Profit - Return Costs - Platform Fees (optional) - Payment Processing Fees - Monthly Operational Costs - Infrastructure Costs
+  // Note: Custom orders don't have COGS, so they're pure revenue
+  const marginDollars = computeMarginDollars({
+    grossProfit,
+    shippingProfit,
+    returnCost,
+    platformFees,
+    paymentProcessingFees,
+    monthlyOperationalCosts,
+    infrastructureCosts,
+    customOrdersRevenue,
+    totalRevenue,
+    includePlatformFees,
+  });
+
   const marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
   const grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
   
@@ -455,13 +515,16 @@ export async function getPeriodReport(
   comparisonRange?: DateRange,
   includeTaxReport: boolean = true
 ): Promise<PeriodReport> {
-  const metrics = await getSalesMetrics(dateRange);
+  const includePlatformFees =
+    ['monthly', 'quarterly', 'yearly'].includes(period.toLowerCase());
+
+  const metrics = await getSalesMetrics(dateRange, { includePlatformFees });
   const topSkus = await getTopSKUs(dateRange, 10);
   const topStores = await getTopStores(dateRange, 10);
   
   let comparison: ComparisonMetrics | undefined;
   if (comparisonRange) {
-    const priorMetrics = await getSalesMetrics(comparisonRange);
+    const priorMetrics = await getSalesMetrics(comparisonRange, { includePlatformFees });
     const change = calculateComparison(metrics, priorMetrics);
     comparison = {
       current: metrics,

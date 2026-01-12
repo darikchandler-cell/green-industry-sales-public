@@ -312,7 +312,18 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     syncLogId = await createSyncLog('summary_email');
     
     const now = new Date();
-    const reports: string[] = [];
+    const reportResults: { name: string; status: 'sent' | 'failed'; error?: string }[] = [];
+
+    const sendWithResilience = async (name: string, fn: () => Promise<void>) => {
+      try {
+        await fn();
+        reportResults.push({ name, status: 'sent' });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        reportResults.push({ name, status: 'failed', error: message });
+        log.error(`${name} report failed`, error as Error);
+      }
+    };
     
     log.info('Determining which reports to send', {
       currentDate: now.toISOString(),
@@ -326,45 +337,47 @@ async function handler(): Promise<{ statusCode: number; body: string }> {
     // All reports are sent at 8 AM PST (4 PM UTC), so we check the day
     
     // Daily report is sent every day
-    await sendDailyReport();
-    reports.push('daily');
+    await sendWithResilience('daily', sendDailyReport);
     
     // Weekly report on Sundays
     if (isSunday(now)) {
-      await sendWeeklyReport();
-      reports.push('weekly');
+      await sendWithResilience('weekly', sendWeeklyReport);
     }
     
     // Monthly report on 1st of month
     if (isFirstOfMonth(now)) {
-      await sendMonthlyReport();
-      reports.push('monthly');
+      await sendWithResilience('monthly', sendMonthlyReport);
       
       // Check if it's also the start of a quarter
       if (isFirstDayOfQuarter(now)) {
-        await sendQuarterlyReport();
-        reports.push('quarterly');
+        await sendWithResilience('quarterly', sendQuarterlyReport);
       }
       
       // Check if it's January 1st
       if (isJanuaryFirst(now)) {
-        await sendYearlyReport();
-        reports.push('yearly');
+        await sendWithResilience('yearly', sendYearlyReport);
       }
     }
+
+    const sentReports = reportResults.filter(r => r.status === 'sent').map(r => r.name);
+    const failedReports = reportResults.filter(r => r.status === 'failed');
+    const hasFailures = failedReports.length > 0;
+    const hasSuccess = sentReports.length > 0;
+    const syncStatus = hasFailures ? (hasSuccess ? 'partial' : 'failed') : 'success';
     
-    await updateSyncLog(syncLogId, 'success', {
-      reports,
+    await updateSyncLog(syncLogId, syncStatus, {
+      reports: reportResults,
       date: now.toISOString(),
     });
     
-    log.info('Summary emails sent', { reports });
+    log.info('Summary emails processed', { reportResults, syncStatus });
     
     return {
-      statusCode: 200,
+      statusCode: hasFailures ? (hasSuccess ? 207 : 500) : 200,
       body: JSON.stringify({
-        success: true,
-        reports,
+        success: syncStatus === 'success',
+        partial: syncStatus === 'partial',
+        reports: reportResults,
       }),
     };
   } catch (error) {

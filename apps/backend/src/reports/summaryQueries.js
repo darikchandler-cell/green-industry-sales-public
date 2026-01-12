@@ -41,6 +41,7 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
     }
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.computeMarginDollars = computeMarginDollars;
 exports.getSalesMetrics = getSalesMetrics;
 exports.getTopSKUs = getTopSKUs;
 exports.getTopStores = getTopStores;
@@ -52,18 +53,38 @@ exports.getTopBrands = getTopBrands;
 exports.getTopCategories = getTopCategories;
 var db_js_1 = require("../db.js");
 /**
+ * Pure margin calculation helper (shared with tests)
+ */
+function computeMarginDollars(_a) {
+    var grossProfit = _a.grossProfit, shippingProfit = _a.shippingProfit, returnCost = _a.returnCost, platformFees = _a.platformFees, paymentProcessingFees = _a.paymentProcessingFees, monthlyOperationalCosts = _a.monthlyOperationalCosts, infrastructureCosts = _a.infrastructureCosts, customOrdersRevenue = _a.customOrdersRevenue, totalRevenue = _a.totalRevenue, includePlatformFees = _a.includePlatformFees;
+    var platformFeesForMargin = includePlatformFees ? platformFees : 0;
+    var marginDollars = grossProfit +
+        shippingProfit -
+        returnCost -
+        platformFeesForMargin -
+        paymentProcessingFees -
+        monthlyOperationalCosts -
+        infrastructureCosts +
+        customOrdersRevenue;
+    if (totalRevenue === 0) {
+        marginDollars = 0;
+    }
+    return marginDollars;
+}
+/**
  * Get sales metrics for a date range
  * Includes margin calculations with shipping costs
  */
-function getSalesMetrics(dateRange) {
+function getSalesMetrics(dateRange, options) {
     return __awaiter(this, void 0, void 0, function () {
-        var from, to, result, row, revenue, customOrdersRevenue, totalRevenue, grossProfit, shippingCost, returnCost, shippingRevenue, shippingProfit, platformFees, paymentProcessingFees, monthlyOperationalCosts, adSpend, infraResult, infrastructureCosts, totalShippingCosts, marginDollars, marginPercent, grossProfitPercent, netProfit, netProfitPercent, roi, roas;
+        var from, to, includePlatformFees, result, row, revenue, customOrdersRevenue, totalRevenue, grossProfit, shippingCost, returnCost, shippingRevenue, shippingProfit, platformFees, paymentProcessingFees, monthlyOperationalCosts, adSpend, infraResult, infrastructureCosts, totalShippingCosts, marginDollars, marginPercent, grossProfitPercent, netProfit, netProfitPercent, roi, roas;
         var _a;
         return __generator(this, function (_b) {
             switch (_b.label) {
                 case 0:
                     from = dateRange.from.toISOString();
                     to = dateRange.to.toISOString();
+                    includePlatformFees = ((options === null || options === void 0 ? void 0 : options.includePlatformFees) !== undefined) ? options.includePlatformFees : true;
                     return [4 /*yield*/, (0, db_js_1.query)("SELECT\n      COALESCE(SUM(oi.line_total), 0) as revenue,\n      COALESCE((\n        SELECT SUM(total_customer_paid)\n        FROM custom_orders\n        WHERE placed_at >= $1::timestamp AND placed_at <= $2::timestamp\n          AND status = 'paid'\n      ), 0) as custom_orders_revenue,\n      COALESCE(SUM(oi.line_total) - SUM(\n        get_lowest_cogs_for_sku(oi.normalized_sku, o.placed_at) * oi.quantity\n      ), 0) as gross_profit,\n      COALESCE(SUM(COALESCE(o.shipping_cost_actual, 0)), 0) as shipping_cost,\n      COALESCE(SUM(COALESCE(o.return_cost, 0)), 0) as return_cost,\n      COALESCE(SUM(COALESCE(o.total_shipping, 0)), 0) as shipping_revenue,\n      COALESCE(SUM(COALESCE(o.shipping_profit, 0)), 0) as shipping_profit,\n      -- Platform fees: 15% for Walmart and Amazon orders\n      COALESCE(SUM(\n        CASE \n          WHEN s.platform IN ('walmart', 'amazon') THEN oi.line_total * 0.15\n          ELSE 0\n        END\n      ), 0) as platform_fees,\n      COALESCE(SUM(COALESCE(o.payment_processing_fee, 0)), 0) as payment_processing_fees,\n      COALESCE((\n        SELECT SUM(amount)\n        FROM monthly_operational_costs\n        WHERE month >= DATE_TRUNC('month', $1::timestamp::date) AND month <= DATE_TRUNC('month', $2::timestamp::date) + INTERVAL '1 month' - INTERVAL '1 day'\n      ), 0) as monthly_operational_costs,\n      COALESCE(SUM(oi.quantity), 0) as units_sold,\n      COUNT(DISTINCT o.id) as order_count,\n      COALESCE((\n        SELECT COUNT(*)\n        FROM custom_orders\n        WHERE placed_at >= $1::timestamp AND placed_at <= $2::timestamp\n          AND status = 'paid'\n      ), 0) as custom_order_count,\n      COUNT(DISTINCT CASE \n        WHEN o.status IN ('completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid') \n        THEN o.id \n      END) as successful_orders,\n      COUNT(DISTINCT CASE \n        WHEN o.status IN ('refunded', 'refund', 'cancelled', 'canceled', 'returned') \n        THEN o.id \n      END) as refunded_orders,\n      COALESCE(SUM(CASE \n        WHEN o.status IN ('completed', 'processing', 'shipped', 'delivered', 'success', 'successful', 'paid') \n        THEN oi.line_total \n        ELSE 0 \n      END), 0) as successful_revenue,\n      COALESCE(SUM(CASE \n        WHEN o.status IN ('refunded', 'refund', 'cancelled', 'canceled', 'returned') \n        THEN oi.line_total \n        ELSE 0 \n      END), 0) as refunded_revenue,\n      COALESCE((\n        SELECT SUM(spend)\n        FROM google_ads_spend\n        WHERE date >= $1::timestamp::date AND date <= $2::timestamp::date\n      ), 0) as ad_spend\n    FROM orders o\n    JOIN order_items oi ON oi.order_id = o.id\n    JOIN stores s ON s.id = o.store_id\n    WHERE o.placed_at >= $1::timestamp\n      AND o.placed_at <= $2::timestamp\n      AND o.status NOT IN ('failed', 'draft', 'pending', 'cancelled', 'canceled', 'refunded', 'refund', 'returned')", [from, to])];
                 case 1:
                     result = _b.sent();
@@ -85,7 +106,18 @@ function getSalesMetrics(dateRange) {
                     infraResult = _b.sent();
                     infrastructureCosts = parseFloat(((_a = infraResult[0]) === null || _a === void 0 ? void 0 : _a.total_usd) || '0');
                     totalShippingCosts = shippingCost + returnCost;
-                    marginDollars = grossProfit + shippingProfit - returnCost - platformFees - paymentProcessingFees - monthlyOperationalCosts - infrastructureCosts + customOrdersRevenue;
+                    marginDollars = computeMarginDollars({
+                        grossProfit: grossProfit,
+                        shippingProfit: shippingProfit,
+                        returnCost: returnCost,
+                        platformFees: platformFees,
+                        paymentProcessingFees: paymentProcessingFees,
+                        monthlyOperationalCosts: monthlyOperationalCosts,
+                        infrastructureCosts: infrastructureCosts,
+                        customOrdersRevenue: customOrdersRevenue,
+                        totalRevenue: totalRevenue,
+                        includePlatformFees: includePlatformFees
+                    });
                     marginPercent = totalRevenue > 0 ? (marginDollars / totalRevenue) * 100 : 0;
                     grossProfitPercent = revenue > 0 ? (grossProfit / revenue) * 100 : 0;
                     netProfit = marginDollars - adSpend;
@@ -224,11 +256,13 @@ function calculateComparison(current, prior) {
  */
 function getPeriodReport(period_1, dateRange_1, comparisonRange_1) {
     return __awaiter(this, arguments, void 0, function (period, dateRange, comparisonRange, includeTaxReport) {
-        var metrics, topSkus, topStores, comparison, priorMetrics, change, taxReport, getTaxReport;
+        var includePlatformFees, metrics, topSkus, topStores, comparison, priorMetrics, change, taxReport, getTaxReport;
         if (includeTaxReport === void 0) { includeTaxReport = true; }
         return __generator(this, function (_a) {
             switch (_a.label) {
-                case 0: return [4 /*yield*/, getSalesMetrics(dateRange)];
+                case 0:
+                    includePlatformFees = ['monthly', 'quarterly', 'yearly'].includes(period.toLowerCase());
+                    return [4 /*yield*/, getSalesMetrics(dateRange, { includePlatformFees: includePlatformFees })];
                 case 1:
                     metrics = _a.sent();
                     return [4 /*yield*/, getTopSKUs(dateRange, 10)];
@@ -238,7 +272,7 @@ function getPeriodReport(period_1, dateRange_1, comparisonRange_1) {
                 case 3:
                     topStores = _a.sent();
                     if (!comparisonRange) return [3 /*break*/, 5];
-                    return [4 /*yield*/, getSalesMetrics(comparisonRange)];
+                    return [4 /*yield*/, getSalesMetrics(comparisonRange, { includePlatformFees: includePlatformFees })];
                 case 4:
                     priorMetrics = _a.sent();
                     change = calculateComparison(metrics, priorMetrics);
