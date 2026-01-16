@@ -136,7 +136,7 @@ export function AISummaryPanel({ data, loading, error, onClose, onRetry }: AISum
             icon={TrendingUp}
             title="What Happened"
             content={data.whatHappened}
-            gradient="bg-gradient-to-br from-blue-500 to-cyan-500"
+            gradient="bg-gradient-to-br from-emerald-500 to-teal-500"
           />
           <SectionCard
             icon={ArrowRightLeft}

@@ -86,7 +86,7 @@ export function QuickInsights({
   if (loading && !hasData) {
     return (
       <Card className="relative border-0 shadow-lg overflow-hidden hover:shadow-xl transition-shadow">
-        <div className="absolute inset-0 bg-gradient-to-br from-cyan-500/5 to-blue-500/5 opacity-30 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-br from-teal-500/5 to-emerald-500/5 opacity-30 pointer-events-none" />
         <CardContent className="p-6">
           <Skeleton className="h-24 w-full" />
         </CardContent>
@@ -146,7 +146,7 @@ export function QuickInsights({
           {/* Orders per Day */}
           {ordersPerDay !== undefined && (
             <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
-              <TrendingUp className="h-4 w-4 text-blue-500" />
+              <TrendingUp className="h-4 w-4 text-emerald-500" />
               <div>
                 <div className="text-lg font-bold">{ordersPerDay.toFixed(1)}</div>
                 <div className="text-xs text-muted-foreground">Orders/Day</div>
@@ -207,7 +207,7 @@ export function QuickInsights({
 
               {returningCustomers !== undefined && (
                 <div className="flex items-center gap-2 p-3 rounded-lg bg-muted/50">
-                  <UserCheck className="h-4 w-4 text-blue-500" />
+                  <UserCheck className="h-4 w-4 text-emerald-500" />
                   <div>
                     <div className="text-lg font-bold">{returningCustomers}</div>
                     <div className="text-xs text-muted-foreground">Returning</div>

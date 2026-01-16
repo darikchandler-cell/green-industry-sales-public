@@ -20,7 +20,7 @@ interface PieChartProps {
 
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 
-const COLORS = ['#8b5cf6', '#3b82f6', '#ec4899', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#84cc16'];
+const COLORS = ['#8b5cf6', '#10b981', '#ec4899', '#10b981', '#f59e0b', '#ef4444', '#06b6d4', '#84cc16'];
 
 export function PieChart({ data, nameKey, valueKey, title, loading }: PieChartProps) {
   if (loading || !data || data.length === 0) {

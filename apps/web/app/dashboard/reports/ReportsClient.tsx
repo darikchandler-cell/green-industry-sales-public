@@ -433,7 +433,7 @@ export function ReportsClient() {
                         return { badge: 'bg-amber-500 text-white border-amber-500', border: 'border-amber-500/30 bg-amber-500/5' };
                       }
                       if (statusLower.includes('processing') || statusLower.includes('shipped') || statusLower.includes('in progress')) {
-                        return { badge: 'bg-blue-500 text-white border-blue-500', border: 'border-blue-500/30 bg-blue-500/5' };
+                        return { badge: 'bg-emerald-500 text-white border-emerald-500', border: 'border-emerald-500/30 bg-emerald-500/5' };
                       }
                       if (statusLower.includes('failed') || statusLower.includes('cancelled') || statusLower.includes('canceled') || statusLower.includes('refund')) {
                         return { badge: 'bg-red-500 text-white border-red-500', border: 'border-red-500/30 bg-red-500/5' };

@@ -113,14 +113,14 @@ export function ExecutiveInsights({
       <Card className="border-0 shadow-lg">
         <CardHeader>
         <CardTitle className="text-lg font-semibold flex items-center gap-2">
-          <Building2 className="h-6 w-6 text-blue-600" />
+          <Building2 className="h-6 w-6 text-emerald-600" />
           Business Health & Growth
         </CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid gap-4 grid-cols-2">
             {businessHealthScore !== undefined && (
-              <div className="col-span-full p-4 rounded-lg bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-950/20 dark:to-indigo-950/20 border border-blue-200 dark:border-blue-800">
+              <div className="col-span-full p-4 rounded-lg bg-gradient-to-br from-emerald-50 to-teal-50 dark:from-emerald-950/20 dark:to-teal-950/20 border border-emerald-200 dark:border-emerald-800">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-sm font-medium text-muted-foreground">Business Health Score</span>
                   {getHealthBadge(businessHealthScore)}
@@ -187,7 +187,7 @@ export function ExecutiveInsights({
                 <div className="p-4 rounded-lg border">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-muted-foreground">Revenue per Order</span>
-                    <Target className="h-4 w-4 text-blue-600" />
+                    <Target className="h-4 w-4 text-emerald-600" />
                   </div>
                   <div className="text-2xl font-bold">{formatCurrency(revenuePerOrder)}</div>
                 </div>
